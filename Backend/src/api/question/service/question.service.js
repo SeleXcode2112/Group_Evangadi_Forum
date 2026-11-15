@@ -40,8 +40,11 @@ export const cosineSimilarity = (vecA, vecB) => {
  * @param {number} [params.k] - Max results to return (default from .env or 5).
  * @param {number} [params.threshold] - Min cosine similarity (default from .env or 0.75).
  */
-
-export const getSimilarQuestionsService = async ({ questionHash, k, threshold }) => {
+export const getSimilarQuestionsService = async ({
+  questionHash,
+  k,
+  threshold,
+}) => {
   const kVal = k ?? (Number(process.env.RECOMMEND_K) || 5);
   const thresholdVal =
     threshold ?? (Number(process.env.RECOMMEND_THRESHOLD) || 0.75);
@@ -106,9 +109,8 @@ export const getSimilarQuestionsService = async ({ questionHash, k, threshold })
     ids,
   );
 
-
   // Build lookup so we can merge details with scores in the right order
-  const lookup = Object.fromEntries(rows.map(r => [r.question_id, r]));
+  const lookup = Object.fromEntries(rows.map((r) => [r.question_id, r]));
 
   const data = scored
     .map(({ id, score }) => {
@@ -122,7 +124,11 @@ export const getSimilarQuestionsService = async ({ questionHash, k, threshold })
         answerCount: Number(r.answer_count) || 0,
         createdAt: r.created_at,
         updatedAt: r.updated_at,
-        author: { id: r.author_id, firstName: r.first_name, lastName: r.last_name },
+        author: {
+          id: r.author_id,
+          firstName: r.first_name,
+          lastName: r.last_name,
+        },
         score: Number(score.toFixed(2)),
       };
     })
@@ -130,4 +136,3 @@ export const getSimilarQuestionsService = async ({ questionHash, k, threshold })
 
   return { data, meta: { ...meta, total: data.length } };
 };
-
