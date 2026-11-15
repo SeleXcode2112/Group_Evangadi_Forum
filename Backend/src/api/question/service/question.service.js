@@ -31,3 +31,21 @@ export const cosineSimilarity = (vecA, vecB) => {
   const similarity = dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
   return Math.max(-1, Math.min(1, similarity));
 };
+
+
+/**
+ * Finds questions similar to the one identified by questionHash.
+ *
+ * @param {Object} params
+ * @param {string} params.questionHash - 16-char hex hash of the source question.
+ * @param {number} [params.k] - Max results to return (default from .env or 5).
+ * @param {number} [params.threshold] - Min cosine similarity (default from .env or 0.75).
+ */
+
+export const getSimilarQuestionsService = async ({ questionHash, k, threshold }) => {
+
+
+
+
+  
+}
