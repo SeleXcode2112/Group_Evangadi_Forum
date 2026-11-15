@@ -41,11 +41,7 @@ export const cosineSimilarity = (vecA, vecB) => {
  * @param {number} [params.threshold] - Min cosine similarity (default from .env or 0.75).
  */
 
-export const getSimilarQuestionsService = async ({
-  questionHash,
-  k,
-  threshold,
-}) => {
+export const getSimilarQuestionsService = async ({ questionHash, k, threshold }) => {
   const kVal = k ?? (Number(process.env.RECOMMEND_K) || 5);
   const thresholdVal =
     threshold ?? (Number(process.env.RECOMMEND_THRESHOLD) || 0.75);
@@ -64,4 +60,11 @@ export const getSimilarQuestionsService = async ({
   const srcVec = source.embedding;
   if (!srcVec || srcVec.length === 0)
     throw new NotFoundError("Vector embedding not found for this question");
-};
+
+  // 2. Fetch all other ready vectors (excluding source)???????/
+  const others = await safeExecute(
+    `SELECT question_id, embedding FROM question_vectors
+     WHERE question_id != ? AND (status = 'ready' OR status IS NULL)`,
+    [source.question_id],
+  );
+};;
