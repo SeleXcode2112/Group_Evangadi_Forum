@@ -1,6 +1,6 @@
 import express from "express";
 import { getSimilarQuestionsController } from "../controller/question.controller.js";
-import { similarQuestionsValidation } from "../validations/question.validation.js";
+import getSimilarQuestionsValidation from "../validations/question.validation.js";
 import { authenticateUser } from "../../../middleware/authentication.js";
 
 const router = express.Router();
@@ -13,7 +13,7 @@ const router = express.Router();
 router.get(
   "/:questionHash/similar",
   authenticateUser,
-  similarQuestionsValidation,
+  getSimilarQuestionsValidation,
   getSimilarQuestionsController,
 );
 
