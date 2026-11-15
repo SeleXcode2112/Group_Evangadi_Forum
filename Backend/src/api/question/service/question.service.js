@@ -1,3 +1,4 @@
+import { safeExecute } from '../../../../db/config.js';
 import { LIST_QUESTIONS_MAX_LIMIT } from '../validations/question.validation.js';
 
 export const LIST_QUESTIONS_DEFAULT_LIMIT = 20;
@@ -118,3 +119,47 @@ export const mapQuestionRow = row => ({
     lastName: row.last_name,
   },
 });
+
+/**
+ * Lists questions, newest first, with optional keyword search and "mine" filter.
+ *
+ * @param {Object} options
+ * @param {string} [options.keyword] - Text to search in title/content.
+ * @param {boolean} [options.mine] - Only the given user's questions.
+ * @param {number} options.userId - Logged-in user's id (used when mine = true).
+ * @param {number} options.page - 1-based page number.
+ * @param {number} options.limit - Page size.
+ * @returns {Promise<{ questions: Object[], pagination: Object }>}
+ */
+export const listQuestionsService = async ({
+  keyword = '',
+  mine = false,
+  userId,
+  page,
+  limit,
+}) => {
+  const { listSql, countSql, params } = buildListQuestionsQuery({
+    keyword,
+    mine,
+    userId,
+    page,
+    limit,
+  });
+
+  const [rows, countRows] = await Promise.all([
+    safeExecute(listSql, params),
+    safeExecute(countSql, params),
+  ]);
+
+  const total = Number(countRows[0]?.total ?? 0);
+
+  return {
+    questions: rows.map(mapQuestionRow),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
+};
