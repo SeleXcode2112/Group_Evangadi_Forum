@@ -105,4 +105,29 @@ export const getSimilarQuestionsService = async ({ questionHash, k, threshold })
      GROUP BY q.question_id, u.user_id`,
     ids,
   );
-};;;;
+
+
+  // Build lookup so we can merge details with scores in the right order
+  const lookup = Object.fromEntries(rows.map(r => [r.question_id, r]));
+
+  const data = scored
+    .map(({ id, score }) => {
+      const r = lookup[id];
+      if (!r) return null;
+      return {
+        id: r.question_id,
+        questionHash: r.question_hash,
+        title: r.title,
+        content: r.content,
+        answerCount: Number(r.answer_count) || 0,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+        author: { id: r.author_id, firstName: r.first_name, lastName: r.last_name },
+        score: Number(score.toFixed(2)),
+      };
+    })
+    .filter(Boolean);
+
+  return { data, meta: { ...meta, total: data.length } };
+};
+
