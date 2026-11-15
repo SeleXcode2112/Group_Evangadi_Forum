@@ -32,7 +32,6 @@ export const cosineSimilarity = (vecA, vecB) => {
   return Math.max(-1, Math.min(1, similarity));
 };
 
-
 /**
  * Finds questions similar to the one identified by questionHash.
  *
@@ -42,10 +41,27 @@ export const cosineSimilarity = (vecA, vecB) => {
  * @param {number} [params.threshold] - Min cosine similarity (default from .env or 0.75).
  */
 
-export const getSimilarQuestionsService = async ({ questionHash, k, threshold }) => {
+export const getSimilarQuestionsService = async ({
+  questionHash,
+  k,
+  threshold,
+}) => {
+  const kVal = k ?? (Number(process.env.RECOMMEND_K) || 5);
+  const thresholdVal =
+    threshold ?? (Number(process.env.RECOMMEND_THRESHOLD) || 0.75);
 
+  // 1. Find source question and its vector embedding
+  const [source] = await safeExecute(
+    `SELECT q.question_id, qv.embedding
+     FROM questions q
+     LEFT JOIN question_vectors qv ON q.question_id = qv.question_id
+     WHERE q.question_hash = ? LIMIT 1`,
+    [questionHash],
+  );
+  if (!source || source.length === 0)
+    throw new NotFoundError("Question not found");
 
-
-
-  
-}
+  const srcVec = source.embedding;
+  if (!srcVec || srcVec.length === 0)
+    throw new NotFoundError("Vector embedding not found for this question");
+};
