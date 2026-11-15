@@ -88,4 +88,21 @@ export const getSimilarQuestionsService = async ({ questionHash, k, threshold })
   };
 
   if (!scored.length) return { data: [], meta };
-};;;
+
+  // 5. Hydrate: fetch full question details for the matched IDs
+  const ids = scored.map((s) => s.id);
+  const placeholders = ids.map(() => "?").join(", ");
+
+  const rows = await safeExecute(
+    `SELECT q.question_id, q.question_hash, q.title, q.content,
+            q.created_at, q.updated_at,
+            u.user_id AS author_id, u.first_name, u.last_name,
+            COUNT(a.answer_id) AS answer_count
+     FROM questions q
+     JOIN users u        ON q.user_id = u.user_id
+     LEFT JOIN answers a ON q.question_id = a.question_id
+     WHERE q.question_id IN (${placeholders})
+     GROUP BY q.question_id, u.user_id`,
+    ids,
+  );
+};;;;
