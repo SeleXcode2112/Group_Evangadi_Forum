@@ -67,4 +67,25 @@ export const getSimilarQuestionsService = async ({ questionHash, k, threshold })
      WHERE question_id != ? AND (status = 'ready' OR status IS NULL)`,
     [source.question_id],
   );
-};;
+
+  // 3-4. Score each → filter by threshold → sort descending → take top k
+  const scored = others
+    .filter((r) => r.embedding?.length)
+    .map((r) => ({
+      id: r.question_id,
+      score: cosineSimilarity(srcVec, r.embedding),
+    }))
+    .filter((r) => r.score >= thresholdVal)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, kVal);
+
+  const meta = {
+    total: scored.length,
+    k: kVal,
+    threshold: thresholdVal,
+    query: null,
+    questionHash,
+  };
+
+  if (!scored.length) return { data: [], meta };
+};;;
