@@ -1,5 +1,5 @@
 import { body, param } from "express-validator";
-import { validationErrorHandler } from "../../../middlewares/validationErrorHandler.js";pwd
+import { validationErrorHandler } from "../../../middlewares/validationErrorHandler.js";
 export const getSingleQuestionValidation = [
   param("questionHash")
     .isString()
