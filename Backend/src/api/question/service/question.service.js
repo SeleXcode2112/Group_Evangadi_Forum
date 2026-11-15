@@ -64,7 +64,7 @@ export const getSimilarQuestionsService = async ({
   if (!srcVec || srcVec.length === 0)
     throw new NotFoundError("Vector embedding not found for this question");
 
-  // 2. Fetch all other ready vectors (excluding source)???????/
+  // 2. Fetch all other ready vectors (excluding source)
   const others = await safeExecute(
     `SELECT question_id, embedding FROM question_vectors
      WHERE question_id != ? AND (status = 'ready' OR status IS NULL)`,
@@ -74,10 +74,7 @@ export const getSimilarQuestionsService = async ({
   // 3-4. Score each → filter by threshold → sort descending → take top k
   const scored = others
     .filter((r) => r.embedding?.length)
-    .map((r) => ({
-      id: r.question_id,
-      score: cosineSimilarity(srcVec, r.embedding),
-    }))
+    .map((r) => ({ id: r.question_id, score: cosineSimilarity(srcVec, r.embedding), }))
     .filter((r) => r.score >= thresholdVal)
     .sort((a, b) => b.score - a.score)
     .slice(0, kVal);
@@ -93,14 +90,20 @@ export const getSimilarQuestionsService = async ({
   if (!scored.length) return { data: [], meta };
 
   // 5. Hydrate: fetch full question details for the matched IDs
-  const ids = scored.map((s) => s.id);
+  const ids = scored.map((scorer) => scorer.id);
   const placeholders = ids.map(() => "?").join(", ");
 
   const rows = await safeExecute(
-    `SELECT q.question_id, q.question_hash, q.title, q.content,
-            q.created_at, q.updated_at,
-            u.user_id AS author_id, u.first_name, u.last_name,
-            COUNT(a.answer_id) AS answer_count
+    `SELECT q.question_id,
+          q.question_hash,
+          q.title,
+          q.content,
+          q.created_at,
+          q.updated_at,
+          u.user_id AS author_id, 
+          u.first_name,
+          u.last_name,
+          COUNT(a.answer_id) AS answer_count
      FROM questions q
      JOIN users u        ON q.user_id = u.user_id
      LEFT JOIN answers a ON q.question_id = a.question_id
@@ -129,7 +132,7 @@ export const getSimilarQuestionsService = async ({
           firstName: r.first_name,
           lastName: r.last_name,
         },
-        score: Number(score.toFixed(2)),
+        score: Number(score.toFixed(3)),
       };
     })
     .filter(Boolean);
