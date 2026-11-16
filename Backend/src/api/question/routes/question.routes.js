@@ -1,7 +1,12 @@
 import express from 'express';
 import { authenticateUser } from '../../../middleware/authentication.js';
-import { listQuestionsController } from '../controller/question.controller.js';
-import { listQuestionsValidation } from '../validations/question.validation.js';
+import {
+  getSimilarQuestionsController,
+  listQuestionsController,
+} from '../controller/question.controller.js';
+import getSimilarQuestionsValidation, {
+  listQuestionsValidation,
+} from '../validations/question.validation.js';
 
 const router = express.Router();
 
@@ -15,5 +20,16 @@ router.use(authenticateUser);
  * @access Private
  */
 router.get('/', listQuestionsValidation, listQuestionsController);
+
+/**
+ * @route GET /api/questions/:questionHash/similar
+ * @desc Find similar questions based on cosine similarity of vector embeddings
+ * @access Protected
+ */
+router.get(
+  '/:questionHash/similar',
+  getSimilarQuestionsValidation,
+  getSimilarQuestionsController,
+);
 
 export default router;
