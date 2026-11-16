@@ -17,3 +17,29 @@ router.use(authenticateUser);
 router.get('/', listQuestionsValidation, listQuestionsController);
 
 export default router;
+
+// *******************************************
+// START: Semantic search route, by RG for task 11
+// *******************************************
+
+// These imports sit here, at the bottom, so the team's top lines stay
+// untouched. They bring only OUR new names, so nothing is repeated.
+import { searchQuestionsSemanticController } from '../controller/question.controller.js';
+import { searchQuestionsSemanticValidation } from '../validations/question.validation.js';
+
+/**
+ * @route GET /api/questions/search
+ * @desc Find saved questions that match the typed words (AI search)
+ * @query query (min 5 chars), k (1 to 20, default 5), threshold (0 to 1, default 0.75)
+ * @access Private
+ */
+// Order: 1) input check, 2) controller. (Login is checked at the top.)
+router.get(
+  '/search',
+  searchQuestionsSemanticValidation,
+  searchQuestionsSemanticController,
+);
+
+// *******************************************
+// END: Semantic search route, by RG for task 11
+// *******************************************

@@ -43,3 +43,52 @@ export const listQuestionsValidation = [
 
   validationErrorHandler,
 ];
+
+// *******************************************
+// START: Semantic search check, by RG for task 11
+// *******************************************
+
+// The shortest search text we accept.
+export const SEARCH_QUERY_MIN_LENGTH = 5;
+
+// The most results a user can ask for.
+export const SEARCH_MAX_K = 20;
+
+// This checks the request: GET /api/questions/search
+//
+// 1. query     -> the words to search. Required. At least 5 characters.
+// 2. k         -> how many results. Optional. From 1 to 20.
+// 3. threshold -> how alike a question must be. Optional. From 0 to 1.
+//
+// If something is wrong, the user gets a 400 error.
+// We only CHECK here. The controller changes text into numbers.
+// (The "query" and "validationErrorHandler" imports are at the top of
+// this file, so we reuse them and add no new import.)
+export const searchQuestionsSemanticValidation = [
+  query('query')
+    .notEmpty()
+    .withMessage('query is required')
+    .isString()
+    .withMessage('query must be a string')
+    // Spaces at the start and end do not count as letters.
+    .custom(value => value.trim().length >= SEARCH_QUERY_MIN_LENGTH)
+    .withMessage(
+      `query must be at least ${SEARCH_QUERY_MIN_LENGTH} characters long`,
+    ),
+
+  query('k')
+    .optional()
+    .isInt({ min: 1, max: SEARCH_MAX_K })
+    .withMessage(`k must be an integer between 1 and ${SEARCH_MAX_K}`),
+
+  query('threshold')
+    .optional()
+    .isFloat({ min: 0, max: 1 })
+    .withMessage('threshold must be a number between 0 and 1'),
+
+  validationErrorHandler,
+];
+
+// *******************************************
+// END: Semantic search check, by RG for task 11
+// *******************************************
