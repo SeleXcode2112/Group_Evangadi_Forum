@@ -97,7 +97,7 @@ export const loginService = async ({ email, password }) => {
     throw new UnauthenticatedError('Invalid email or password');
   }
 
-  const user = rows[0];
+  const user = rows[0]; 
   const isMatch = await bcrypt.compare(password, user.password_hash);
 
   if (!isMatch) {
