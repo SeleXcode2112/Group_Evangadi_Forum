@@ -1,3 +1,13 @@
+
+router.get(
+  "/:questionHash",
+  authenticateUser,
+  getSingleQuestionValidation,
+  getSingleQuestionController,
+);
+
+export default router;
+=======
 import express from "express";
 import { generateQuestionDraftCoachController } from "../controller/question.controller.js";
 import { generateQuestionDraftCoachValidation } from "../validations/question.validation.js";
@@ -17,7 +27,7 @@ router.post(
     generateQuestionDraftCoachValidation,
     generateQuestionDraftCoachController,
 );
-import express from 'express';
+
 import { authenticateUser } from '../../../middleware/authentication.js';
 import {
   getSimilarQuestionsController,
@@ -27,7 +37,7 @@ import getSimilarQuestionsValidation, {
   listQuestionsValidation,
 } from '../validations/question.validation.js';
 
-const router = express.Router();
+
 
 // Every question route requires a logged-in user.
 router.use(authenticateUser);
@@ -78,3 +88,4 @@ router.get(
 // *******************************************
 // END: Semantic search route, by RG for task 11
 // *******************************************
+

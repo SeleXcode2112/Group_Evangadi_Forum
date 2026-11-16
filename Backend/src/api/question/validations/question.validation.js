@@ -1,6 +1,16 @@
-
 import { body, param, query } from "express-validator";
 import { validationErrorHandler } from "../../../middleware/validation-handler.js";
+export const getSingleQuestionValidation = [
+  param("questionHash")
+    .isString()
+    .withMessage("Question hash is required")
+    .matches(/^[a-f0-9]{16}$/)
+    .withMessage("Question hash must be a 16-character lowercase hex string"),
+  validationErrorHandler,
+];
+=======
+
+
 export const generateQuestionDraftCoachValidation = [
     // Title is optional; an empty string counts as "not provided".
     // express-validator v6: use .optional({ checkFalsy: true }) instead.
@@ -153,3 +163,4 @@ export const searchQuestionsSemanticValidation = [
 // *******************************************
 // END: Semantic search check, by RG for task 11
 // *******************************************
+

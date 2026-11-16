@@ -1,4 +1,19 @@
-import { StatusCodes } from "http-status-codes";
+
+export const getSingleQuestionController = async (req, res, next) => {
+  try {
+    const { questionHash } = req.params;
+
+    const result = await getSingleQuestionService(questionHash);
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Question fetched successfully.",
+      ...result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 import { generateQuestionDraftCoachService } from "../service/geminiTextCoach.service.js";
 
 /**
@@ -155,3 +170,4 @@ export const searchQuestionsSemanticController = async (req, res, next) => {
 // *******************************************
 // END: Semantic search controller, by RG for task 11
 // *******************************************
+
