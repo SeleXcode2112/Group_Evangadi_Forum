@@ -3,6 +3,8 @@ import { db } from './db/config.js';
 import { mainRouter } from './src/api/routes.js';
 import { errorHandler } from './src/middleware/error-handler.js';
 import cors from 'cors';
+import dotenv from 'dotenv/config';
+
 
 const app = express();
 const port = process.env.PORT || 3777;
