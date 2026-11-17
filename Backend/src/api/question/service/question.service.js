@@ -79,7 +79,13 @@ export const getSimilarQuestionsService = async ({
     .sort((a, b) => b.score - a.score)
     .slice(0, kVal);
 
-  
+  const meta = {
+    total: scored.length,
+    k: kVal,
+    threshold: thresholdVal,
+    query: null,
+    questionHash,
+  };
 
   if (!scored.length) return { data: [], meta };
 
@@ -131,14 +137,14 @@ export const getSimilarQuestionsService = async ({
     })
     .filter(Boolean);
 
-  return { 
-    data, 
-    meta:{
-      total: data.length, 
-      k: kVal,
-      threshold: thresholdVal,
-      query: null,
-      questionHash,
-  }
-}
-}
+ return {
+   data,
+   meta: {
+     total: data.length,
+     k: kVal,
+     threshold: thresholdVal,
+     query: null,
+     questionHash,
+   },
+ };
+};
