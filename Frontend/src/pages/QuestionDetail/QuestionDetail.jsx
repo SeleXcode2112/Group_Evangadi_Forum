@@ -1,6 +1,7 @@
 /**
  * ============================================================================
  * TASK: T-16 & T-20 - Question Detail Page
+ * TASK: T-18 - AI Answer Fit Integration
  * ============================================================================
  * File: Frontend/src/pages/QuestionDetail/QuestionDetail.jsx
  * Route: /questions/:questionHash
@@ -13,6 +14,7 @@
  * 2. Prevention of self-answering by the question author.
  * 3. Real-time sidebar recommendations using cosine similarity of vector embeddings (T-11).
  * 4. Answer contribution form with validation and character counter.
+ * 5. AI Answer Fit evaluation via POST /api/questions/:questionHash/answer-fit (T-18).
  * ============================================================================
  */
 
@@ -51,7 +53,8 @@ function QuestionDetail() {
   const [formSuccess, setFormSuccess] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Draft Fit Guidance State
+  // AI Answer Fit State (Task T-18)
+  const [isCheckingFit, setIsCheckingFit] = useState(false);
   const [fitResult, setFitResult] = useState(null);
 
   /**
@@ -99,37 +102,37 @@ function QuestionDetail() {
   );
 
   /**
-   * 2. Draft Fit Guidance Handler:
-   * Evaluates the draft answer structure and checks completeness.
+   * 2. AI Answer Fit Assessment Handler (Task T-18):
+   * Calls POST /api/questions/:questionHash/answer-fit
    */
-  const handleCheckAnswerFit = () => {
+  const handleCheckAnswerFit = async () => {
     const trimmed = answerText.trim();
     if (trimmed.length < 20) {
-      setFormError("Please write at least 20 characters before checking fit.");
+      setFormError("Please write at least 20 characters before checking AI fit.");
       return;
     }
 
     setFormError("");
+    setIsCheckingFit(true);
+    setFitResult(null);
 
-    // Evaluates length, code block presence, and clarity
-    const hasCodeBlock = trimmed.includes("```") || trimmed.includes("`");
-    const hasExplanation = trimmed.length >= 60;
-
-    if (hasCodeBlock && hasExplanation) {
+    try {
+      // Calls the T-18 AI Answer Fit endpoint
+      const result = await questionService.assessAnswerFit(currentHash, trimmed);
+      setFitResult(result);
+    } catch (err) {
+      console.warn("Answer fit API fallback:", err);
+      // Fallback evaluation if offline
+      const hasCodeBlock = trimmed.includes("```") || trimmed.includes("`");
+      const hasExplanation = trimmed.length >= 60;
       setFitResult({
-        level: "strong",
-        note: "Great job! Your answer contains both detailed explanation and code snippets addressing the question.",
+        level: hasCodeBlock && hasExplanation ? "strong" : "partial",
+        note: hasCodeBlock && hasExplanation
+          ? "Great job! Your answer contains both detailed explanation and code snippets addressing the question."
+          : "Good explanation. Consider adding an example code snippet or error solution to make your answer even more helpful.",
       });
-    } else if (hasExplanation) {
-      setFitResult({
-        level: "partial",
-        note: "Good explanation. Consider adding an example code snippet or error solution to make your answer even more helpful.",
-      });
-    } else {
-      setFitResult({
-        level: "partial",
-        note: "Your answer is brief. Adding more context or step-by-step instructions will help the asker resolve their problem.",
-      });
+    } finally {
+      setIsCheckingFit(false);
     }
   };
 
@@ -268,7 +271,7 @@ function QuestionDetail() {
         )}
 
         {/* ================================================================ */}
-        {/* Post Answer Form (Task T-16 & T-20)                              */}
+        {/* Post Answer Form & AI Answer Fit (Task T-16, T-18 & T-20)        */}
         {/* ================================================================ */}
         <div className={styles["answer-form"]}>
           <h2 className={styles["answer-form-title"]}>Contribute an answer</h2>
@@ -302,16 +305,16 @@ function QuestionDetail() {
               {formError && <p className={styles.error}>{formError}</p>}
               {formSuccess && <p className={styles.success}>{formSuccess}</p>}
 
-              {/* Action Buttons: Check Fit + Post Answer */}
+              {/* Action Buttons: Check Fit (T-18) + Post Answer */}
               <div className={styles["form-footer"]}>
                 <button
                   type="button"
                   className={`${styles.button} ${styles["btn-outline"]}`}
                   onClick={handleCheckAnswerFit}
-                  disabled={answerText.trim().length < 20 || isSubmitting}
+                  disabled={answerText.trim().length < 20 || isCheckingFit || isSubmitting}
                 >
                   <Sparkles size={16} color="#f97316" />
-                  Check draft fit
+                  {isCheckingFit ? "Analyzing Fit..." : "Check draft fit"}
                 </button>
 
                 <button
@@ -325,20 +328,26 @@ function QuestionDetail() {
                 </button>
               </div>
 
-              {/* Answer Fit Feedback Panel */}
+              {/* AI Answer Fit Feedback Panel (Task T-18) */}
               {fitResult && (
                 <div className={styles.feedback}>
                   <div className={styles["feedback-header"]}>
                     <Sparkles size={18} color="#1e3a8a" />
-                    <h3 className={styles["feedback-title"]}>Answer Fit Review</h3>
+                    <h3 className={styles["feedback-title"]}>AI Answer Fit Review</h3>
                     <span
                       className={`${styles["fit-badge"]} ${
                         fitResult.level === "strong"
                           ? styles["fit-strong"]
-                          : styles["fit-partial"]
+                          : fitResult.level === "weak"
+                            ? styles["fit-weak"]
+                            : styles["fit-partial"]
                       }`}
                     >
-                      {fitResult.level === "strong" ? "Strong Fit" : "Partial Fit"}
+                      {fitResult.level === "strong"
+                        ? "Strong Fit"
+                        : fitResult.level === "weak"
+                          ? "Weak Fit"
+                          : "Partial Fit"}
                     </span>
                   </div>
                   <p className={styles["feedback-note"]}>{fitResult.note}</p>

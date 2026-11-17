@@ -7,7 +7,10 @@ import {
   parseListQuestionsQuery,
   searchQuestionsSemanticService,
 } from "../service/question.service.js";
-import { generateQuestionDraftCoachService } from "../service/geminiTextCoach.service.js";
+import {
+  assessAnswerAgainstQuestionService,
+  generateQuestionDraftCoachService,
+} from "../service/geminiTextCoach.service.js";
 
 /**
  * ============================================================================
@@ -22,6 +25,7 @@ import { generateQuestionDraftCoachService } from "../service/geminiTextCoach.se
  * - T-11: Find Similar Questions (GET /api/questions/:questionHash/similar)
  * - T-11: Semantic Search Questions (GET /api/questions/search)
  * - T-17: AI Question Draft Coach (POST /api/questions/draft-coach)
+ * - T-18: AI Answer Fit Evaluation (POST /api/questions/:questionHash/answer-fit)
  * ============================================================================
  */
 
@@ -170,3 +174,36 @@ export const searchQuestionsSemanticController = async (req, res, next) => {
     next(error);
   }
 };
+
+// ============================================================================
+// TASK: T-18 - AI Answer Fit Evaluation Controller
+// Endpoint: POST /api/questions/:questionHash/answer-fit
+//
+// Workflow Steps:
+// 1. Extract target questionHash from request path parameters.
+// 2. Extract answerText (or answerContent) from request body.
+// 3. Delegate evaluation to assessAnswerAgainstQuestionService.
+// 4. Return HTTP 200 OK with success flag and evaluated fit data ({ level, note }).
+// ============================================================================
+export const assessAnswerAgainstQuestionController = async (req, res, next) => {
+  try {
+    const { questionHash } = req.params;
+    const answerText = req.body.answerText || req.body.answerContent;
+
+    const data = await assessAnswerAgainstQuestionService({
+      questionHash,
+      answerText,
+    });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Answer fit assessed",
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Alias for convenience
+export const assessAnswerFitController = assessAnswerAgainstQuestionController;

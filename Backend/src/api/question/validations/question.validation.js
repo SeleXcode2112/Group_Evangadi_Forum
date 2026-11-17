@@ -6,12 +6,13 @@ import { validationErrorHandler } from "../../../middleware/validation-handler.j
  * VALIDATION SCHEMAS FOR QUESTION MODULE
  * ============================================================================
  * This file contains express-validator middleware for validating incoming
- * requests across the requested Question-related endpoints:
+ * requests across Question-related endpoints:
  * - T-10: Get Single Question Details (GET /api/questions/:questionHash)
  * - T-17: AI Question Draft Coach (POST /api/questions/draft-coach)
  * - T-11: Find Similar Questions (GET /api/questions/:questionHash/similar)
  * - T-10: List Questions (GET /api/questions)
  * - T-11: Semantic Search Questions (GET /api/questions/search)
+ * - T-18: AI Answer Fit Evaluation (POST /api/questions/:questionHash/answer-fit)
  * ============================================================================
  */
 
@@ -184,3 +185,48 @@ export const searchQuestionsSemanticValidation = [
 
   validationErrorHandler,
 ];
+
+// ============================================================================
+// TASK: T-18 - AI Answer Fit Evaluation Validation
+// Endpoint: POST /api/questions/:questionHash/answer-fit
+// Description: Validates questionHash parameter and draft answer body
+//
+// Workflow Steps:
+// 1. Verify questionHash exists and conforms to 16-character hexadecimal format.
+// 2. Verify answer text exists (supports answerText or answerContent) and is >= 20 characters.
+// 3. Catch validation violations and format into clean HTTP 400 Bad Request error.
+// ============================================================================
+export const assessAnswerAgainstQuestionValidation = [
+  param("questionHash")
+    .notEmpty()
+    .withMessage("Question hash is required")
+    .bail()
+    .isString()
+    .withMessage("Question hash must be a string")
+    .bail()
+    .matches(/^[0-9a-fA-F]{16}$/)
+    .withMessage("Question hash must be a 16-character hexadecimal string"),
+
+  body("answerText")
+    .optional()
+    .isString()
+    .withMessage("Answer text must be a string"),
+
+  body("answerContent")
+    .optional()
+    .isString()
+    .withMessage("Answer content must be a string"),
+
+  body().custom((value, { req }) => {
+    const text = req.body?.answerText ?? req.body?.answerContent;
+    if (!text || typeof text !== "string" || text.trim().length < 20) {
+      throw new Error("Answer content is required and must be at least 20 characters long");
+    }
+    return true;
+  }),
+
+  validationErrorHandler,
+];
+
+// Alias for convenience
+export const assessAnswerFitValidation = assessAnswerAgainstQuestionValidation;
