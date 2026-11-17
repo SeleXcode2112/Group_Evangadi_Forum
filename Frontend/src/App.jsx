@@ -1,7 +1,14 @@
 /**
- * Route map: public pages live outside `Layout`; forum tools use `Layout` + `ProtectedRoute`.
- * Add new `<Route>` entries here, then wire navigation in `Sidebar.jsx` and
- * `Layout.jsx` (`getTitle` / `getSubtitle`) so the shell stays in sync.
+ * ============================================================================
+ * APPLICATION ROUTE MAP
+ * ============================================================================
+ * Public routes live outside Layout; forum tools use Layout + ProtectedRoute.
+ * Supported routes include:
+ * - / : Landing page
+ * - /auth : Login / Register page
+ * - /dashboard : Main community discussion feed (Task T-14)
+ * - /questions/:questionHash & /question/:id : Question Detail & Community Answers (Tasks T-10, T-16, T-20)
+ * ============================================================================
  */
 import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
@@ -49,9 +56,31 @@ function App() {
               }
             />
 
-            {/*  I REMOVED PROTECTED ROUTE HERE SO YOU CAN SEE IT  */}
-            <Route path="/question/:id" element={<QuestionDetail />} />
-            {/* ---------------------------------------------  */}
+            {/* Question Detail routes (Task T-16 & T-20) */}
+            <Route
+              path="/questions/:questionHash"
+              element={
+                <ProtectedRoute>
+                  <QuestionDetail />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/question/:id"
+              element={
+                <ProtectedRoute>
+                  <QuestionDetail />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/question/:questionHash"
+              element={
+                <ProtectedRoute>
+                  <QuestionDetail />
+                </ProtectedRoute>
+              }
+            />
 
             <Route
               path="/rag-documents"

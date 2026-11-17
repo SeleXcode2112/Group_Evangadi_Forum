@@ -1,91 +1,107 @@
-
-router.get(
-  "/:questionHash",
-  authenticateUser,
-  getSingleQuestionValidation,
-  getSingleQuestionController,
-);
-
-export default router;
-=======
 import express from "express";
-import { generateQuestionDraftCoachController } from "../controller/question.controller.js";
-import { generateQuestionDraftCoachValidation } from "../validations/question.validation.js";
-// Check the real file name inside src/middleware (for example auth.middleware.js)
 import { authenticateUser } from "../../../middleware/authentication.js";
+import {
+  generateQuestionDraftCoachController,
+  getQuestionsController,
+  getSimilarQuestionsController,
+  getSingleQuestionController,
+  searchQuestionsSemanticController,
+} from "../controller/question.controller.js";
+import {
+  generateQuestionDraftCoachValidation,
+  getQuestionsValidation,
+  getSimilarQuestionsValidation,
+  getSingleQuestionValidation,
+  searchQuestionsSemanticValidation,
+} from "../validations/question.validation.js";
 
 const router = express.Router();
 
 /**
- * @route POST /api/questions/draft-coach
- * @desc Get AI suggestions to improve a question draft
- * @access Private
+ * ============================================================================
+ * QUESTION ROUTE DEFINITIONS
+ * ============================================================================
+ * All routes in this module are protected and require a valid Bearer token.
+ * Only the requested tasks are registered:
+ * - T-10: List Questions (GET /api/questions)
+ * - T-11: Semantic Search Questions (GET /api/questions/search)
+ * - T-17: AI Question Draft Coach (POST /api/questions/draft-coach)
+ * - T-10: Get Single Question Details (GET /api/questions/:questionHash)
+ * - T-11: Find Similar Questions (GET /api/questions/:questionHash/similar)
+ *
+ * NOTE ON ROUTE PRECEDENCE IN EXPRESS:
+ * Specific endpoints (`/search` and `/draft-coach`) are defined BEFORE generic
+ * parameter paths (`/:questionHash`) so they are not treated as hash parameters.
+ * ============================================================================
  */
-router.post(
-    "/draft-coach",
-    authenticateUser,
-    generateQuestionDraftCoachValidation,
-    generateQuestionDraftCoachController,
-);
 
-import { authenticateUser } from '../../../middleware/authentication.js';
-import {
-  getSimilarQuestionsController,
-  listQuestionsController,
-} from '../controller/question.controller.js';
-import getSimilarQuestionsValidation, {
-  listQuestionsValidation,
-} from '../validations/question.validation.js';
-
-
-
-// Every question route requires a logged-in user.
+// Protect every question route with authentication
 router.use(authenticateUser);
 
 /**
- * @route GET /api/questions
- * @desc List questions (newest first) with optional keyword search and "mine" filter
- * @query q, mine, page, limit
- * @access Private
+ * ============================================================================
+ * TASK: T-10 - List Questions
+ * @route  GET /api/questions
+ * @desc   List newest questions with optional keyword search and "mine" filter
+ * @access Protected
+ * ============================================================================
  */
-router.get('/', listQuestionsValidation, listQuestionsController);
+router.get("/", getQuestionsValidation, getQuestionsController);
 
 /**
- * @route GET /api/questions/:questionHash/similar
- * @desc Find similar questions based on cosine similarity of vector embeddings
+ * ============================================================================
+ * TASK: T-11 - Semantic Search Questions
+ * @route  GET /api/questions/search
+ * @desc   Find conceptually related questions using AI vector cosine similarity
  * @access Protected
+ * ============================================================================
  */
 router.get(
-  '/:questionHash/similar',
+  "/search",
+  searchQuestionsSemanticValidation,
+  searchQuestionsSemanticController
+);
+
+/**
+ * ============================================================================
+ * TASK: T-17 - AI Question Draft Coach
+ * @route  POST /api/questions/draft-coach
+ * @desc   Provides real-time AI feedback and constructive tips on question drafts
+ * @access Protected
+ * ============================================================================
+ */
+router.post(
+  "/draft-coach",
+  generateQuestionDraftCoachValidation,
+  generateQuestionDraftCoachController
+);
+
+/**
+ * ============================================================================
+ * TASK: T-10 - Get Single Question Details
+ * @route  GET /api/questions/:questionHash
+ * @desc   Fetch question details and all related community answers
+ * @access Protected
+ * ============================================================================
+ */
+router.get(
+  "/:questionHash",
+  getSingleQuestionValidation,
+  getSingleQuestionController
+);
+
+/**
+ * ============================================================================
+ * TASK: T-11 - Find Similar Questions
+ * @route  GET /api/questions/:questionHash/similar
+ * @desc   Recommend related questions based on an existing question's vector embedding
+ * @access Protected
+ * ============================================================================
+ */
+router.get(
+  "/:questionHash/similar",
   getSimilarQuestionsValidation,
-  getSimilarQuestionsController,
+  getSimilarQuestionsController
 );
 
 export default router;
-
-// *******************************************
-// START: Semantic search route, by RG for task 11
-// *******************************************
-
-// These imports sit here, at the bottom, so the team's top lines stay
-// untouched. They bring only OUR new names, so nothing is repeated.
-import { searchQuestionsSemanticController } from '../controller/question.controller.js';
-import { searchQuestionsSemanticValidation } from '../validations/question.validation.js';
-
-/**
- * @route GET /api/questions/search
- * @desc Find saved questions that match the typed words (AI search)
- * @query query (min 5 chars), k (1 to 20, default 5), threshold (0 to 1, default 0.75)
- * @access Private
- */
-// Order: 1) input check, 2) controller. (Login is checked at the top.)
-router.get(
-  '/search',
-  searchQuestionsSemanticValidation,
-  searchQuestionsSemanticController,
-);
-
-// *******************************************
-// END: Semantic search route, by RG for task 11
-// *******************************************
-

@@ -1,4 +1,66 @@
+import { StatusCodes } from "http-status-codes";
+import {
+  getQuestionsService,
+  getSimilarQuestionsService,
+  getSingleQuestionService,
+  listQuestionsService,
+  parseListQuestionsQuery,
+  searchQuestionsSemanticService,
+} from "../service/question.service.js";
+import { generateQuestionDraftCoachService } from "../service/geminiTextCoach.service.js";
 
+/**
+ * ============================================================================
+ * QUESTION CONTROLLER LAYER
+ * ============================================================================
+ * Express controllers responsible for parsing incoming HTTP requests, delegating
+ * to the appropriate service functions, and returning standardized JSON responses.
+ *
+ * Implemented Tasks:
+ * - T-10: List Questions (GET /api/questions)
+ * - T-10: Get Single Question Details (GET /api/questions/:questionHash)
+ * - T-11: Find Similar Questions (GET /api/questions/:questionHash/similar)
+ * - T-11: Semantic Search Questions (GET /api/questions/search)
+ * - T-17: AI Question Draft Coach (POST /api/questions/draft-coach)
+ * ============================================================================
+ */
+
+// ============================================================================
+// TASK: T-10 - List Questions Controller
+// Endpoint: GET /api/questions
+// ============================================================================
+export const listQuestionsController = async (req, res, next) => {
+  try {
+    const { keyword, mine, page, limit } = parseListQuestionsQuery(req.query);
+
+    const result = await listQuestionsService({
+      keyword,
+      mine,
+      userId: req.user?.id,
+      page,
+      limit,
+    });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Questions fetched successfully.",
+      data: result.data,
+      questions: result.questions,
+      meta: result.meta,
+      pagination: result.pagination,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Alias getQuestionsController as specified in task T-10 instructions
+export const getQuestionsController = listQuestionsController;
+
+// ============================================================================
+// TASK: T-10 - Get Single Question Details Controller
+// Endpoint: GET /api/questions/:questionHash
+// ============================================================================
 export const getSingleQuestionController = async (req, res, next) => {
   try {
     const { questionHash } = req.params;
@@ -7,50 +69,20 @@ export const getSingleQuestionController = async (req, res, next) => {
 
     res.status(StatusCodes.OK).json({
       success: true,
-      message: "Question fetched successfully.",
-      ...result,
+      message: "Question fetched successfully",
+      question: result.question,
+      answers: result.answers,
+      answersMeta: result.answersMeta,
     });
   } catch (error) {
     next(error);
   }
 };
-import { generateQuestionDraftCoachService } from "../service/geminiTextCoach.service.js";
 
-/**
- * Returns AI tips that help the user improve a question draft.
- * POST /api/questions/draft-coach
- */
-export const generateQuestionDraftCoachController = async (req, res, next) => {
-    try {
-        const { title, content } = req.body;
-
-        const data = await generateQuestionDraftCoachService({
-            title,
-            content,
-        });
-
-        res.status(StatusCodes.OK).json({
-            success: true,
-            message: "Draft suggestions generated",
-            data,
-        });
-    } catch (error) {
-        next(error);
-    }
-import { StatusCodes } from 'http-status-codes';
-import {
-  getSimilarQuestionsService,
-  listQuestionsService,
-  parseListQuestionsQuery,
-} from '../service/question.service.js';
-
-/**
- * Handles GET /api/questions/:questionHash/similar requests.
- *
- * @param {import('express').Request} req
- * @param {import('express').Response} res
- * @param {import('express').NextFunction} next
- */
+// ============================================================================
+// TASK: T-11 - Find Similar Questions Controller
+// Endpoint: GET /api/questions/:questionHash/similar
+// ============================================================================
 export const getSimilarQuestionsController = async (req, res, next) => {
   try {
     const { questionHash } = req.params;
@@ -64,7 +96,7 @@ export const getSimilarQuestionsController = async (req, res, next) => {
 
     res.status(StatusCodes.OK).json({
       success: true,
-      message: 'Similar questions fetched successfully',
+      message: "Similar questions fetched successfully",
       data: result.data,
       meta: result.meta,
     });
@@ -73,101 +105,68 @@ export const getSimilarQuestionsController = async (req, res, next) => {
   }
 };
 
-/**
- * Handles GET /api/questions
- * Supports ?q=keyword, ?mine=true, ?page=1, ?limit=20
- *
- * @param {import('express').Request} req - The Express request object.
- * @param {import('express').Response} res - The Express response object.
- * @param {import('express').NextFunction} next - The Express next function.
- * @returns {Promise<void>}
- */
-export const listQuestionsController = async (req, res, next) => {
+// ============================================================================
+// TASK: T-17 - AI Question Draft Coach Controller
+// Endpoint: POST /api/questions/draft-coach
+// ============================================================================
+export const generateQuestionDraftCoachController = async (
+  req,
+  res,
+  next
+) => {
   try {
-    const { keyword, mine, page, limit } = parseListQuestionsQuery(req.query);
+    const { title, content } = req.body;
 
-    const result = await listQuestionsService({
-      keyword,
-      mine,
-      userId: req.user.id,
-      page,
-      limit,
+    const data = await generateQuestionDraftCoachService({
+      title,
+      content,
     });
 
     res.status(StatusCodes.OK).json({
       success: true,
-      questions: result.questions,
-      pagination: result.pagination,
+      message: "Draft suggestions generated",
+      data,
     });
   } catch (error) {
     next(error);
   }
 };
 
-// *******************************************
-// START: Semantic search controller, by RG for task 11
-// *******************************************
-
-// This import sits here, at the bottom, so the team's top lines stay
-// untouched. It brings only OUR new function, so no name is repeated.
-// "StatusCodes" is already imported at the top of this file.
-import { searchQuestionsSemanticService } from '../service/question.service.js';
-
-// If the user sends no k, we give 5 results.
+// ============================================================================
+// TASK: T-11 - Semantic Search Questions Controller
+// Endpoint: GET /api/questions/search
+// ============================================================================
 const SEARCH_DEFAULT_K = 5;
-
-// If the user sends no threshold, we use the .env value, or 0.75.
 const SEARCH_DEFAULT_THRESHOLD =
   Number(process.env.RECOMMEND_THRESHOLD) || 0.75;
 
-/**
- * Handles GET /api/questions/search
- * Supports ?query=words&k=5&threshold=0.75
- *
- * @param {import('express').Request} req - The Express request object.
- * @param {import('express').Response} res - The Express response object.
- * @param {import('express').NextFunction} next - The Express next function.
- * @returns {Promise<void>}
- */
 export const searchQuestionsSemanticController = async (req, res, next) => {
   try {
-    // 1. The typed words. We remove spaces at the start and end.
     const queryText = req.query.query.trim();
-
-    // 2. k and threshold come as text, so we make them numbers.
-    //    If they are missing, we use the default values.
     const k = req.query.k ? Number(req.query.k) : SEARCH_DEFAULT_K;
     const threshold = req.query.threshold
       ? Number(req.query.threshold)
       : SEARCH_DEFAULT_THRESHOLD;
 
-    // 3. Ask the service to do the real work.
     const results = await searchQuestionsSemanticService(
       queryText,
       k,
-      threshold,
+      threshold
     );
 
-    // 4. Send the answer, in the shape the task asks for.
     res.status(StatusCodes.OK).json({
       success: true,
-      message: 'Semantic search completed successfully',
+      message: "Semantic search completed successfully",
       data: results,
       meta: {
-        total: results.length, // how many we found
-        k, // the most we asked for
-        threshold, // the score limit we used
-        query: queryText, // the words the user typed
-        questionHash: null, // not used in this endpoint
+        total: results.length,
+        k,
+        threshold,
+        query: queryText,
+        questionHash: null,
       },
     });
   } catch (error) {
-    // 5. Any error goes to the global error handler.
     next(error);
   }
 };
-
-// *******************************************
-// END: Semantic search controller, by RG for task 11
-// *******************************************
-

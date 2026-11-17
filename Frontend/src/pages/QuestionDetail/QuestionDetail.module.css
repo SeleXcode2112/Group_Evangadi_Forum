@@ -41,27 +41,67 @@
   font-size: 26px;
   margin-bottom: 15px;
   margin-top: 0;
+  color: #111827;
+  line-height: 1.3;
 }
 
 .description {
   line-height: 1.7;
   color: #374151;
+  font-size: 15px;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .author {
-  color: #777;
+  color: #6b7280;
   font-size: 14px;
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* --- Answers --- */
+.answers-section-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1f2937;
+  margin: 30px 0 15px 0;
+}
+
 .answer {
   padding: 20px;
   margin: 15px 0;
 }
 
+.answer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.answer-author {
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.answer-date {
+  font-size: 13px;
+  color: #9ca3af;
+}
+
+.answer-content {
+  color: #374151;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 /* --- Empty State --- */
 .empty-state {
-  background: #f3f4f6;
+  background: #f9fafb;
   border: 1px dashed #d1d5db;
   border-radius: 12px;
   padding: 40px;
@@ -80,6 +120,14 @@
 .answer-form {
   margin-top: 30px;
   padding: 24px;
+}
+
+.answer-form-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+  margin-top: 0;
+  margin-bottom: 14px;
 }
 
 /* Editor Toolbar */
@@ -112,6 +160,7 @@
   resize: vertical;
   font-size: 15px;
   min-height: 150px;
+  font-family: inherit;
 }
 
 .textarea:focus {
@@ -128,6 +177,11 @@
   color: white;
   cursor: pointer;
   font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.2s ease;
 }
 
 .button:disabled {
@@ -141,9 +195,18 @@
   border: 1px solid #d1d5db;
 }
 
+.btn-outline:hover:not(:disabled) {
+  background: #f9fafb;
+  border-color: #9ca3af;
+}
+
 .btn-orange {
   background: #f97316;
   color: white;
+}
+
+.btn-orange:hover:not(:disabled) {
+  background: #ea580c;
 }
 
 .form-footer {
@@ -151,20 +214,112 @@
   justify-content: space-between;
   align-items: center;
   margin-top: 15px;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 /* --- Feedback & Errors --- */
 .error {
   color: #d32f2f;
   margin: 10px 0;
+  font-size: 14px;
+}
+
+.success {
+  color: #166534;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin: 12px 0;
+  font-size: 14px;
 }
 
 .feedback {
-  padding: 15px;
+  padding: 16px;
   background: #edf5ff;
   border-radius: 8px;
-  margin: 15px 0;
+  margin: 18px 0;
   border: 1px solid #bfdbfe;
+}
+
+.feedback-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.feedback-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1e3a8a;
+  margin: 0;
+}
+
+.fit-badge {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.fit-strong {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+
+.fit-partial {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+
+.fit-weak {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+
+.feedback-note {
+  margin: 0;
+  color: #374151;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Banner for author answering own question */
+.own-question-banner {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 16px;
+  color: #1e40af;
+  margin-top: 20px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Loading & Error States */
+.loading-box {
+  padding: 40px;
+  text-align: center;
+  color: #6b7280;
+  background: white;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+}
+
+.error-banner {
+  padding: 20px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  color: #991b1b;
+  margin-bottom: 20px;
 }
 
 /* --- Related Questions Sidebar --- */
@@ -172,11 +327,20 @@
   font-size: 18px;
   margin-bottom: 15px;
   margin-top: 0;
+  color: #111827;
 }
 
 .related-card {
   padding: 16px;
   margin-bottom: 12px;
+  display: block;
+  text-decoration: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.related-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
 
 .related-title {
@@ -184,9 +348,13 @@
   font-weight: 600;
   margin-bottom: 8px;
   font-size: 14px;
+  line-height: 1.4;
 }
 
 .related-meta {
   font-size: 12px;
   color: #9ca3af;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }

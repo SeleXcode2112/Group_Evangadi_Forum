@@ -1,6 +1,221 @@
-export const getSingleQuestionService = async ({ questionHash }) => {
-  const normalizedAnswerLimit = 100; // Fixed max 100 records
+import { GoogleGenAI } from "@google/genai";
+import { safeExecute } from "../../../../db/config.js";
+import {
+  NotFoundError,
+  ServiceUnavailableError,
+} from "../../../utils/errors/index.js";
+import { LIST_QUESTIONS_MAX_LIMIT } from "../validations/question.validation.js";
 
+/**
+ * ============================================================================
+ * QUESTION SERVICE LAYER
+ * ============================================================================
+ * This service implements the core database queries, calculations, and AI logic
+ * for the Question module.
+ *
+ * Implemented Tasks:
+ * - T-10: List Questions (GET /api/questions) with filtering & pagination
+ * - T-10: Get Single Question Details (GET /api/questions/:questionHash)
+ * - T-11: Find Similar Questions (GET /api/questions/:questionHash/similar)
+ * - T-11: Semantic Search Questions (GET /api/questions/search)
+ * ============================================================================
+ */
+
+export const LIST_QUESTIONS_DEFAULT_LIMIT = 20;
+export const CONTENT_PREVIEW_LENGTH = 200;
+
+// ============================================================================
+// TASK: T-10 - List Questions Query Helpers
+// ============================================================================
+
+/**
+ * Normalizes query string values into typed options for listing questions.
+ * Supports both `q` and `search` query parameters.
+ *
+ * @param {Object} rawQuery - req.query object
+ * @returns {{ keyword: string, mine: boolean, page: number, limit: number }}
+ */
+export const parseListQuestionsQuery = (rawQuery = {}) => {
+  const keywordParam = rawQuery.search ?? rawQuery.q;
+  const keyword = typeof keywordParam === "string" ? keywordParam.trim() : "";
+  const mine = rawQuery.mine === "true" || rawQuery.mine === true;
+
+  const page = Number.parseInt(rawQuery.page, 10);
+  const limit = Number.parseInt(rawQuery.limit, 10);
+
+  return {
+    keyword,
+    mine,
+    page: Number.isInteger(page) && page > 0 ? page : 1,
+    limit:
+      Number.isInteger(limit) && limit > 0
+        ? Math.min(limit, LIST_QUESTIONS_MAX_LIMIT)
+        : LIST_QUESTIONS_DEFAULT_LIMIT,
+  };
+};
+
+/**
+ * Escapes LIKE wildcards (%, _) and backslashes to prevent wildcard injection.
+ *
+ * @param {string} value
+ * @returns {string} Escaped string
+ */
+export const escapeLike = (value) =>
+  value.replace(/[\\%_]/g, (char) => `\\${char}`);
+
+/**
+ * Constructs dynamic SQL for listing questions with filtering and pagination.
+ *
+ * @param {Object} params
+ * @param {string} params.keyword - Filter by title or content
+ * @param {boolean} params.mine - If true, filter by authenticated userId
+ * @param {number} [params.userId] - Current user id
+ * @param {number} params.page - 1-based page index
+ * @param {number} params.limit - Max items per page
+ * @returns {{ listSql: string, countSql: string, params: Array }}
+ */
+export const buildListQuestionsQuery = ({
+  keyword = "",
+  mine = false,
+  userId,
+  page = 1,
+  limit = LIST_QUESTIONS_DEFAULT_LIMIT,
+}) => {
+  const conditions = [];
+  const params = [];
+
+  // Filter: mine=true -> match authenticated user_id
+  if (mine && userId) {
+    conditions.push("q.user_id = ?");
+    params.push(userId);
+  }
+
+  // Filter: keyword search across title OR content
+  if (keyword) {
+    const pattern = `%${escapeLike(keyword)}%`;
+    conditions.push("(q.title LIKE ? OR q.content LIKE ?)");
+    params.push(pattern, pattern);
+  }
+
+  const whereClause = conditions.length
+    ? `WHERE ${conditions.join(" AND ")}`
+    : "";
+
+  const offset = (page - 1) * limit;
+
+  // Query: Join users for author details and subquery for answer count
+  const listSql = `
+    SELECT
+      q.question_id AS id,
+      q.question_hash,
+      q.title,
+      q.content,
+      LEFT(q.content, ${CONTENT_PREVIEW_LENGTH}) AS content_preview,
+      q.created_at,
+      q.updated_at,
+      u.user_id,
+      u.first_name,
+      u.last_name,
+      (SELECT COUNT(*) FROM answers a WHERE a.question_id = q.question_id) AS answer_count
+    FROM questions q
+    INNER JOIN users u ON u.user_id = q.user_id
+    ${whereClause}
+    ORDER BY q.created_at DESC, q.question_id DESC
+    LIMIT ${limit} OFFSET ${offset}`;
+
+  const countSql = `
+    SELECT COUNT(*) AS total
+    FROM questions q
+    ${whereClause}`;
+
+  return { listSql, countSql, params };
+};
+
+/**
+ * Maps snake_case database row into camelCase API response shape.
+ *
+ * @param {Object} row - Flat database row
+ * @returns {Object} Structured question object
+ */
+export const mapQuestionRow = (row) => ({
+  id: row.id || row.question_id,
+  questionHash: row.question_hash,
+  title: row.title,
+  content: row.content,
+  contentPreview: row.content_preview,
+  answerCount: Number(row.answer_count || 0),
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  author: {
+    id: row.user_id,
+    firstName: row.first_name,
+    lastName: row.last_name,
+  },
+});
+
+/**
+ * TASK: T-10 - List Questions Service
+ * Fetches newest questions with optional keyword filter and "mine" filter.
+ *
+ * @param {Object} options
+ * @returns {Promise<{ questions: Object[], data: Object[], pagination: Object, meta: Object }>}
+ */
+export const listQuestionsService = async ({
+  keyword = "",
+  mine = false,
+  userId,
+  page = 1,
+  limit = LIST_QUESTIONS_DEFAULT_LIMIT,
+}) => {
+  const { listSql, countSql, params } = buildListQuestionsQuery({
+    keyword,
+    mine,
+    userId,
+    page,
+    limit,
+  });
+
+  const [rows, countRows] = await Promise.all([
+    safeExecute(listSql, params),
+    safeExecute(countSql, params),
+  ]);
+
+  const total = Number(countRows[0]?.total ?? 0);
+  const formatted = rows.map(mapQuestionRow);
+
+  return {
+    questions: formatted,
+    data: formatted,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit) || 1,
+    },
+    meta: {
+      limit,
+      total,
+      sortBy: "newest",
+      sortOrder: "desc",
+    },
+  };
+};
+
+// Alias getQuestionsService as specified in Task T-10 instructions
+export const getQuestionsService = listQuestionsService;
+
+// ============================================================================
+// TASK: T-10 - Get Single Question Details Service
+// Endpoint: GET /api/questions/:questionHash
+// Description: Fetches question details and all associated community answers
+// ============================================================================
+export const getSingleQuestionService = async (paramInput) => {
+  const questionHash =
+    typeof paramInput === "string" ? paramInput : paramInput?.questionHash;
+
+  const normalizedAnswerLimit = 100;
+
+  // 1. Fetch Question + Author details + Total Answer Count
   const questionSql = `
     SELECT
       q.question_id AS id,
@@ -22,36 +237,39 @@ export const getSingleQuestionService = async ({ questionHash }) => {
 
   const questionRows = await safeExecute(questionSql, [questionHash]);
 
-  if (questionRows.length === 0) {
+  if (!questionRows || questionRows.length === 0) {
     throw new NotFoundError("Question not found");
   }
+
   const question = questionRows[0];
   const questionId = question.id;
 
+  // 2. Fetch associated community answers ordered by newest
   const answersSql = `
-  SELECT
-    a.answer_id AS id,
-    a.content,
-    a.created_at AS createdAt,
-    a.updated_at AS updatedAt,
-    au.user_id AS userId,
-    au.first_name AS firstName,
-    au.last_name AS lastName
-  FROM answers a
-  JOIN users au ON au.user_id = a.user_id
-  WHERE a.question_id = ?
-  ORDER BY a.created_at DESC
-  LIMIT ${normalizedAnswerLimit}
-`;
+    SELECT
+      a.answer_id AS id,
+      a.content,
+      a.created_at AS createdAt,
+      a.updated_at AS updatedAt,
+      au.user_id AS userId,
+      au.first_name AS firstName,
+      au.last_name AS lastName
+    FROM answers a
+    JOIN users au ON au.user_id = a.user_id
+    WHERE a.question_id = ?
+    ORDER BY a.created_at DESC
+    LIMIT ${normalizedAnswerLimit}
+  `;
 
   const answers = await safeExecute(answersSql, [questionId]);
+
   return {
     question: {
       id: question.id,
       questionHash: question.questionHash,
       title: question.title,
       content: question.content,
-      answerCount: question.answerCount,
+      answerCount: Number(question.answerCount || 0),
       createdAt: question.createdAt,
       updatedAt: question.updatedAt,
       author: {
@@ -76,4 +294,308 @@ export const getSingleQuestionService = async ({ questionHash }) => {
       total: answers.length,
     },
   };
+};
+
+// ============================================================================
+// TASK: T-11 - Vector Math & Similar Questions Service
+// Endpoint: GET /api/questions/:questionHash/similar
+// ============================================================================
+
+/**
+ * Computes Cosine Similarity between two numerical vectors:
+ * similarity = (A · B) / (||A|| * ||B||)
+ *
+ * @param {number[]} vecA
+ * @param {number[]} vecB
+ * @returns {number} Value between -1.0 and 1.0 (or 0 if invalid)
+ */
+export const cosineSimilarity = (vecA, vecB) => {
+  if (
+    !Array.isArray(vecA) ||
+    !Array.isArray(vecB) ||
+    vecA.length === 0 ||
+    vecA.length !== vecB.length
+  ) {
+    return 0;
+  }
+
+  let dotProduct = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < vecA.length; i++) {
+    dotProduct += vecA[i] * vecB[i];
+    normA += vecA[i] * vecA[i];
+    normB += vecB[i] * vecB[i];
+  }
+
+  if (!normA || !normB) return 0;
+  const similarity = dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
+  return Math.max(-1, Math.min(1, similarity));
+};
+
+/**
+ * Safely parses vector JSON string or returns array.
+ */
+const toVectorArray = (value) => {
+  if (!value) return [];
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string") {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return [];
+    }
+  }
+  return [];
+};
+
+/**
+ * TASK: T-11 - Find Similar Questions Service
+ * Recommends related questions based on an existing question's vector embedding.
+ *
+ * @param {Object} params
+ * @param {string} params.questionHash - 16-char hex identifier
+ * @param {number} [params.k] - Maximum results to return
+ * @param {number} [params.threshold] - Minimum similarity score
+ */
+export const getSimilarQuestionsService = async ({
+  questionHash,
+  k,
+  threshold,
+}) => {
+  const kVal = k ? Number(k) : Number(process.env.RECOMMEND_K) || 5;
+  const thresholdVal =
+    threshold !== undefined && threshold !== null
+      ? Number(threshold)
+      : Number(process.env.RECOMMEND_THRESHOLD) || 0.75;
+
+  // 1. Find source question and its vector embedding
+  const sourceRows = await safeExecute(
+    `SELECT q.question_id, qv.embedding
+     FROM questions q
+     LEFT JOIN question_vectors qv ON q.question_id = qv.question_id
+     WHERE q.question_hash = ? LIMIT 1`,
+    [questionHash]
+  );
+
+  if (!sourceRows || sourceRows.length === 0) {
+    throw new NotFoundError("Question not found");
+  }
+
+  const source = sourceRows[0];
+  const srcVec = toVectorArray(source.embedding);
+
+  if (!srcVec || srcVec.length === 0) {
+    throw new NotFoundError("Vector embedding not found for this question");
+  }
+
+  // 2. Fetch all other ready vectors (excluding source question)
+  const others = await safeExecute(
+    `SELECT question_id, embedding FROM question_vectors
+     WHERE question_id != ? AND (status = 'ready' OR status IS NULL)`,
+    [source.question_id]
+  );
+
+  // 3. Compute cosine similarity score for each candidate
+  const scored = others
+    .map((r) => ({
+      id: r.question_id,
+      score: cosineSimilarity(srcVec, toVectorArray(r.embedding)),
+    }))
+    .filter((r) => r.score >= thresholdVal)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, kVal);
+
+  if (scored.length === 0) {
+    return {
+      data: [],
+      meta: {
+        total: 0,
+        k: kVal,
+        threshold: thresholdVal,
+        query: null,
+        questionHash,
+      },
+    };
+  }
+
+  // 4. Hydrate: fetch question and author details for top matching IDs
+  const ids = scored.map((s) => s.id);
+  const placeholders = ids.map(() => "?").join(", ");
+
+  const hydratedRows = await safeExecute(
+    `SELECT
+       q.question_id,
+       q.question_hash,
+       q.title,
+       q.content,
+       q.created_at,
+       q.updated_at,
+       u.user_id AS author_id,
+       u.first_name,
+       u.last_name,
+       COUNT(a.answer_id) AS answer_count
+     FROM questions q
+     JOIN users u ON q.user_id = u.user_id
+     LEFT JOIN answers a ON q.question_id = a.question_id
+     WHERE q.question_id IN (${placeholders})
+     GROUP BY q.question_id, u.user_id`,
+    ids
+  );
+
+  const lookup = Object.fromEntries(
+    hydratedRows.map((r) => [r.question_id, r])
+  );
+
+  const data = scored
+    .map(({ id, score }) => {
+      const r = lookup[id];
+      if (!r) return null;
+      return {
+        id: r.question_id,
+        questionHash: r.question_hash,
+        title: r.title,
+        content: r.content,
+        answerCount: Number(r.answer_count) || 0,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+        author: {
+          id: r.author_id,
+          firstName: r.first_name,
+          lastName: r.last_name,
+        },
+        score: Number(score.toFixed(3)),
+      };
+    })
+    .filter(Boolean);
+
+  return {
+    data,
+    meta: {
+      total: data.length,
+      k: kVal,
+      threshold: thresholdVal,
+      query: null,
+      questionHash,
+    },
+  };
+};
+
+// ============================================================================
+// TASK: T-11 - AI Semantic Search Service
+// Endpoint: GET /api/questions/search
+// Description: Converts natural language query to embedding and performs vector search
+// ============================================================================
+
+/**
+ * Embeds search text using Gemini API with taskType: 'RETRIEVAL_QUERY'.
+ *
+ * @param {string} text - Search text
+ * @returns {Promise<number[]>} Embedding vector values
+ */
+export const searchEmbedText = async (text) => {
+  try {
+    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+    const response = await ai.models.embedContent({
+      model: process.env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-001",
+      contents: text,
+      config: { taskType: "RETRIEVAL_QUERY" },
+    });
+
+    return response.embeddings[0].values;
+  } catch (error) {
+    console.error("Gemini embedding failed:", error.message);
+    throw new ServiceUnavailableError(
+      "Could not understand the search text right now. Please try again."
+    );
+  }
+};
+
+/**
+ * Calculates cosine score between two vector arrays.
+ */
+export const searchCosineScore = (a, b) => cosineSimilarity(a, b);
+
+/**
+ * Main function: Semantic vector search for questions matching a natural language query.
+ *
+ * @param {string} queryText - User's search phrase
+ * @param {number} k - Limit of results
+ * @param {number} threshold - Minimum score
+ * @returns {Promise<Object[]>}
+ */
+export const searchQuestionsSemanticService = async (
+  queryText,
+  k = 5,
+  threshold = 0.75
+) => {
+  // 1. Generate vector embedding for the input query
+  const queryVector = await searchEmbedText(queryText);
+
+  // 2. Retrieve all active question embeddings from the database
+  const savedVectors = await safeExecute(
+    `SELECT question_id, embedding FROM question_vectors WHERE status = 'ready'`,
+    []
+  );
+
+  // 3. Score every saved question using cosine similarity
+  const scored = savedVectors.map((row) => ({
+    questionId: row.question_id,
+    score: cosineSimilarity(queryVector, toVectorArray(row.embedding)),
+  }));
+
+  // 4. Filter by threshold and take top k
+  const best = scored
+    .filter((item) => item.score >= threshold)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, k);
+
+  if (best.length === 0) {
+    return [];
+  }
+
+  // 5. Fetch full question details for the matched IDs
+  const questionIds = best.map((item) => item.questionId);
+  const marks = questionIds.map(() => "?").join(", ");
+
+  const details = await safeExecute(
+    `SELECT q.question_id, q.question_hash, q.title, q.content,
+            q.created_at, q.updated_at,
+            u.user_id, u.first_name, u.last_name,
+            (SELECT COUNT(*) FROM answers a
+             WHERE a.question_id = q.question_id) AS answer_count
+     FROM questions q
+     JOIN users u ON u.user_id = q.user_id
+     WHERE q.question_id IN (${marks})`,
+    questionIds
+  );
+
+  const lookup = Object.fromEntries(
+    details.map((d) => [d.question_id, d])
+  );
+
+  // 6. Format and assemble results
+  return best
+    .map((item) => {
+      const q = lookup[item.questionId];
+      if (!q) return null;
+
+      return {
+        id: q.question_id,
+        questionHash: q.question_hash,
+        title: q.title,
+        content: q.content,
+        answerCount: Number(q.answer_count || 0),
+        createdAt: q.created_at,
+        updatedAt: q.updated_at,
+        author: {
+          id: q.user_id,
+          firstName: q.first_name,
+          lastName: q.last_name,
+        },
+        score: Number(item.score.toFixed(6)),
+      };
+    })
+    .filter(Boolean);
 };
