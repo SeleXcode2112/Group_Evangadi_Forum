@@ -1,7 +1,7 @@
 import { param, query } from "express-validator";
 import { validationErrorHandler } from "../../../middleware/validation-handler.js";
 
- const getSimilarQuestionsValidation = [
+const getSimilarQuestionsValidation = [
   param("questionHash")
     .notEmpty()
     .withMessage("Question hash is required")
