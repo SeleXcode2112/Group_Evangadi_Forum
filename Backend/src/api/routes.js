@@ -1,6 +1,7 @@
 import express from 'express';
 import authRoutes from './auth/routes/auth.routes.js';
 import questionRoutes from './question/routes/question.routes.js';
+import answerRoute from "./answer/routes/answer.routes.js";
 
 export const mainRouter = express.Router();
 
@@ -10,3 +11,5 @@ mainRouter.use('/auth', authRoutes);
 // Question routes
 mainRouter.use('/questions', questionRoutes);
 
+// Answer routes
+mainRouter.use("/answers", answerRoute);
