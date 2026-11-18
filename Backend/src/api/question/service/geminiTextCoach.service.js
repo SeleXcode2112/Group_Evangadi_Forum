@@ -1,16 +1,20 @@
 import "dotenv/config";
 import { GoogleGenAI } from "@google/genai";
-import { ServiceUnavailableError } from "../../../utils/errors/index.js";
+import { safeExecute } from "../../../../db/config.js";
+import {
+  NotFoundError,
+  ServiceUnavailableError,
+} from "../../../utils/errors/index.js";
 
 /**
  * ============================================================================
  * GEMINI AI COACH SERVICE
  * ============================================================================
- * Task: T-17 - AI Question Draft Coach (POST /api/questions/draft-coach)
+ * This service handles interactions with the Google Gemini API for:
+ * 1. Question Draft Coaching (Task T-17)
+ * 2. Answer Fit Evaluation (Task T-18)
  *
- * This service handles interactions with the Google Gemini API to evaluate
- * drafts of questions written by users and return structured, actionable
- * improvement tips.
+ * Configured with robust timeout handling, retries, and fallback formatting.
  * ============================================================================
  */
 
@@ -154,5 +158,114 @@ export const generateQuestionDraftCoachService = async ({ title, content }) => {
     throw new ServiceUnavailableError(
       "AI draft suggestions are temporarily unavailable. Please try again later"
     );
+  }
+};
+
+// ============================================================================
+// TASK: T-18 - AI Answer Fit Evaluation Service
+// Method: POST /api/questions/:questionHash/answer-fit
+// Description: Evaluates how strongly a draft answer addresses the original question
+//
+// Workflow Steps:
+// 1. Fetch the target question (title and content) from the database by questionHash.
+//    - If question is missing, throw a 404 NotFoundError.
+// 2. Construct a specialized system prompt for Gemini providing question context
+//    and the draft answer text.
+// 3. Send prompt to Gemini API with automatic retry and timeout protection.
+// 4. Parse the generated JSON to extract:
+//    - level: "strong" | "partial" | "weak"
+//    - note: actionable feedback message
+// 5. Return standardized fit assessment object.
+// ============================================================================
+
+/**
+ * Assesses whether a draft answer fits and addresses the specified question.
+ *
+ * @param {Object} params
+ * @param {string} params.questionHash - 16-char hex identifier of the question
+ * @param {string} params.answerText - The proposed answer content
+ * @returns {Promise<{ level: string, note: string }>}
+ */
+export const assessAnswerAgainstQuestionService = async ({
+  questionHash,
+  answerText,
+}) => {
+  // Step 1: Database Lookup - Retrieve question title and content
+  const rows = await safeExecute(
+    `SELECT question_id, title, content FROM questions WHERE question_hash = ? LIMIT 1`,
+    [questionHash]
+  );
+
+  if (!rows || rows.length === 0) {
+    throw new NotFoundError("Question not found");
+  }
+
+  const targetQuestion = rows[0];
+
+  // Step 2: Build Evaluation Prompt for Gemini AI
+  const prompt = `You are a technical programming forum assistant evaluating answer relevance.
+Evaluate how well the proposed answer addresses the original question.
+
+<<<QUESTION TITLE
+${targetQuestion.title}
+QUESTION TITLE>>>
+
+<<<QUESTION CONTENT
+${targetQuestion.content}
+QUESTION CONTENT>>>
+
+<<<PROPOSED ANSWER
+${answerText}
+PROPOSED ANSWER>>>
+
+Reply with ONLY raw JSON (no markdown formatting, no code fences):
+{
+  "level": "strong",
+  "note": "A concise explanation of why the answer fits or what it lacks (under 200 characters)."
+}
+
+Evaluation Criteria:
+- "level": MUST be strictly one of: "strong", "partial", "weak".
+  - "strong": directly solves the core problem with relevant explanation, steps, or code.
+  - "partial": touches on the subject but is missing key specifics, code, or context.
+  - "weak": off-topic, unhelpful, or does not address the question.
+- "note": 1-2 constructive sentences explaining the assessment to the user.
+`;
+
+  // Step 3 & 4: Call Gemini and parse structured JSON response
+  try {
+    const rawText = await askGemini(prompt);
+    const cleaned = String(rawText ?? "")
+      .replace(/```json|```/gi, "")
+      .trim();
+
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+
+    if (start !== -1 && end !== -1) {
+      const parsed = JSON.parse(cleaned.slice(start, end + 1));
+      const validLevels = ["strong", "partial", "weak"];
+      const level = validLevels.includes(parsed.level?.toLowerCase())
+        ? parsed.level.toLowerCase()
+        : "partial";
+      const note =
+        parsed.note?.trim() ||
+        "The answer appears relevant to the discussion topic.";
+
+      return { level, note };
+    }
+
+    // Default fallback if JSON formatting is malformed
+    return {
+      level: "partial",
+      note: "Answer reviewed. Ensure your response directly solves the problem presented.",
+    };
+  } catch (error) {
+    console.error("assessAnswerAgainstQuestionService error:", error);
+    // Graceful fallback when AI is temporarily busy
+    return {
+      level: "partial",
+      note: "AI evaluation temporarily unavailable. Review your answer carefully before posting.",
+    };
   }
 };

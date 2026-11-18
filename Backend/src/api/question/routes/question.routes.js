@@ -1,6 +1,7 @@
 import express from "express";
 import { authenticateUser } from "../../../middleware/authentication.js";
 import {
+  assessAnswerAgainstQuestionController,
   generateQuestionDraftCoachController,
   getQuestionsController,
   getSimilarQuestionsController,
@@ -8,6 +9,7 @@ import {
   searchQuestionsSemanticController,
 } from "../controller/question.controller.js";
 import {
+  assessAnswerAgainstQuestionValidation,
   generateQuestionDraftCoachValidation,
   getQuestionsValidation,
   getSimilarQuestionsValidation,
@@ -22,12 +24,14 @@ const router = express.Router();
  * QUESTION ROUTE DEFINITIONS
  * ============================================================================
  * All routes in this module are protected and require a valid Bearer token.
- * Only the requested tasks are registered:
+ *
+ * Implemented Tasks:
  * - T-10: List Questions (GET /api/questions)
  * - T-11: Semantic Search Questions (GET /api/questions/search)
  * - T-17: AI Question Draft Coach (POST /api/questions/draft-coach)
  * - T-10: Get Single Question Details (GET /api/questions/:questionHash)
  * - T-11: Find Similar Questions (GET /api/questions/:questionHash/similar)
+ * - T-18: AI Answer Fit Evaluation (POST /api/questions/:questionHash/answer-fit)
  *
  * NOTE ON ROUTE PRECEDENCE IN EXPRESS:
  * Specific endpoints (`/search` and `/draft-coach`) are defined BEFORE generic
@@ -102,6 +106,20 @@ router.get(
   "/:questionHash/similar",
   getSimilarQuestionsValidation,
   getSimilarQuestionsController
+);
+
+/**
+ * ============================================================================
+ * TASK: T-18 - AI Answer Fit Evaluation
+ * @route  POST /api/questions/:questionHash/answer-fit
+ * @desc   Assesses whether a proposed answer fits and addresses the specified question
+ * @access Protected
+ * ============================================================================
+ */
+router.post(
+  "/:questionHash/answer-fit",
+  assessAnswerAgainstQuestionValidation,
+  assessAnswerAgainstQuestionController
 );
 
 export default router;

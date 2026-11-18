@@ -9,6 +9,7 @@ import { apiClient } from '../core/api.client.js';
  * - Task T-10: getSingleQuestion (GET /api/questions/:questionHash)
  * - Task T-11: getSimilarQuestions (GET /api/questions/:questionHash/similar)
  * - Task T-11: searchQuestionsSemantic / searchSemantic (GET /api/questions/search)
+ * - Task T-18: assessAnswerFit (POST /api/questions/:questionHash/answer-fit)
  * ============================================================================
  */
 
@@ -183,5 +184,18 @@ export const questionService = {
       params: { k, threshold },
     });
     return extractQuestions(response.data);
+  },
+
+  /**
+   * TASK: T-18 - AI Answer Fit Assessment
+   * Assesses whether a proposed answer fits and addresses the specified question.
+   * Endpoint: POST /api/questions/:questionHash/answer-fit
+   */
+  async assessAnswerFit(questionHash, answerText) {
+    const response = await apiClient.post(
+      `/api/questions/${questionHash}/answer-fit`,
+      { answerText }
+    );
+    return response.data.data;
   },
 };
