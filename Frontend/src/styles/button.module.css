@@ -1,0 +1,266 @@
+
+/* =========================================
+   SHARED BUTTON STYLES
+   Used by multiple components
+========================================= */
+
+/* Primary button */
+.primaryButton {
+  min-height: 42px;
+  padding: 10px 20px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  background-color: var(--orange, #f97316);
+  color: #ffffff;
+
+  border: 1px solid var(--orange, #f97316);
+  border-radius: 8px;
+
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+
+  text-decoration: none;
+  cursor: pointer;
+
+  transition: background-color 0.2s ease,
+              border-color 0.2s ease,
+              box-shadow 0.2s ease;
+}
+
+.primaryButton:hover:not(:disabled) {
+  background-color: var(--orange-dark, #ea580c);
+  border-color: var(--orange-dark, #ea580c);
+}
+
+.primaryButton:focus-visible {
+  outline: 3px solid rgba(249, 115, 22, 0.3);
+  outline-offset: 2px;
+}
+
+.primaryButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   SECONDARY BUTTON
+========================================= */
+
+.secondaryButton {
+  min-height: 42px;
+  padding: 10px 20px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  background-color: var(--surface, #ffffff);
+  color: var(--text-secondary, #263448);
+
+  border: 1px solid var(--border, #d9e2ea);
+  border-radius: 8px;
+
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+
+  cursor: pointer;
+  text-decoration: none;
+
+  transition: background-color 0.2s ease,
+              border-color 0.2s ease;
+}
+
+.secondaryButton:hover:not(:disabled) {
+  background-color: var(--surface-muted, #eef2f5);
+  border-color: var(--border, #cbd5e1);
+}
+
+.secondaryButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   TEXT BUTTON
+   Example: Cancel
+========================================= */
+
+.textButton {
+  min-height: 40px;
+  padding: 8px 14px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  background: transparent;
+  color: var(--text-secondary, #334155);
+
+  border: 1px solid transparent;
+  border-radius: 8px;
+
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+
+  cursor: pointer;
+  text-decoration: none;
+
+  transition: background-color 0.2s ease,
+              color 0.2s ease;
+}
+
+.textButton:hover:not(:disabled) {
+  background-color: var(--surface-muted, #eef2f5);
+  color: var(--text-primary, #1e293b);
+}
+
+.textButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   AI BUTTON
+   Example: AI Suggestions
+========================================= */
+
+.aiButton {
+  min-height: 38px;
+  padding: 9px 13px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+
+  background-color: var(--surface-soft, #f1f4f7);
+  color: var(--text-secondary, #56657a);
+
+  border: 1px solid var(--border, #e2e8ee);
+  border-radius: 7px;
+
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition: background-color 0.2s ease,
+              color 0.2s ease;
+}
+
+.aiButton:hover:not(:disabled) {
+  background-color: var(--surface-muted, #e8eef5);
+  color: var(--orange, #f97316);
+}
+
+.aiButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   ICON BUTTON
+========================================= */
+
+.iconButton {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+
+  display: inline-grid;
+  place-items: center;
+
+  background: transparent;
+  color: var(--text-secondary, #475569);
+
+  border: 0;
+  border-radius: 8px;
+
+  cursor: pointer;
+}
+
+.iconButton:hover:not(:disabled) {
+  background-color: var(--surface-muted, #eef2f5);
+}
+
+.iconButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   LANDING PAGE ACTIONS
+========================================= */
+
+.landingActions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 22px;
+
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+/* =========================================
+   QUESTION SUCCESS ACTIONS
+========================================= */
+
+.questionSuccessActions {
+  margin-top: 34px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+
+  gap: 14px;
+}
+
+.questionSuccessActions .primaryButton {
+  min-width: 130px;
+}
+
+.questionSuccessActions .secondaryButton {
+  min-width: 130px;
+
+  background-color: var(--surface-muted, #e8eef5);
+  border-color: var(--border, #dbe2ea);
+
+  color: var(--text-secondary, #334155);
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 600px) {
+  .questionSuccessActions {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .questionSuccessActions a {
+    width: 100%;
+  }
+
+  .questionSuccessActions .primaryButton,
+  .questionSuccessActions .secondaryButton {
+    width: 100%;
+  }
+
+  .landingActions {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
