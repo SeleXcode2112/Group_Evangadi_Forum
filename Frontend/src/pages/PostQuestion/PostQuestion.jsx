@@ -10,6 +10,10 @@ import ErrorMessage from "../../components/ErrorMessage/ErrorMessage.jsx";
 //   createQuestion,
 //   generateQuestionDraftCoach,
 // } from "../../../../Backend/src/api/question/service/question.service.js";
+import {
+  createQuestion,
+  generateQuestionDraftCoach,
+} from "../../services/questions/question.service.js";
 export default function PostQuestion() {
   const nav = useNavigate();
   const [submitting, setSubmitting] = useState(false),
