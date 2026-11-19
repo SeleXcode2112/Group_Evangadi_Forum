@@ -1,0 +1,185 @@
+
+/* =========================================
+   QUESTION FORM
+   Styles for the Ask Question form
+========================================= */
+
+/* Main form container */
+.questionForm {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  gap: 28px;
+  box-sizing: border-box;
+}
+
+/* =========================================
+   FORM FIELDS
+========================================= */
+
+.formField {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  gap: 9px;
+  box-sizing: border-box;
+}
+
+.formField label {
+  display: block;
+  color: var(--text-primary, #1e293b);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.formField small {
+  display: block;
+  color: var(--text-secondary, #64748b);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Question title input */
+.formField input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+
+  border: 1px solid var(--border, #dbe3ea);
+  border-radius: 8px;
+
+  background: var(--surface, #ffffff);
+  color: var(--text-primary, #1e293b);
+
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.formField input::placeholder {
+  color: var(--text-muted, #94a3b8);
+}
+
+.formField input:focus {
+  border-color: var(--orange, #f97316);
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.12);
+  outline: none;
+}
+
+/* =========================================
+   MARKDOWN EDITOR CONTAINER
+========================================= */
+
+.formField > :global(*) {
+  max-width: 100%;
+}
+
+/* =========================================
+   FORM ERROR MESSAGE
+========================================= */
+
+.formError {
+  margin: 0;
+  padding: 12px 14px;
+
+  color: #dc2626;
+  background: #fef2f2;
+
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   AI SUGGESTION SECTION
+========================================= */
+
+.aiSuggestionRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+
+  color: var(--text-secondary, #64748b);
+  font-size: 12px;
+}
+
+.aiSuggestionRow span {
+  line-height: 1.5;
+}
+
+/* =========================================
+   BOTTOM ACTION BUTTONS
+========================================= */
+
+.formBottomActions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+
+  width: 100%;
+  gap: 14px;
+  margin-top: 8px;
+  padding-top: 24px;
+  box-sizing: border-box;
+
+  border-top: 1px solid var(--border, #e2e8ee);
+  visibility: visible;
+}
+
+/* Ensure buttons are displayed */
+.formBottomActions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 40px;
+  visibility: visible;
+  cursor: pointer;
+}
+
+/* Disabled buttons */
+.formBottomActions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 600px) {
+  .questionForm {
+    gap: 22px;
+  }
+
+  .formBottomActions {
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .formBottomActions button {
+    min-width: 100px;
+  }
+
+  .aiSuggestionRow {
+    gap: 8px;
+  }
+
+  .formField input {
+    font-size: 16px;
+  }
+}

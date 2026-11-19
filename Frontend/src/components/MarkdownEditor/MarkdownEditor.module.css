@@ -1,0 +1,94 @@
+
+/* Styles for MarkdownEditor */
+
+.editorToolbar {
+  min-height: 38px;
+  height: auto;
+  background: var(--surface-muted, #edf3f8);
+  border-bottom: 1px solid var(--border, #d4dde6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  color: var(--text-secondary, #445468);
+  box-sizing: border-box;
+}
+
+.editorToolsLeft {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.editorTool {
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary, #34445a);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.editorTool:hover,
+.editorTool.active {
+  background: var(--surface, #fff);
+  color: var(--orange, #f97316);
+  box-shadow: 0 0 0 1px var(--border, #d9e1e8);
+}
+
+.editorCharacterCount {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 0.68rem;
+  color: var(--text-muted, #64748b);
+}
+
+.markdownPreview {
+  width: 100%;
+  min-height: 220px;
+  padding: 17px 18px;
+  background: var(--surface, #fff);
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+@media (max-width: 700px) {
+  .editorToolbar {
+    align-items: flex-start;
+    padding: 6px 8px;
+  }
+
+  .editorCharacterCount {
+    padding-top: 6px;
+  }
+}
+
+.editorTextarea {
+  display: block;
+  width: 100%;
+  min-height: 260px;
+  padding: 18px;
+  box-sizing: border-box;
+  border: none;
+  outline: none;
+  resize: vertical;
+  background: var(--surface, #fff);
+  color: var(--text-primary, #1e293b);
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+
+.editorTextarea::placeholder {
+  color: var(--text-muted, #94a3b8);
+}
+
+.editorTextarea:focus {
+  outline: none;
+}

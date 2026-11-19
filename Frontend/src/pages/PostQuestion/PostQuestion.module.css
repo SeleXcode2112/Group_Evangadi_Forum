@@ -1,0 +1,123 @@
+
+/* PostQuestion page */
+
+.askPage {
+  width: 100%;
+  max-width: none;
+}
+
+.askIntro {
+  padding: 10px 0 4px;
+}
+
+.askIntro h1 {
+  font-size: 1.8rem;
+  margin: 8px 0;
+}
+
+.askIntro p {
+  color: var(--text-secondary, #334155);
+  line-height: 1.55;
+  margin: 0;
+  max-width: 760px;
+}
+
+/* Posting instructions */
+
+.guidanceCard {
+  background: var(--surface-soft, #f1f5f9);
+  border: 1.5px solid var(--orange, #ff6b24);
+  border-left-width: 4px;
+  border-radius: 12px;
+  padding: 26px 30px;
+}
+
+.guidanceCard h2 {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+}
+
+.guidanceCard h3 {
+  font-size: 0.9rem;
+  margin: 18px 0 6px;
+}
+
+.guidanceCard p,
+.guidanceCard li {
+  font-size: 0.82rem;
+  color: var(--text-secondary, #334155);
+  line-height: 1.55;
+}
+
+/* Question form card */
+
+.questionFormCard {
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #dbe3ea);
+  border-radius: 12px;
+  padding: clamp(18px, 3.5vw, 48px);
+}
+
+/* AI suggestions */
+
+.aiTipsPanel {
+  padding: 22px 26px;
+}
+
+.aiTipsPanel h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.aiTipsPanel p {
+  margin: 12px 0 0;
+  font-size: 0.84rem;
+  color: var(--text-secondary, #435268);
+}
+
+.aiTipList {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.aiTipList li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 0.84rem;
+  color: var(--text-secondary, #435268);
+  line-height: 1.55;
+}
+
+.aiTipList li svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--orange, #ff6b24);
+}
+
+@media (max-width: 600px) {
+  .guidanceCard {
+    padding: 18px;
+  }
+
+  .questionFormCard {
+    padding: 18px;
+  }
+
+  .aiTipsPanel {
+    padding: 16px;
+  }
+}
+.questionFormCard {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #dbe3ea);
+  border-radius: 12px;
+  padding: clamp(18px, 3.5vw, 48px);
+  box-sizing: border-box;
+}

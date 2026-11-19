@@ -1,14 +1,7 @@
 /**
- * ============================================================================
- * APPLICATION ROUTE MAP
- * ============================================================================
- * Public routes live outside Layout; forum tools use Layout + ProtectedRoute.
- * Supported routes include:
- * - / : Landing page
- * - /auth : Login / Register page
- * - /dashboard : Main community discussion feed (Task T-14)
- * - /questions/:questionHash & /question/:id : Question Detail & Community Answers (Tasks T-10, T-16, T-20)
- * ============================================================================
+ * Route map: public pages live outside `Layout`; forum tools use `Layout` + `ProtectedRoute`.
+ * Add new `<Route>` entries here, then wire navigation in `Sidebar.jsx` and
+ * `Layout.jsx` (`getTitle` / `getSubtitle`) so the shell stays in sync.
  */
 import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
@@ -18,6 +11,7 @@ import ProtectedRoute from "./components/ProtectedRoute/ProtectedRoute";
 import Auth from "./pages/Auth/Auth";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import Landing from "./pages/Landing/Landing";
+import PostQuestion from "./pages/PostQuestion/PostQuestion.jsx";
 import QuestionDetail from "./pages/QuestionDetail/QuestionDetail";
 
 function App() {
@@ -39,11 +33,13 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            <Route path="/questions/ask" element={<PostQuestion />} />
+
             <Route
               path="/questions/ask"
               element={
                 <ProtectedRoute>
-                  <h1>Ask a Question Page</h1>
+                  <PostQuestion />
                 </ProtectedRoute>
               }
             />
@@ -55,25 +51,16 @@ function App() {
                 </ProtectedRoute>
               }
             />
-
-            {/* Question Detail routes (Task T-16 & T-20) */}
-            <Route
-              path="/questions/:questionHash"
-              element={
-                <ProtectedRoute>
-                  <QuestionDetail />
-                </ProtectedRoute>
-              }
-            />
             <Route
               path="/question/:id"
               element={
                 <ProtectedRoute>
-                  <QuestionDetail />
+                  <h1>Question Detail Page</h1>
                 </ProtectedRoute>
               }
             />
             <Route
+              path="/rag-documents"
               path="/question/:questionHash"
               element={
                 <ProtectedRoute>
