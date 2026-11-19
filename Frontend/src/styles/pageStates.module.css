@@ -67,3 +67,39 @@
 .pageStates__panelGap {
   margin-top: var(--spacing-md);
 }
+/* Markdown editor container */
+.editorShell {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border, #dbe3ea);
+  border-radius: 8px;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--surface, #fff);
+}
+.pageStack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+}
+
+.eyebrow {
+  color: var(--orange, #f97316);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.panel {
+  width: 100%;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #dbe3ea);
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+
+.aiPanel {
+  padding: 22px;
+}

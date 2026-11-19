@@ -199,3 +199,31 @@ export const questionService = {
     return response.data.data;
   },
 };
+
+/**
+ * TASK: Post Question
+ * Creates a new question.
+ * Endpoint: POST /api/questions
+ */
+export async function createQuestion({ title, content }) {
+  const response = await apiClient.post("/api/questions", {
+    title,
+    content,
+  });
+
+  return response;
+}
+
+/**
+ * TASK: AI Draft Coach
+ * Generates AI feedback and suggestions for a question draft.
+ * Endpoint: POST /api/questions/draft-coach
+ */
+export async function generateQuestionDraftCoach({ title, content }) {
+  const response = await apiClient.post("/api/questions/draft-coach", {
+    title,
+    content,
+  });
+
+  return response;
+}
