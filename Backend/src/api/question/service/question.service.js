@@ -1,9 +1,16 @@
 import { GoogleGenAI } from "@google/genai";
+import crypto from "crypto";
 import { safeExecute } from "../../../../db/config.js";
 import {
+  BadRequestError,
   NotFoundError,
   ServiceUnavailableError,
 } from "../../../utils/errors/index.js";
+import {
+  generateQuestionEmbedding,
+  normalizeQuestionText,
+  storeQuestionVector,
+} from "./vector.service.js";
 import { LIST_QUESTIONS_MAX_LIMIT } from "../validations/question.validation.js";
 
 /**
@@ -14,6 +21,7 @@ import { LIST_QUESTIONS_MAX_LIMIT } from "../validations/question.validation.js"
  * for the Question module.
  *
  * Implemented Tasks:
+ * - T-09: Create Question & Auto-Embed (POST /api/questions) 
  * - T-10: List Questions (GET /api/questions) with filtering & pagination
  * - T-10: Get Single Question Details (GET /api/questions/:questionHash)
  * - T-11: Find Similar Questions (GET /api/questions/:questionHash/similar)
@@ -24,6 +32,105 @@ import { LIST_QUESTIONS_MAX_LIMIT } from "../validations/question.validation.js"
 export const LIST_QUESTIONS_DEFAULT_LIMIT = 20;
 export const CONTENT_PREVIEW_LENGTH = 200;
 
+// ============================================================================
+// TASK: T-09 - Create Question & Auto-Embed
+// Endpoint: POST /api/questions
+// ============================================================================
+
+const generateQuestionHash = () => {
+  return crypto.randomBytes(16).toString("hex");
+};
+
+export const createQuestionWithVectorService = async (payload) => {
+  const { userId, title, content } = payload;
+
+  const insertQuestionSql = `
+    INSERT INTO questions (question_hash, user_id, title, content)
+    VALUES (?, ?, ?, ?);
+  `;
+
+  const questionHash = generateQuestionHash();
+
+  let questionResult;
+
+  try {
+    questionResult = await safeExecute(insertQuestionSql, [
+      questionHash,
+      userId,
+      title,
+      content,
+    ]);
+  } catch (error) {
+    if (error?.code === "ER_NO_REFERENCED_ENTRY") {
+      throw new BadRequestError("User does not exist.");
+    }
+
+    throw error;
+  }
+
+  const questionId = questionResult.insertId;
+
+  const creationResult = {
+    id: questionId,
+    questionHash,
+    title,
+    content,
+    userId,
+  };
+
+  // Normalize question text
+  const sourceText = normalizeQuestionText({
+    title,
+    content,
+  });
+
+  try {
+    // Generate Gemini embedding
+    const embeddingResult = await generateQuestionEmbedding(sourceText, {
+      taskType: "RETRIEVAL_DOCUMENT",
+      questionId,
+    });
+
+    const embedding = embeddingResult.embedding;
+
+    // Validate embedding
+    if (
+      !Array.isArray(embedding) ||
+      embedding.length === 0 ||
+      !embedding.every(
+        (value) => typeof value === "number" && Number.isFinite(value),
+      )
+    ) {
+      throw new Error("Embedding must contain only valid numbers.");
+    }
+
+    // Store valid vector
+    await storeQuestionVector({
+      questionId,
+      sourceText,
+      embedding,
+      status: "ready",
+    });
+  } catch (error) {
+    console.error("FAILED TO STORE VECTOR FOR QUESTION");
+    console.error("Question ID:", questionId);
+    console.error("Operation: question creation");
+    console.error("Error:", error);
+    console.error("=====================================");
+
+    // Do not store an empty embedding.
+    // Mark the vector as failed using a separate status update.
+    // await updateQuestionVectorStatus(questionId, "failed").catch(
+    //   (statusError) => {
+    //     console.error("Failed to update vector status:", statusError);
+    //   },
+    // );
+  }
+
+  return {
+    question: creationResult,
+  };
+};
 // ============================================================================
 // TASK: T-10 - List Questions Query Helpers
 // ============================================================================

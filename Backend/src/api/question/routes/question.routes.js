@@ -1,6 +1,7 @@
 import express from "express";
 import { authenticateUser } from "../../../middleware/authentication.js";
 import {
+  createQuestionController,
   assessAnswerAgainstQuestionController,
   generateQuestionDraftCoachController,
   getQuestionsController,
@@ -9,6 +10,7 @@ import {
   searchQuestionsSemanticController,
 } from "../controller/question.controller.js";
 import {
+  createQuestionValidation,
   assessAnswerAgainstQuestionValidation,
   generateQuestionDraftCoachValidation,
   getQuestionsValidation,
@@ -26,6 +28,7 @@ const router = express.Router();
  * All routes in this module are protected and require a valid Bearer token.
  *
  * Implemented Tasks:
+ * - T-09 - Create Question & Auto-Embed (POST /api/questions)
  * - T-10: List Questions (GET /api/questions)
  * - T-11: Semantic Search Questions (GET /api/questions/search)
  * - T-17: AI Question Draft Coach (POST /api/questions/draft-coach)
@@ -42,6 +45,18 @@ const router = express.Router();
 // Protect every question route with authentication
 router.use(authenticateUser);
 
+/**
+ * * ============================================================================
+ * TASK: T-09 - Create Question & Auto-Embed
+ *@route POST /api/questions
+ *@desc Post a new question
+ *@access Protected
+ */
+router.post(
+    "/", 
+    createQuestionValidation, 
+    createQuestionController
+);
 /**
  * ============================================================================
  * TASK: T-10 - List Questions

@@ -15,6 +15,29 @@ import { validationErrorHandler } from "../../../middleware/validation-handler.j
  * - T-18: AI Answer Fit Evaluation (POST /api/questions/:questionHash/answer-fit)
  * ============================================================================
  */
+// ============================================================================
+// TASK: T-09 - Create Question & Auto-Embed Validation
+// Endpoint: POST /api/questions
+// Description: Validates question input before creating it
+// ============================================================================
+export const createQuestionValidation = [
+  body('title')
+    .notEmpty()
+    .withMessage('Title is required')
+    .isString()
+    .withMessage('Title must be a string')
+    .isLength({ min: 3 })
+    .withMessage('Title must be at least 3 characters long'),
+  body('content')
+    .notEmpty()
+    .withMessage('Content is required')
+    .isString()
+    .withMessage('Content must be a string')
+    .isLength({ min: 10 })
+    .withMessage('Content must be at least 10 characters long'),
+
+  validationErrorHandler,
+];
 
 // ============================================================================
 // TASK: T-10 - Get Single Question Details Validation
