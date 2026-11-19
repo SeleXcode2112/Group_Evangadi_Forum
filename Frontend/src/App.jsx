@@ -19,6 +19,7 @@ import Auth from "./pages/Auth/Auth";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import Landing from "./pages/Landing/Landing";
 import QuestionDetail from "./pages/QuestionDetail/QuestionDetail";
+import MyQuestions from "./pages/MyQuestions/MyQuestions";
 
 function App() {
   return (
@@ -47,11 +48,12 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            {/* TASK: T-21 - My Questions Page (Authenticated User's Topics) */}
             <Route
               path="/my-questions"
               element={
                 <ProtectedRoute>
-                  <h1>My Questions Page</h1>
+                  <MyQuestions />
                 </ProtectedRoute>
               }
             />
