@@ -1,5 +1,6 @@
 import { StatusCodes } from "http-status-codes";
 import {
+  createQuestionWithVectorService,
   getQuestionsService,
   getSimilarQuestionsService,
   getSingleQuestionService,
@@ -20,6 +21,7 @@ import {
  * to the appropriate service functions, and returning standardized JSON responses.
  *
  * Implemented Tasks:
+ * - T-09 - Create Question & Auto-Embed (POST /api/questions)
  * - T-10: List Questions (GET /api/questions)
  * - T-10: Get Single Question Details (GET /api/questions/:questionHash)
  * - T-11: Find Similar Questions (GET /api/questions/:questionHash/similar)
@@ -28,6 +30,24 @@ import {
  * - T-18: AI Answer Fit Evaluation (POST /api/questions/:questionHash/answer-fit)
  * ============================================================================
  */
+
+// ============================================================================
+// TASK: T-09 - Create Question & Auto-Embed
+// Endpoint: POST /api/questions
+// ============================================================================
+export const createQuestionController = async (req, res, next) => {
+  try {
+    const { title, content } = req.body;
+    const result = await createQuestionWithVectorService({ userId: req.user.id, title, content });
+    res.status(StatusCodes.CREATED).json({
+        success: true, 
+        message: "Question created successfully", 
+        data: result.Question
+    });
+    } catch (error) {
+        next(error);
+    }
+  }
 
 // ============================================================================
 // TASK: T-10 - List Questions Controller
