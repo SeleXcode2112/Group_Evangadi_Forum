@@ -1,19 +1,13 @@
 /**
- * ============================================================================
- * TASK: T-14 - Dashboard Page
- * ============================================================================
- * File: Frontend/src/pages/Dashboard/Dashboard.jsx
- * Route: /dashboard
+ * Dashboard page displaying the question feed, forum metrics, and search tools.
+ * Supports dual-engine search:
+ * - Keyword search: matches exact text against question titles and content.
+ * - Semantic search: matches question meaning using vector embeddings and similarity.
  *
- * Description:
- * The Dashboard is the primary landing area for authenticated users. It provides:
- * 1. Community feed with real-time question statistics.
- * 2. Search mode toggle (Keyword SQL Search vs. AI Semantic Vector Search).
- * 3. Reactive debounced search input synchronized with URL parameters.
- * 4. Comprehensive state management (Loading skeleton, Error banner, Empty state).
- * 5. Interactive Question Cards displaying author initials avatar, title, content
- *    excerpt, answer count, relative time, and one-click navigation to Question Details.
- * ============================================================================
+ * Search state is synchronized with URL parameters (?q= and ?semantic=) so search
+ * views can be bookmarked and navigated with browser history.
+ *
+ * Future improvement: Add pagination or infinite scrolling for large question lists.
  */
 
 import { useState, useEffect, useMemo, useCallback } from 'react';

@@ -1,3 +1,13 @@
+/**
+ * Post question page integrating form submission and AI draft coaching.
+ * Allows users to write a question and request AI feedback to improve clarity
+ * and detail before publishing.
+ *
+ * Keeps submission and coaching states independent so feedback requests do not
+ * prevent editing, and redirects to the question thread once successfully posted.
+ *
+ * Future improvement: Add live markdown preview tabs and tag selectors.
+ */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Sparkles } from "lucide-react";
@@ -6,10 +16,6 @@ import styles from "./PostQuestion.module.css";
 import ui from "../../styles/pageStates.module.css";
 import ErrorMessage from "../../components/ErrorMessage/ErrorMessage.jsx";
 
-// import {
-//   createQuestion,
-//   generateQuestionDraftCoach,
-// } from "../../../../Backend/src/api/question/service/question.service.js";
 import {
   createQuestion,
   generateQuestionDraftCoach,

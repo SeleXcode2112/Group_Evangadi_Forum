@@ -1,5 +1,19 @@
+/**
+ * Vector service for generating text embeddings and supporting semantic search.
+ *
+ * Uses Google Gemini embedding models to translate question text into dense vectors.
+ * Applies asymmetric retrieval task types:
+ * - RETRIEVAL_DOCUMENT when vectorizing questions for storage.
+ * - RETRIEVAL_QUERY when vectorizing incoming search queries.
+ *
+ * If embedding generation encounters API errors, question creation still succeeds
+ * while the vector record is tracked with a failed status for subsequent retry.
+ *
+ * Future improvement: Store embeddings in a dedicated vector index (such as pgvector) for sub-millisecond similarity queries at scale.
+ */
+
 import { GoogleGenAI } from "@google/genai";
-import { safeExecute } from "../../../../db/config.js"; // Adjust configuration paths
+import { safeExecute } from "../../../../db/config.js";
 
 const GEMINI_EMBEDDING_MODEL =
   process.env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-001";

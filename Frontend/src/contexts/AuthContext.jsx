@@ -3,7 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { authService } from '../services/auth/auth.service.js';
 
 /**
- * Authentication Context providing user state and auth methods.
+ * Global authentication context.
+ * Provides user state and login/logout methods across the component tree without prop drilling.
+ * Initializes state from local storage on load so user sessions persist across page refreshes.
+ *
+ * Future improvement: Add periodic token validation against the backend and inactivity timeouts.
  */
 const AuthContext = createContext(undefined);
 
@@ -16,7 +20,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
-  // Initialize user state from localStorage on mount
+  // Restore authenticated session from local storage on initial mount
   useEffect(() => {
     const token = authService.getStoredToken();
     const storedUser = authService.getStoredUser();
@@ -96,3 +100,4 @@ export function useAuth() {
 
   return context;
 }
+

@@ -1,28 +1,10 @@
 /**
- * ============================================================================
- * TASK: T-21 - My Questions Page
- * ============================================================================
- * File: Frontend/src/pages/MyQuestions/MyQuestions.jsx
- * Route: /my-questions
- * Reference: /my-questions/task-my-questions.md
+ * My Questions page showing topics created by the authenticated user.
+ * Fetches data with `mine=true` query parameter so the backend filters results
+ * strictly by the authenticated user's token.
+ * Uses an `isMounted` guard to prevent setting state if the component unmounts mid-request.
  *
- * Description:
- * The My Questions page displays a personalized view of only the questions
- * authored by the currently authenticated user.
- *
- * Component Hierarchy:
- * - MyQuestions (Page)
- *   ├── Page Header ("Your topics") with "+ New question" CTA
- *   └── Questions Container Card
- *       ├── isLoading: Loading Skeleton/Spinner
- *       ├── hasError: Error Banner
- *       ├── questions.length === 0: Empty State Message with link to /questions/ask
- *       └── Question List:
- *           └── Question Card (x N) matching Dashboard UI consistency
- *
- * API Integration:
- * - Uses `questionService.getQuestions({ mine: true })` which queries `GET /api/questions?mine=true`
- * ============================================================================
+ * Future improvement: Add quick edit and delete actions directly from the list.
  */
 
 import React, { useState, useEffect } from 'react';

@@ -416,10 +416,10 @@ export const getSingleQuestionService = async (paramInput) => {
   };
 };
 
-// ============================================================================
-// TASK: T-11 - Vector Math & Similar Questions Service
-// Endpoint: GET /api/questions/:questionHash/similar
-// ============================================================================
+// Cosine similarity and vector ranking for question matching.
+// Measures the directional angle between two vectors: (A · B) / (||A|| * ||B||).
+// Angle is preferred over Euclidean distance because text length variations do not
+// distort the similarity score. Candidate matches are filtered using a confidence threshold (0.75).
 
 /**
  * Computes Cosine Similarity between two numerical vectors:

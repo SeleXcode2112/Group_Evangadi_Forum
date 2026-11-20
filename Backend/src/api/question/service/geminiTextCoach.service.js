@@ -7,15 +7,15 @@ import {
 } from "../../../utils/errors/index.js";
 
 /**
- * ============================================================================
- * GEMINI AI COACH SERVICE
- * ============================================================================
- * This service handles interactions with the Google Gemini API for:
- * 1. Question Draft Coaching (Task T-17)
- * 2. Answer Fit Evaluation (Task T-18)
+ * AI coaching service powered by Google Gemini.
+ * Analyzes question drafts and evaluates answer relevance before posting.
  *
- * Configured with robust timeout handling, retries, and fallback formatting.
- * ============================================================================
+ * Implementation details:
+ * - Boundaries: User inputs are wrapped in delimiters (<<<TITLE...>>>) to prevent prompt injection.
+ * - Resilience: API calls are bounded by a configurable timeout and retry logic.
+ * - Structured Output: Extracts JSON tips from LLM responses and falls back to default tips if parsing fails.
+ *
+ * Future improvement: Use streaming responses (Server-Sent Events) for faster perceived feedback.
  */
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
