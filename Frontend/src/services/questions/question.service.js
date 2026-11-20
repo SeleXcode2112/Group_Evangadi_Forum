@@ -198,6 +198,20 @@ export const questionService = {
     );
     return response.data.data;
   },
+
+  /**
+   * TASK: T-12 - Create Answer
+   * Posts an answer to a question.
+   * Endpoint: POST /api/answers
+   * @param {Object} payload - { questionId, content }
+   */
+  async createAnswer({ questionId, content }) {
+    const response = await apiClient.post('/api/answers', {
+      questionId,
+      content,
+    });
+    return response.data;
+  },
 };
 
 /**
@@ -226,4 +240,18 @@ export async function generateQuestionDraftCoach({ title, content }) {
   });
 
   return response;
+}
+
+/**
+ * TASK: T-12 - Create Answer
+ * Posts an answer to a question.
+ * Endpoint: POST /api/answers
+ */
+export async function createAnswer({ questionId, content }) {
+  const response = await apiClient.post("/api/answers", {
+    questionId,
+    content,
+  });
+
+  return response.data;
 }

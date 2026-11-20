@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { questionService } from "../../services/questions/question.service";
+import MarkdownContent from "../../components/MarkdownContent/MarkdownContent.jsx";
 import { timeAgo } from "../../lib/utils";
 import styles from "./QuestionDetail.module.css";
 
@@ -138,8 +139,9 @@ function QuestionDetail() {
 
   /**
    * 3. Post Community Answer Handler:
+   * Calls POST /api/answers with questionId and content
    */
-  const handleSubmitAnswer = () => {
+  const handleSubmitAnswer = async () => {
     const trimmed = answerText.trim();
     if (trimmed.length < 20) {
       setFormError("Answer content must be at least 20 characters long.");
@@ -151,31 +153,65 @@ function QuestionDetail() {
       return;
     }
 
+    const questionId =
+      question?.numericId ??
+      (typeof question?.id === "number" ? question.id : null);
+
+    if (!questionId) {
+      setFormError(
+        "Unable to post answer: Question ID could not be determined. Please refresh."
+      );
+      return;
+    }
+
     setFormError("");
     setFormSuccess("");
     setIsSubmitting(true);
 
     try {
-      // Append new answer locally
-      const formattedAnswer = {
-        id: Date.now(),
+      const response = await questionService.createAnswer({
+        questionId,
         content: trimmed,
-        createdAt: new Date().toISOString(),
-        author: {
-          id: user?.id,
-          firstName: user?.firstName || "You",
-          lastName: user?.lastName || "",
-          fullName: user ? `${user.firstName} ${user.lastName}` : "You",
-        },
-      };
+      });
 
-      setAnswers((prev) => [formattedAnswer, ...prev]);
+      const newAnswerData = response?.data;
+      if (newAnswerData) {
+        const formattedAnswer = {
+          id: newAnswerData.id,
+          content: newAnswerData.content,
+          createdAt: newAnswerData.createdAt || new Date().toISOString(),
+          updatedAt: newAnswerData.updatedAt || new Date().toISOString(),
+          author: {
+            id: newAnswerData.author?.id ?? user?.id,
+            firstName: newAnswerData.author?.firstName ?? user?.firstName ?? "You",
+            lastName: newAnswerData.author?.lastName ?? user?.lastName ?? "",
+            fullName:
+              [
+                newAnswerData.author?.firstName ?? user?.firstName,
+                newAnswerData.author?.lastName ?? user?.lastName,
+              ]
+                .filter(Boolean)
+                .join(" ")
+                .trim() || "You",
+          },
+        };
+
+        setAnswers((prev) => [formattedAnswer, ...prev]);
+      } else {
+        await loadQuestionData();
+      }
+
       setAnswerText("");
       setFitResult(null);
       setFormSuccess("Your answer has been posted successfully!");
     } catch (err) {
       console.error("Failed to post answer:", err);
-      setFormError("Failed to post your answer. Please try again.");
+      const serverMsg =
+        err.response?.data?.msg ||
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to post your answer. Please try again.";
+      setFormError(serverMsg);
     } finally {
       setIsSubmitting(false);
     }
@@ -220,7 +256,9 @@ function QuestionDetail() {
         {/* Question Header Card */}
         <div className={styles.question}>
           <h1 className={styles.title}>{question.title}</h1>
-          <div className={styles.description}>{question.content}</div>
+          <div className={styles.description}>
+            <MarkdownContent>{question.content}</MarkdownContent>
+          </div>
 
           <div className={styles.author}>
             <User size={15} />
@@ -265,7 +303,9 @@ function QuestionDetail() {
                   {timeAgo(item.createdAt)}
                 </span>
               </div>
-              <div className={styles["answer-content"]}>{item.content}</div>
+              <div className={styles["answer-content"]}>
+                <MarkdownContent>{item.content}</MarkdownContent>
+              </div>
             </div>
           ))
         )}

@@ -33,8 +33,9 @@ function normalizeWhitespace(value) {
   return value.replace(/\s+/g, " ").trim();
 }
 
-export function normalizeQuestionText({ title }) {
-  return normalizeWhitespace(`${title || ""}`.normalize("NFKC").toLowerCase());
+export function normalizeQuestionText({ title, content } = {}) {
+  const combined = [title, content].filter(Boolean).join(" ");
+  return normalizeWhitespace(`${combined || ""}`.normalize("NFKC").toLowerCase());
 }
 
 export async function generateQuestionEmbedding(sourceText, options = {}) {
