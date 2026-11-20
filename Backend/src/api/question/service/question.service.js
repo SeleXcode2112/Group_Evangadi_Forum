@@ -38,7 +38,7 @@ export const CONTENT_PREVIEW_LENGTH = 200;
 // ============================================================================
 
 const generateQuestionHash = () => {
-  return crypto.randomBytes(16).toString("hex");
+  return crypto.randomBytes(8).toString("hex");
 };
 
 export const createQuestionWithVectorService = async (payload) => {

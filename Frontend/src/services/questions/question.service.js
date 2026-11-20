@@ -1,4 +1,5 @@
-import { apiClient } from '../core/api.client.js';
+
+import { apiClient } from "../core/api.client.js";
 
 /**
  * ============================================================================
@@ -220,10 +221,14 @@ export async function createQuestion({ title, content }) {
  * Endpoint: POST /api/questions/draft-coach
  */
 export async function generateQuestionDraftCoach({ title, content }) {
-  const response = await apiClient.post("/api/questions/draft-coach", {
-    title,
-    content,
-  });
-
-  return response;
+  return apiClient.post(
+    "/api/questions/draft-coach",
+    {
+      title,
+      content,
+    },
+    {
+      timeout: 75000,
+    },
+  );
 }
