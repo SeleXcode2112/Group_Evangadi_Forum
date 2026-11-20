@@ -51,16 +51,16 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            {/* Question Detail Route */}
             <Route
-              path="/question/:id"
+              path="/questions/:questionHash"
               element={
                 <ProtectedRoute>
-                  <h1>Question Detail Page</h1>
+                  <QuestionDetail />
                 </ProtectedRoute>
               }
             />
             <Route
-              path="/rag-documents"
               path="/question/:questionHash"
               element={
                 <ProtectedRoute>
