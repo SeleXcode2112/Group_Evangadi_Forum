@@ -48,7 +48,9 @@ export default function PostQuestion() {
    try {
      const response = await generateQuestionDraftCoach(payload);
 
-     setCoachTips(response.data.tips);
+     const tips =
+       response.data?.data?.tips || response.data?.tips || [];
+     setCoachTips(Array.isArray(tips) ? tips : []);
    } catch (e) {
      setError(e?.response?.data?.message || "AI draft coach is unavailable.");
    } finally {

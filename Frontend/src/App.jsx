@@ -34,8 +34,6 @@ function App() {
                 </ProtectedRoute>
               }
             />
-            <Route path="/questions/ask" element={<PostQuestion />} />
-
             <Route
               path="/questions/ask"
               element={
