@@ -26,13 +26,15 @@ export const createQuestionValidation = [
     .withMessage('Title is required')
     .isString()
     .withMessage('Title must be a string')
-    .isLength({ min: 3 })
-    .withMessage('Title must be at least 3 characters long'),
+    .trim()
+    .isLength({ min: 5, max: 255 })
+    .withMessage('Title must be between 5 and 255 characters long'),
   body('content')
     .notEmpty()
     .withMessage('Content is required')
     .isString()
     .withMessage('Content must be a string')
+    .trim()
     .isLength({ min: 10 })
     .withMessage('Content must be at least 10 characters long'),
 

@@ -27,9 +27,14 @@ export default function PostQuestion() {
   try {
     const response = await createQuestion(payload);
 
-    const questionHash = response.data.questionHash;
+    const questionHash =
+      response.data?.data?.questionHash || response.data?.questionHash;
 
-    nav(`/questions/${questionHash}`);
+    if (questionHash) {
+      nav(`/questions/${questionHash}`);
+    } else {
+      nav("/dashboard");
+    }
   } catch (e) {
     setError(e?.response?.data?.message || "Could not post the question.");
   } finally {

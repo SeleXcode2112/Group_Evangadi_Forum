@@ -38,7 +38,7 @@ export const CONTENT_PREVIEW_LENGTH = 200;
 // ============================================================================
 
 const generateQuestionHash = () => {
-  return crypto.randomBytes(16).toString("hex");
+  return crypto.randomBytes(8).toString("hex");
 };
 
 export const createQuestionWithVectorService = async (payload) => {
@@ -115,16 +115,18 @@ export const createQuestionWithVectorService = async (payload) => {
     console.error("FAILED TO STORE VECTOR FOR QUESTION");
     console.error("Question ID:", questionId);
     console.error("Operation: question creation");
-    console.error("Error:", error);
+    console.error("Error:", error?.message || error);
     console.error("=====================================");
 
-    // Do not store an empty embedding.
-    // Mark the vector as failed using a separate status update.
-    // await updateQuestionVectorStatus(questionId, "failed").catch(
-    //   (statusError) => {
-    //     console.error("Failed to update vector status:", statusError);
-    //   },
-    // );
+    // Store vector with 'failed' status if embedding generation fails
+    await storeQuestionVector({
+      questionId,
+      sourceText,
+      embedding: [],
+      status: "failed",
+    }).catch((statusError) => {
+      console.error("Failed to store failed vector status:", statusError);
+    });
   }
 
   return {
