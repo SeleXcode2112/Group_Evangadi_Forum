@@ -246,21 +246,32 @@ export const buildListQuestionsQuery = ({
  * @param {Object} row - Flat database row
  * @returns {Object} Structured question object
  */
-export const mapQuestionRow = (row) => ({
-  id: row.id || row.question_id,
-  questionHash: row.question_hash,
-  title: row.title,
-  content: row.content,
-  contentPreview: row.content_preview,
-  answerCount: Number(row.answer_count || 0),
-  createdAt: row.created_at,
-  updatedAt: row.updated_at,
-  author: {
-    id: row.user_id,
-    firstName: row.first_name,
-    lastName: row.last_name,
-  },
-});
+export const mapQuestionRow = (row) => {
+  const result = {
+    questionHash: row.question_hash,
+    title: row.title,
+    answerCount: Number(row.answer_count || 0),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    author: {
+      id: row.user_id,
+      firstName: row.first_name,
+      lastName: row.last_name,
+    },
+  };
+
+  if (row.id !== undefined || row.question_id !== undefined) {
+    result.id = row.id ?? row.question_id;
+  }
+  if (row.content !== undefined) {
+    result.content = row.content;
+  }
+  if (row.content_preview !== undefined) {
+    result.contentPreview = row.content_preview;
+  }
+
+  return result;
+};
 
 /**
  * TASK: T-10 - List Questions Service
