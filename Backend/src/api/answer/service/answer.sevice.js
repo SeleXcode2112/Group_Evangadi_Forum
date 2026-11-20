@@ -1,3 +1,16 @@
+/**
+ * Service for creating and retrieving forum answers.
+ *
+ * Enforces business rules:
+ * - Checks that the target question exists in the database.
+ * - Prevents users from answering their own questions to encourage peer collaboration.
+ *
+ * After insertion, retrieves the created answer joined with author profile fields
+ * to return the complete object to the caller.
+ *
+ * Future improvement: Add support for marking answers as accepted solutions and answer upvoting.
+ */
+
 import { safeExecute } from "../../../../db/config.js"; // Adjust configuration paths
 import { BadRequestError, NotFoundError } from "../../../utils/errors/index.js";
 

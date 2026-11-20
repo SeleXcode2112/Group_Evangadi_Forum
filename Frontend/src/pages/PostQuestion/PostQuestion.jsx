@@ -1,3 +1,9 @@
+/**
+ * Post question page integrating form submission and AI draft coaching.
+ * Allows users to write a question and request AI feedback to improve clarity
+ * and detail before publishing.
+ */
+
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Sparkles } from "lucide-react";
@@ -37,7 +43,7 @@ export default function PostQuestion() {
 
       console.log("Create question response:", response.data);
 
-      // Backend controller returns the question inside response.data.data
+      // Extract question from backend response
       const createdQuestion =
         response.data?.data ?? response.data?.question ?? response.data;
 
@@ -50,7 +56,7 @@ export default function PostQuestion() {
         );
       }
 
-      // Navigate to the newly created question
+      // Navigate to the created question
       nav(`/questions/${questionHash}`);
     } catch (e) {
       console.error("CREATE QUESTION ERROR:", e);
@@ -83,7 +89,7 @@ export default function PostQuestion() {
 
       console.log("AI Coach response:", response.data);
 
-      // Backend controller wraps the service result inside data
+      // Extract AI result from backend response
       const result = response.data?.data ?? response.data;
 
       if (!Array.isArray(result?.tips)) {
@@ -94,7 +100,7 @@ export default function PostQuestion() {
 
       setCoachTips(result.tips);
 
-      // Identify general fallback suggestions
+      // Show fallback notice if AI service is unavailable
       if (result.source === "fallback") {
         setCoachNotice(
           result.warning ||
@@ -200,7 +206,6 @@ export default function PostQuestion() {
         <section className={`${ui.panel} ${ui.aiPanel} ${styles.aiTipsPanel}`}>
           <h2>AI suggestions</h2>
 
-          {/* Display fallback notice when Gemini is unavailable */}
           {coachNotice && <p role="status">{coachNotice}</p>}
 
           {coachTips.length === 0 ? (

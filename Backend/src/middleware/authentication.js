@@ -1,3 +1,13 @@
+/**
+ * Authentication middleware that verifies JSON Web Tokens on protected routes.
+ *
+ * Checks the Authorization header for a Bearer token, verifies its signature and expiration
+ * using JWT_SECRET, and attaches the decoded user claims ({ id, firstName, lastName })
+ * to req.user so downstream handlers can access the authenticated user's identity.
+ *
+ * Future improvement: Add token revocation checks and role-based access control.
+ */
+
 import jwt from "jsonwebtoken";
 import { UnauthenticatedError } from "../utils/errors/index.js";
 
