@@ -49,7 +49,11 @@ export function normalizeQuestion(raw = {}) {
   return {
     id: questionHash,
     questionHash: questionHash,
-    numericId: raw.questionId ?? raw.question_id ?? (typeof raw.id === 'number' ? raw.id : null),
+    numericId:
+      raw.numericId ??
+      raw.questionId ??
+      raw.question_id ??
+      (typeof raw.id === 'number' ? raw.id : null),
     title: raw.title ?? '',
     content: raw.content ?? raw.contentPreview ?? raw.description ?? '',
     createdAt: raw.createdAt ?? raw.created_at ?? null,

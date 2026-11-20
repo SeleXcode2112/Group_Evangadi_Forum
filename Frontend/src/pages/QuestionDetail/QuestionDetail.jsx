@@ -32,7 +32,7 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import { questionService } from "../../services/questions/question.service";
 import MarkdownContent from "../../components/MarkdownContent/MarkdownContent.jsx";
-import { timeAgo } from "../../lib/utils";
+import { timeAgo, isAuthoredByUser } from "../../lib/utils";
 import styles from "./QuestionDetail.module.css";
 
 function QuestionDetail() {
@@ -99,7 +99,11 @@ function QuestionDetail() {
 
   // Check if current authenticated user is the question author
   const isQuestionAuthor = Boolean(
-    user && question && (user.id === question.author?.id || user.id === question.userId)
+    isAuthoredByUser(question, user) ||
+      (user &&
+        question &&
+        (String(user.id) === String(question.author?.id) ||
+          String(user.id) === String(question.userId)))
   );
 
   /**
