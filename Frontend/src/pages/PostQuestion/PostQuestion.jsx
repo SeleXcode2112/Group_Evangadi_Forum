@@ -21,34 +21,40 @@ export default function PostQuestion() {
     [error, setError] = useState(""),
     [coachTips, setCoachTips] = useState(null);
   async function post(payload) {
-  setSubmitting(true);
-  setError("");
+    setSubmitting(true);
+    setError("");
 
-  try {
-    const response = await createQuestion(payload);
+    try {
+      const response = await createQuestion(payload);
 
-    const questionHash = response.data.questionHash;
+      // response.data is { success, message, data: { questionHash } }
+      const questionHash =
+        response.data?.data?.questionHash || response.data?.questionHash;
 
-    nav(`/questions/${questionHash}`);
-  } catch (e) {
-    setError(e?.response?.data?.message || "Could not post the question.");
-  } finally {
-    setSubmitting(false);
-  }
+      nav(`/questions/${questionHash}`);
+    } catch (e) {
+      setError(
+        e?.response?.data?.msg ||
+          e?.response?.data?.message ||
+          "Could not post the question.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
   async function coach(payload) {
-   setCoaching(true);
-   setError("");
+    setCoaching(true);
+    setError("");
 
-   try {
-     const response = await generateQuestionDraftCoach(payload);
+    try {
+      const response = await generateQuestionDraftCoach(payload);
 
-     setCoachTips(response.data.tips);
-   } catch (e) {
-     setError(e?.response?.data?.message || "AI draft coach is unavailable.");
-   } finally {
-     setCoaching(false);
-   }
+      setCoachTips(response.data?.data?.tips || response.data?.tips || []);
+    } catch (e) {
+      setError(e?.response?.data?.message || "AI draft coach is unavailable.");
+    } finally {
+      setCoaching(false);
+    }
   }
   return (
     <div className={`${ui.pageStack} ${styles.askPage}`}>

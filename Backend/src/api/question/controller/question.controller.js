@@ -42,7 +42,7 @@ export const createQuestionController = async (req, res, next) => {
     res.status(StatusCodes.CREATED).json({
         success: true, 
         message: "Question created successfully", 
-        data: result.Question
+        data: result.question
     });
     } catch (error) {
         next(error);

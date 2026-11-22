@@ -54,7 +54,7 @@ function App() {
               }
             />
             <Route
-              path="/question/:id"
+              path="/questions/:id"
               element={
                 <ProtectedRoute>
                   <QuestionDetail />
@@ -63,7 +63,7 @@ function App() {
             />
             <Route
               // path="/rag-documents"
-              path="/question/:questionHash"
+              path="/questions/:questionHash"
               element={
                 <ProtectedRoute>
                   <QuestionDetail />

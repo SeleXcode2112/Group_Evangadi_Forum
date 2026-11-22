@@ -20,7 +20,10 @@ import {
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL =
+  process.env.GEMINI_TEXT_MODEL ||
+  process.env.GEMINI_MODEL ||
+  "gemini-2.0-flash";
 const TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 30000;
 const MAX_ATTEMPTS = 2;
 const MAX_TIPS = 5;
