@@ -1,13 +1,118 @@
 import { StatusCodes } from "http-status-codes";
-import { getSimilarQuestionsService } from "../service/question.service.js";
+import {
+  createQuestionWithVectorService,
+  getQuestionsService,
+  getSimilarQuestionsService,
+  getSingleQuestionService,
+  listQuestionsService,
+  parseListQuestionsQuery,
+  searchQuestionsSemanticService,
+} from "../service/question.service.js";
+import {
+  assessAnswerAgainstQuestionService,
+  generateQuestionDraftCoachService,
+} from "../service/geminiTextCoach.service.js";
 
 /**
- * Handles GET /api/questions/:questionHash/similar requests.
+ * ============================================================================
+ * QUESTION CONTROLLER LAYER
+ * ============================================================================
+ * Express controllers responsible for parsing incoming HTTP requests, delegating
+ * to the appropriate service functions, and returning standardized JSON responses.
  *
- * @param {import('express').Request} req
- * @param {import('express').Response} res
- * @param {import('express').NextFunction} next
+ * Implemented Tasks:
+ * - T-09 - Create Question & Auto-Embed (POST /api/questions)
+ * - T-10: List Questions (GET /api/questions)
+ * - T-10: Get Single Question Details (GET /api/questions/:questionHash)
+ * - T-11: Find Similar Questions (GET /api/questions/:questionHash/similar)
+ * - T-11: Semantic Search Questions (GET /api/questions/search)
+ * - T-17: AI Question Draft Coach (POST /api/questions/draft-coach)
+ * - T-18: AI Answer Fit Evaluation (POST /api/questions/:questionHash/answer-fit)
+ * ============================================================================
  */
+
+// ============================================================================
+// TASK: T-09 - Create Question & Auto-Embed
+// Endpoint: POST /api/questions
+// ============================================================================
+export const createQuestionController = async (req, res, next) => {
+  try {
+    const { title, content } = req.body;
+    const result = await createQuestionWithVectorService({
+      userId: req.user.id,
+      title,
+      content,
+    });
+    res.status(StatusCodes.CREATED).json({
+      success: true,
+      message: "Question posted successfully.",
+      data: result.question,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+
+//  ============================================================================
+// TASK: T-10 - List Questions Controller
+// Endpoint: GET /api/questions
+// ============================================================================
+export const listQuestionsController = async (req, res, next) => {
+  try {
+    const { keyword, mine, page, limit } = parseListQuestionsQuery(req.query);
+
+    const result = await listQuestionsService({
+      keyword,
+      mine,
+      userId: req.user?.id,
+      page,
+      limit,
+    });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Questions fetched successfully.",
+      data: result.data,
+      questions: result.questions,
+      meta: result.meta,
+      pagination: result.pagination,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Alias getQuestionsController as specified in task T-10 instructions
+export const getQuestionsController = listQuestionsController;
+
+// ============================================================================
+// TASK: T-10 - Get Single Question Details Controller
+// Endpoint: GET /api/questions/:questionHash
+// ============================================================================
+export const getSingleQuestionController = async (req, res, next) => {
+  try {
+    const { questionHash } = req.params;
+
+    const result = await getSingleQuestionService(questionHash);
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Question fetched successfully",
+      question: result.question,
+      answers: result.answers,
+      answersMeta: result.answersMeta,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ============================================================================
+// TASK: T-11 - Find Similar Questions Controller
+// Endpoint: GET /api/questions/:questionHash/similar
+// ============================================================================
 export const getSimilarQuestionsController = async (req, res, next) => {
   try {
     const { questionHash } = req.params;
@@ -29,3 +134,116 @@ export const getSimilarQuestionsController = async (req, res, next) => {
     next(error);
   }
 };
+
+// ============================================================================
+// TASK: T-17 - AI Question Draft Coach Controller
+// Endpoint: POST /api/questions/draft-coach
+// ============================================================================
+export const generateQuestionDraftCoachController = async (
+  req,
+  res,
+  next
+) => {
+  try {
+    const { title, content } = req.body;
+
+    const data = await generateQuestionDraftCoachService({
+      title,
+      content,
+    });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Draft suggestions generated",
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ============================================================================
+// TASK: T-11 - Semantic Search Questions Controller
+// Endpoint: GET /api/questions/search
+// ============================================================================
+const SEARCH_DEFAULT_K = 5;
+
+export const searchQuestionsSemanticController = async (req, res, next) => {
+  try {
+    const queryText = req.query.query.trim();
+    const k =
+      req.query.k !== undefined ? Number(req.query.k) : SEARCH_DEFAULT_K;
+    const threshold =
+      req.query.threshold !== undefined
+        ? Number(req.query.threshold)
+        : Number(process.env.RECOMMEND_THRESHOLD) || 0.75;
+
+    const results = await searchQuestionsSemanticService(
+      queryText,
+      k,
+      threshold
+    );
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Semantic search completed successfully",
+      data: results,
+      meta: {
+        total: results.length,
+        k,
+        threshold,
+        query: queryText,
+        questionHash: null,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+// ============================================================================
+// TASK: T-18 - AI Answer Fit Evaluation Controller
+// Endpoint: POST /api/questions/:questionHash/answer-fit
+//
+// Workflow Steps:
+// 1. Extract target questionHash from request path parameters (req.params).
+// 2. Extract proposed answer text (answerText or answerContent) from req.body.
+// 3. Delegate evaluation to assessAnswerAgainstQuestionService.
+// 4. Return HTTP 200 OK with success flag and evaluated fit data ({ level, note }).
+// 5. Catch any unhandled errors and forward to global error handler via next(error).
+// ============================================================================
+
+/**
+ * Controller function that handles the HTTP request to evaluate the relevance of a draft answer.
+ *
+ * @param {import('express').Request} req - Express request object containing path params and body.
+ * @param {import('express').Response} res - Express response object used to send back JSON.
+ * @param {import('express').NextFunction} next - Express next middleware function for error handling.
+ */
+export const assessAnswerAgainstQuestionController = async (req, res, next) => {
+  try {
+    // 1. Retrieve the 16-character hexadecimal hash from the route parameters (e.g. /:questionHash/answer-fit)
+    const { questionHash } = req.params;
+
+    // 2. Extract the draft answer text from the request body (supports both answerText and answerContent keys)
+    const answerText = req.body.answerText || req.body.answerContent;
+
+    // 3. Invoke the AI evaluation service layer with the question hash and the draft answer text
+    const data = await assessAnswerAgainstQuestionService({
+      questionHash,
+      answerText,
+    });
+
+    // 4. Respond with HTTP 200 OK along with standardized success JSON envelope
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Answer fit assessed",
+      data, // Contains { level: "strong" | "partial" | "weak", note: "..." }
+    });
+  } catch (error) {
+    // 5. If any error occurs (e.g., question not found or database failure), forward to global error handler
+    next(error);
+  }
+};
+
+// Export alias for convenient referencing across the application
+export const assessAnswerFitController = assessAnswerAgainstQuestionController;

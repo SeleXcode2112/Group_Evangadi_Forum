@@ -1,3 +1,16 @@
+/**
+ * Authentication service handling user registration, credential verification,
+ * and JWT session generation.
+ *
+ * Security choices:
+ * - Passwords are salted and hashed using bcrypt (10 rounds) to protect against rainbow table attacks.
+ * - Emails are trimmed and lowercased before lookup/insert to avoid duplicate accounts with varying casing.
+ * - Queries use parameterized placeholders to prevent SQL injection.
+ * - Credential checks use bcrypt.compare for constant-time hash comparisons, mitigating timing attacks.
+ *
+ * Future improvement: Add rate limiting for login attempts and refresh token rotation.
+ */
+
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { safeExecute } from '../../../../db/config.js';
@@ -29,14 +42,12 @@ export const checkUserExists = async email => {
 };
 
 /**
- * Registers a new user in the database.
+ * Registers a new user.
+ * Hashes the plain-text password with bcrypt before database insertion,
+ * handles duplicate key errors gracefully, and returns the sanitized user record.
  *
- * @param {Object} userData - The user data.
- * @param {string} userData.firstName - The first name.
- * @param {string} userData.lastName - The last name.
- * @param {string} userData.email - The email address.
- * @param {string} userData.password - The plain text password.
- * @returns {Promise<Object>} The created user object (without password).
+ * @param {Object} userData - { firstName, lastName, email, password }
+ * @returns {Promise<Object>} Created user object
  */
 export const registerService = async ({
   firstName,
@@ -45,14 +56,15 @@ export const registerService = async ({
   password,
 }) => {
   const normalizedEmail = normalizeEmail(email);
+
   const userExists = await checkUserExists(normalizedEmail);
   if (userExists) {
     throw new BadRequestError('User already exists with this email.');
   }
 
-  // every time we call bcrypt.genSalt, it generates a new random salt string.
-  const salt = await bcrypt.genSalt(10); // generates a unique random salt each call
+  const salt = await bcrypt.genSalt(10);
   const hashedPassword = await bcrypt.hash(password, salt);
+
   const sql =
     'INSERT INTO users (first_name, last_name, email, password_hash) VALUES (?, ?, ?, ?)';
   let result;
@@ -79,16 +91,15 @@ export const registerService = async ({
 };
 
 /**
- * Authenticates a user and generates a JWT token.
+ * Authenticates a user with email and password.
+ * Verifies credentials against the stored password hash and returns a signed JWT.
  *
- * @param {Object} credentials - The login credentials.
- * @param {string} credentials.email - The user's email.
- * @param {string} credentials.password - The user's plain text password.
- * @returns {Promise<Object>} An object containing the user and token.
- * @throws {UnauthenticatedError} If authentication fails.
+ * @param {Object} credentials - { email, password }
+ * @returns {Promise<Object>} { user, token }
  */
 export const loginService = async ({ email, password }) => {
   const normalizedEmail = normalizeEmail(email);
+
   const sql =
     'SELECT user_id, first_name, last_name, email, password_hash FROM users WHERE email = ? LIMIT 1';
   const rows = await safeExecute(sql, [normalizedEmail]);
@@ -97,9 +108,9 @@ export const loginService = async ({ email, password }) => {
     throw new UnauthenticatedError('Invalid email or password');
   }
 
-  const user = rows[0]; 
-  const isMatch = await bcrypt.compare(password, user.password_hash);
+  const user = rows[0];
 
+  const isMatch = await bcrypt.compare(password, user.password_hash);
   if (!isMatch) {
     throw new UnauthenticatedError('Invalid email or password');
   }
