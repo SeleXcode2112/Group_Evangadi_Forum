@@ -5,7 +5,6 @@
 ---
 
 * **Milestone 1 (Authentication & User Access)**:
-
 * **"Who are you, and can you enter?"**
 * It sets up the entire identity and security foundation. Users can register securely with hashed passwords, sign in to receive signed JWT session tokens, navigate public marketing pages, and be guarded by protected routes so private forum content remains secure.
 * **Milestone 2 (Questions, Answers & AI Assistance)**:

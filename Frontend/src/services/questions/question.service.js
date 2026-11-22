@@ -192,15 +192,29 @@ export const questionService = {
   },
 
   /**
-   * TASK: T-18 - AI Answer Fit Assessment
-   * Assesses whether a proposed answer fits and addresses the specified question.
-   * Endpoint: POST /api/questions/:questionHash/answer-fit
+   * ==========================================================================
+   * TASK: T-18 - AI Answer Fit Assessment (Frontend Service Method)
+   * ==========================================================================
+   * Sends the user's draft answer to the backend AI evaluation endpoint
+   * before submission to assess its relevance against the question.
+   *
+   * @param {string} questionHash - 16-character hexadecimal question identifier
+   * @param {string} answerText - The draft answer text written in the textarea
+   * @returns {Promise<{ level: string, note: string }>} - Evaluated fit level and advice note
+   *
+   * Communication Details:
+   * - Endpoint: POST /api/questions/:questionHash/answer-fit
+   * - Header: Injects Authorization Bearer token via apiClient request interceptor.
+   * - Payload: { answerText }
+   * - Unwraps response.data.data ({ level, note }) for direct consumption by React component.
    */
   async assessAnswerFit(questionHash, answerText) {
+    // Perform HTTP POST request to backend with the draft answer text in JSON payload
     const response = await apiClient.post(
       `/api/questions/${questionHash}/answer-fit`,
       { answerText }
     );
+    // Return the inner 'data' property which contains { level, note }
     return response.data.data;
   },
 

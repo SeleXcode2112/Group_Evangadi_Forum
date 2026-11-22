@@ -214,44 +214,52 @@ export const searchQuestionsSemanticValidation = [
 // ============================================================================
 // TASK: T-18 - AI Answer Fit Evaluation Validation
 // Endpoint: POST /api/questions/:questionHash/answer-fit
-// Description: Validates questionHash parameter and draft answer body
+// Description: Validates questionHash parameter and draft answer body before AI processing
 //
 // Workflow Steps:
-// 1. Verify questionHash exists and conforms to 16-character hexadecimal format.
+// 1. Verify questionHash exists in path parameter and conforms to 16-character hexadecimal format.
 // 2. Verify answer text exists (supports answerText or answerContent) and is >= 20 characters.
 // 3. Catch validation violations and format into clean HTTP 400 Bad Request error.
 // ============================================================================
 export const assessAnswerAgainstQuestionValidation = [
+  // 1. Validate route path parameter :questionHash
   param("questionHash")
     .notEmpty()
     .withMessage("Question hash is required")
-    .bail()
+    .bail() // Stop running subsequent validation rules for this field if empty
     .isString()
     .withMessage("Question hash must be a string")
     .bail()
-    .matches(/^[0-9a-fA-F]{16}$/)
+    .matches(/^[0-9a-fA-F]{16}$/) // Enforce exact 16-character hexadecimal string
     .withMessage("Question hash must be a 16-character hexadecimal string"),
 
+  // 2. Validate request body: accept optional string for 'answerText'
   body("answerText")
     .optional()
     .isString()
     .withMessage("Answer text must be a string"),
 
+  // 3. Validate request body: accept optional string for 'answerContent'
   body("answerContent")
     .optional()
     .isString()
     .withMessage("Answer content must be a string"),
 
+  // 4. Custom validator to ensure at least one valid text property is supplied with min length of 20 chars
   body().custom((value, { req }) => {
+    // Read whichever property the client sent (answerText or answerContent)
     const text = req.body?.answerText ?? req.body?.answerContent;
+
+    // Check that text is defined, is a string, and contains at least 20 non-whitespace characters
     if (!text || typeof text !== "string" || text.trim().length < 20) {
       throw new Error("Answer content is required and must be at least 20 characters long");
     }
-    return true;
+    return true; // Return true if validation passes
   }),
 
+  // 5. Intercept validation results; if any errors exist, respond with 400 Bad Request
   validationErrorHandler,
 ];
 
-// Alias for convenience
+// Export alias for flexible naming conventions across routes
 export const assessAnswerFitValidation = assessAnswerAgainstQuestionValidation;

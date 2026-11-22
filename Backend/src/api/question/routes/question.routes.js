@@ -128,7 +128,14 @@ router.get(
  * TASK: T-18 - AI Answer Fit Evaluation
  * @route  POST /api/questions/:questionHash/answer-fit
  * @desc   Assesses whether a proposed answer fits and addresses the specified question
- * @access Protected
+ * @access Protected (Requires valid JWT Bearer token via authenticateUser)
+ *
+ * Middleware Execution Chain:
+ * 1. authenticateUser: Verifies incoming JWT and populates req.user.
+ * 2. assessAnswerAgainstQuestionValidation: Validates :questionHash (16-char hex)
+ *    and draft answerText/answerContent (min 20 chars).
+ * 3. assessAnswerAgainstQuestionController: Fetches question context, queries Gemini AI,
+ *    and sends HTTP 200 OK with fit level and coaching note.
  * ============================================================================
  */
 router.post(
