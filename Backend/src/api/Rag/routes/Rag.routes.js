@@ -1,7 +1,10 @@
 import express from "express";
 import { authenticateUser } from "../../../middleware/authentication.js";
-import { getDocumentMetaController } from "../controller/Rag.controller.js";
-import { documentIdParamValidation } from "../validations/Rag.validation.js";
+import {
+    getDocumentMetaController,
+    getDocumentFileController,
+} from "../../Rag/controller/Rag.controller.js";
+import { documentIdParamValidation } from "../../Rag/validations/Rag.validation.js";
 
 const router = express.Router();
 
@@ -17,9 +20,27 @@ router.use(authenticateUser);
  * ============================================================================
  */
 router.get(
-  "/documents/:documentId",
-  documentIdParamValidation,
-  getDocumentMetaController
+    "/documents/:documentId",
+    documentIdParamValidation,
+    getDocumentMetaController,
+);
+
+/**
+ * ============================================================================
+ * TASK: T-24 - Get RAG Document Metadata Service
+ * ============================================================================
+ 
+
+/**
+ * Streams the PDF file of a user-owned document.
+ *
+ * @route  GET /api/rag/documents/:documentId/file
+ * @access Protected (Requires Bearer token)
+ */
+router.get(
+    "/documents/:documentId/file",
+    documentIdParamValidation,
+    getDocumentFileController,
 );
 
 export default router;
