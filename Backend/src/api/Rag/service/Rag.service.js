@@ -19,7 +19,7 @@ import { NotFoundError } from "../../../utils/errors/index.js";
  * @returns {Promise<Object>} The document record
  */
 export const getDocumentMetaService = async ({ documentId, userId }) => {
-  const sql = `
+    const sql = `
     SELECT 
       document_id,
       user_id,
@@ -36,24 +36,63 @@ export const getDocumentMetaService = async ({ documentId, userId }) => {
     LIMIT 1;
   `;
 
-  const rows = await safeExecute(sql, [documentId, userId]);
+    const rows = await safeExecute(sql, [documentId, userId]);
 
-  if (!rows || rows.length === 0) {
-    throw new NotFoundError("Document not found");
-  }
+    if (!rows || rows.length === 0) {
+        throw new NotFoundError("Document not found");
+    }
 
-  const doc = rows[0];
+    const doc = rows[0];
 
-  return {
-    document_id: doc.document_id,
-    title: doc.title,
-    mime_type: doc.mime_type,
-    byte_size: Number(doc.byte_size),
-    status: doc.status,
-    error_message: doc.error_message,
-    created_at: doc.created_at,
-    updated_at: doc.updated_at,
-    user_id: doc.user_id,
-    storage_path: doc.storage_path,
-  };
+    return {
+        document_id: doc.document_id,
+        title: doc.title,
+        mime_type: doc.mime_type,
+        byte_size: Number(doc.byte_size),
+        status: doc.status,
+        error_message: doc.error_message,
+        created_at: doc.created_at,
+        updated_at: doc.updated_at,
+        user_id: doc.user_id,
+        storage_path: doc.storage_path,
+    };
+};
+
+/**
+ * ============================================================================
+ * TASK: T-24 - Get RAG Document Metadata Service
+ * ============================================================================
+
+
+/**
+ * Verifies that a document exists and belongs to the given user.
+ *
+ * @param {Object} params
+ * @param {number} params.documentId - ID of the document to check.
+ * @param {number} params.userId - ID of the authenticated user.
+ * @returns {Promise<Object>} The document row, including its storage_path.
+ * @throws {NotFoundError} If the document is missing or owned by another user.
+ */
+export const assertOwnedDocument = async ({ documentId, userId }) => {
+    // Filter by both IDs so ownership is enforced in the query itself
+    const sql = `
+    SELECT 
+      document_id,
+      user_id,
+      title,
+      mime_type,
+      storage_path
+    FROM documents
+    WHERE document_id = ? AND user_id = ?
+    LIMIT 1;
+  `;
+
+    const rows = await safeExecute(sql, [documentId, userId]);
+
+    // Return 404 for both "not found" and "not yours" to avoid leaking existence
+    if (!rows || rows.length === 0) {
+        throw new NotFoundError("Document not found");
+    }
+
+    return rows[0];
 };
