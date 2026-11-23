@@ -59,6 +59,7 @@ git push origin feature/T-24-rag-documents
 ```
 
 ### PR Checklist (include in every PR description)
+
 ```markdown
 - [ ] Code compiles with no errors (`npm run dev` starts cleanly)
 - [ ] Postman tests pass for all endpoints in this task (backend tasks)
@@ -66,7 +67,6 @@ git push origin feature/T-24-rag-documents
 - [ ] All acceptance criteria from the task are met
 - [ ] Files match the exact paths listed in the task
 ```
-
 
 ## 4. Logic Diagram
 
