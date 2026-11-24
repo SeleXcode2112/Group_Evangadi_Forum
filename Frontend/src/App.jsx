@@ -14,6 +14,8 @@ import Landing from "./pages/Landing/Landing";
 import PostQuestion from "./pages/PostQuestion/PostQuestion.jsx";
 import QuestionDetail from "./pages/QuestionDetail/QuestionDetail";
 import MyQuestions from "./pages/MyQuestions/MyQuestions";
+// import RagDocuments from "./pages/RagDocuments/RagDocuments";
+import RagDocuments from "./pages/RagDocuments/RagDocuments";
 
 function App() {
   return (
@@ -69,11 +71,12 @@ function App() {
               }
             />
 
+            {/* TASK: T-22 - Upload & Process RAG Document */}
             <Route
               path="/rag-documents"
               element={
                 <ProtectedRoute>
-                  <h1>RAG Documents Page</h1>
+                  <RagDocuments />
                 </ProtectedRoute>
               }
             />
