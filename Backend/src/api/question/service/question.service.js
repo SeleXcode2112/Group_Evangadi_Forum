@@ -470,7 +470,6 @@ const toVectorArray = (value) => {
 };
 
 /**
- * TASK: T-11 - Find Similar Questions Service
  * Recommends related questions based on an existing question's vector embedding.
  *
  * @param {Object} params

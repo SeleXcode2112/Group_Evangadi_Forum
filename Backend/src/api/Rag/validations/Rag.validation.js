@@ -1,4 +1,4 @@
-import { body, param } from "express-validator";
+import { body, param, query } from "express-validator";
 import { validationErrorHandler } from "../../../middleware/validation-handler.js";
 import { BadRequestError } from "../../../utils/errors/index.js";
 
@@ -79,6 +79,47 @@ export const processDocumentValidation = [
     .isInt({ min: 0, max: 2000 })
     .withMessage("overlap must be an integer between 0 and 2000")
     .toInt(),
+
+  validationErrorHandler,
+];
+
+/**
+ * ============================================================================
+ * TASK: T-23 - Semantic Search in RAG Document Validation
+ * Endpoint: GET /api/rag/documents/:documentId/search
+ * ============================================================================
+ */
+export const searchInDocumentValidation = [
+  param("documentId")
+    .notEmpty()
+    .withMessage("Document ID is required")
+    .bail()
+    .isInt({ min: 1 })
+    .withMessage("Document ID must be a positive integer")
+    .toInt(),
+
+  query("query")
+    .notEmpty()
+    .withMessage("Search query is required")
+    .bail()
+    .isString()
+    .withMessage("Search query must be a string")
+    .bail()
+    .trim()
+    .isLength({ min: 1, max: 1000 })
+    .withMessage("Search query must be between 1 and 1000 characters"),
+
+  query("k")
+    .optional()
+    .isInt({ min: 1, max: 20 })
+    .withMessage("k must be an integer between 1 and 20")
+    .toInt(),
+
+  query("threshold")
+    .optional()
+    .isFloat({ min: 0, max: 1 })
+    .withMessage("threshold must be a float between 0 and 1")
+    .toFloat(),
 
   validationErrorHandler,
 ];

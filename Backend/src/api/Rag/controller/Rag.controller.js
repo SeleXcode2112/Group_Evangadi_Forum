@@ -8,6 +8,7 @@ import {
   deleteDocumentService,
   getDocumentMetaService,
   assertOwnedDocument,
+  searchInDocumentService,
 } from "../service/Rag.service.js";
 import { NotFoundError } from "../../../utils/errors/index.js";
 
@@ -97,6 +98,36 @@ export const processDocumentController = async (req, res, next) => {
 
 /**
  * ============================================================================
+ * TASK: T-23 - Semantic Search in RAG Document Controller
+ * Endpoint: GET /api/rag/documents/:documentId/search
+ * ============================================================================
+ */
+export const searchInDocumentController = async (req, res, next) => {
+  try {
+    const { documentId } = req.params;
+    const { query, k, threshold } = req.query;
+    const userId = req.user.id;
+
+    const data = await searchInDocumentService({
+      documentId: Number(documentId),
+      userId,
+      query,
+      k,
+      threshold,
+    });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Ranked chunk excerpts",
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * ============================================================================
  * TASK: T-22 - Delete RAG Document Controller
  * Endpoint: DELETE /api/rag/documents/:documentId
  * ============================================================================
@@ -126,10 +157,6 @@ export const deleteDocumentController = async (req, res, next) => {
  * TASK: T-24 - Get RAG Document Metadata Controller
  * Endpoint: GET /api/rag/documents/:documentId
  * ============================================================================
- * 1. Reads documentId from req.params.
- * 2. Reads authenticated userId from req.user.id.
- * 3. Delegates query to getDocumentMetaService.
- * 4. Returns HTTP 200 OK with success message and document payload.
  */
 export const getDocumentMetaController = async (req, res, next) => {
   try {

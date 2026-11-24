@@ -8,11 +8,13 @@ import {
   deleteDocumentController,
   getDocumentMetaController,
   getDocumentFileController,
+  searchInDocumentController,
 } from "../controller/Rag.controller.js";
 import {
   documentIdParamValidation,
   uploadDocumentValidation,
   processDocumentValidation,
+  searchInDocumentValidation,
 } from "../validations/Rag.validation.js";
 
 const router = express.Router();
@@ -58,6 +60,20 @@ router.post(
   documentIdParamValidation,
   ...[].concat(processDocumentValidation ?? []),
   processDocumentController
+);
+
+/**
+ * ============================================================================
+ * TASK: T-23 - Semantic Search in RAG Document
+ * @route  GET /api/rag/documents/:documentId/search
+ * @desc   Perform semantic vector search in a specific RAG document
+ * @access Protected (Requires Bearer token)
+ * ============================================================================
+ */
+router.get(
+  "/documents/:documentId/search",
+  searchInDocumentValidation,
+  searchInDocumentController
 );
 
 /**
