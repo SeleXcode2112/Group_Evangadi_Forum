@@ -44,10 +44,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const withTimeout = (promise, ms) => {
   let timer;
   const timeout = new Promise((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error("Gemini request timed out")),
-      ms
-    );
+    timer = setTimeout(() => reject(new Error("Gemini request timed out")), ms);
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 };
@@ -65,7 +62,7 @@ const askGemini = async (prompt) => {
     try {
       const response = await withTimeout(
         ai.models.generateContent({ model: MODEL, contents: prompt }),
-        TIMEOUT_MS
+        TIMEOUT_MS,
       );
       return response.text;
     } catch (error) {
@@ -73,7 +70,7 @@ const askGemini = async (prompt) => {
       console.error(
         `Gemini ${MODEL} attempt ${attempt} failed:`,
         error.status,
-        error.message
+        error.message,
       );
       if (attempt < MAX_ATTEMPTS) await sleep(1000);
     }
@@ -156,7 +153,7 @@ export const generateQuestionDraftCoachService = async ({ title, content }) => {
   } catch (error) {
     console.error("generateQuestionDraftCoachService:", error);
     throw new ServiceUnavailableError(
-      "AI draft suggestions are temporarily unavailable. Please try again later"
+      "AI draft suggestions are temporarily unavailable. Please try again later",
     );
   }
 };
@@ -199,7 +196,7 @@ export const assessAnswerAgainstQuestionService = async ({
   // We only fetch question_id, title, and content to keep data transfer lightweight.
   const rows = await safeExecute(
     `SELECT question_id, title, content FROM questions WHERE question_hash = ? LIMIT 1`,
-    [questionHash]
+    [questionHash],
   );
 
   // If no matching question row is returned from MySQL, the question does not exist.

@@ -35,7 +35,9 @@ function normalizeWhitespace(value) {
 
 export function normalizeQuestionText({ title, content } = {}) {
   const combined = [title, content].filter(Boolean).join(" ");
-  return normalizeWhitespace(`${combined || ""}`.normalize("NFKC").toLowerCase());
+  return normalizeWhitespace(
+    `${combined || ""}`.normalize("NFKC").toLowerCase(),
+  );
 }
 
 export async function generateQuestionEmbedding(sourceText, options = {}) {
