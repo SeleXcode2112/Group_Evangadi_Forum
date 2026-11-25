@@ -1,21 +1,22 @@
-
-import { GoogleGenAI } from '@google/genai';
-import { safeExecute } from '../../../../db/config.js';
+import { GoogleGenAI } from "@google/genai";
+import { safeExecute } from "../../../../db/config.js";
 import {
   BadRequestError,
   NotFoundError,
   ServiceUnavailableError,
-} from '../../../utils/errors/index.js';
-import { cosineSimilarity } from '../../question/service/question.service.js';
+} from "../../../utils/errors/index.js";
+import { cosineSimilarity } from "../../question/service/question.service.js";
 
 import path from "path";
 import { promises as fs } from "fs";
 import { PDFParse } from "pdf-parse";
 
-
 const UPLOADS_ROOT = path.resolve(process.env.UPLOADS_DIR || "uploads");
-const apiKey = process.env.Gemini_API_KEY || process.env.GEMINI_API_KEY;
-const model = process.env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-001";
+const GEMINI_API_KEY = process.env.Gemini_API_KEY || process.env.GEMINI_API_KEY;
+const GEMINI_EMBEDDING_MODEL =
+  process.env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-001";
+const apiKey = GEMINI_API_KEY;
+const model = GEMINI_EMBEDDING_MODEL;
 
 /**
  * Calculates cosine similarity between two numerical vectors.
@@ -25,7 +26,6 @@ const model = process.env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-001";
  * @returns {number} Score between -1 and 1 (or 0 if invalid).
  */
 
-
 /**
  * Generates an embedding vector for a search query using Gemini API.
  *
@@ -34,26 +34,26 @@ const model = process.env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-001";
  */
 export const embedSearchQuery = async (text) => {
   if (!apiKey) {
-    throw new ServiceUnavailableError('Gemini API key is not configured.');
+    throw new ServiceUnavailableError("Gemini API key is not configured.");
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = new GoogleGenAI({ GEMINI_API_KEY });
     const response = await ai.models.embedContent({
       model,
       contents: text,
-      config: { taskType: 'RETRIEVAL_QUERY' },
+      config: { taskType: "RETRIEVAL_QUERY" },
     });
 
     const values = response?.embeddings?.[0]?.values;
     if (!Array.isArray(values) || values.length === 0) {
-      throw new Error('Gemini API returned an empty embedding vector.');
+      throw new Error("Gemini API returned an empty embedding vector.");
     }
 
     return values;
   } catch (error) {
     throw new ServiceUnavailableError(
-      'AI embedding service is temporarily unavailable. Please try again.'
+      "AI embedding service is temporarily unavailable. Please try again.",
     );
   }
 };
@@ -68,7 +68,7 @@ const parseVector = (embedding) => {
   if (!embedding) return null;
   if (Array.isArray(embedding)) return embedding;
 
-  if (typeof embedding === 'string') {
+  if (typeof embedding === "string") {
     try {
       const parsed = JSON.parse(embedding);
       if (Array.isArray(parsed)) return parsed;
@@ -78,7 +78,7 @@ const parseVector = (embedding) => {
     }
   }
 
-  if (typeof embedding === 'object' && Array.isArray(embedding.values)) {
+  if (typeof embedding === "object" && Array.isArray(embedding.values)) {
     return embedding.values;
   }
 
@@ -87,7 +87,7 @@ const parseVector = (embedding) => {
 
 /**
  * Performs semantic vector search on text chunks inside a user-owned PDF document.
- * 
+ *
  * @param {Object} params
  * @param {number} params.documentId - The document ID to search within.
  * @param {number} params.userId - The ID of the authenticated user.
@@ -120,15 +120,15 @@ export const searchInDocumentService = async ({
      FROM documents
      WHERE document_id = ? AND user_id = ?
      LIMIT 1`,
-    [documentId, userId]
+    [documentId, userId],
   );
 
   if (!document) {
-    throw new NotFoundError('Document not found');
+    throw new NotFoundError("Document not found");
   }
 
-  if (document.status !== 'ready') {
-    throw new BadRequestError('Document is not ready for search yet');
+  if (document.status !== "ready") {
+    throw new BadRequestError("Document is not ready for search yet");
   }
 
   // 2. Embed Search Query via Gemini API
@@ -144,7 +144,7 @@ export const searchInDocumentService = async ({
      FROM document_chunks dc
      JOIN document_chunk_vectors dcv ON dc.chunk_id = dcv.chunk_id
      WHERE dc.document_id = ? AND (dcv.status = 'ready' OR dcv.status IS NULL)`,
-    [documentId]
+    [documentId],
   );
 
   if (!chunkRows || chunkRows.length === 0) {
@@ -169,21 +169,22 @@ export const searchInDocumentService = async ({
         chunkIndex: row.chunk_index,
         score: Number(score.toFixed(2)),
         excerpt: row.content,
-        rawScore: score,  
+        rawScore: score,
       });
     }
   }
 
   // Sort descending by raw score and take top k
   scoredChunks.sort((a, b) => b.rawScore - a.rawScore);
-  const results = scoredChunks.slice(0, kVal).map(({ rawScore, ...rest }) => rest);
+  const results = scoredChunks
+    .slice(0, kVal)
+    .map(({ rawScore, ...rest }) => rest);
 
   return {
     query,
     results,
   };
 };
-
 
 /**
  * ============================================================================
@@ -209,7 +210,7 @@ function chunkText(text, chunkSize = 1000, overlap = 150) {
   const safeChunkSize = Math.max(200, Number(chunkSize) || 1000);
   const safeOverlap = Math.min(
     Math.max(0, Number(overlap) || 0),
-    safeChunkSize - 1
+    safeChunkSize - 1,
   );
 
   const chunks = [];
@@ -233,7 +234,7 @@ async function embedTextChunk(text) {
 
   const normalizedModel = GEMINI_EMBEDDING_MODEL.replace(/^models\//, "");
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    normalizedModel
+    normalizedModel,
   )}:embedContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
 
   const response = await fetch(endpoint, {
@@ -368,7 +369,7 @@ export const processDocumentService = async ({
 
   await safeExecute(
     `UPDATE documents SET status = 'PROCESSING', error_message = NULL WHERE document_id = ? AND user_id = ?`,
-    [documentId, userId]
+    [documentId, userId],
   );
 
   try {
@@ -384,7 +385,7 @@ export const processDocumentService = async ({
       `DELETE dcv FROM document_chunk_vectors dcv
        INNER JOIN document_chunks dc ON dcv.chunk_id = dc.chunk_id
        WHERE dc.document_id = ?`,
-      [documentId]
+      [documentId],
     );
     await safeExecute(`DELETE FROM document_chunks WHERE document_id = ?`, [
       documentId,
@@ -396,7 +397,7 @@ export const processDocumentService = async ({
 
       const chunkInsertResult = await safeExecute(
         `INSERT INTO document_chunks (document_id, chunk_index, content) VALUES (?, ?, ?)`,
-        [documentId, i, content]
+        [documentId, i, content],
       );
 
       const chunkId = chunkInsertResult?.insertId;
@@ -406,13 +407,13 @@ export const processDocumentService = async ({
 
       await safeExecute(
         `INSERT INTO document_chunk_vectors (chunk_id, source_text, embedding, status) VALUES (?, ?, ?, 'ready')`,
-        [chunkId, content, JSON.stringify(embedding)]
+        [chunkId, content, JSON.stringify(embedding)],
       );
     }
 
     await safeExecute(
       `UPDATE documents SET status = 'READY', error_message = NULL WHERE document_id = ? AND user_id = ?`,
-      [documentId, userId]
+      [documentId, userId],
     );
 
     return {
@@ -426,7 +427,7 @@ export const processDocumentService = async ({
         String(err.message || "Processing failed").slice(0, 500),
         documentId,
         userId,
-      ]
+      ],
     );
     throw err;
   }
@@ -449,7 +450,7 @@ export const deleteDocumentService = async ({ documentId, userId }) => {
     `DELETE dcv FROM document_chunk_vectors dcv
      INNER JOIN document_chunks dc ON dcv.chunk_id = dc.chunk_id
      WHERE dc.document_id = ?`,
-    [documentId]
+    [documentId],
   ).catch(() => {});
 
   await safeExecute(`DELETE FROM document_chunks WHERE document_id = ?`, [
@@ -458,7 +459,7 @@ export const deleteDocumentService = async ({ documentId, userId }) => {
 
   await safeExecute(
     `DELETE FROM documents WHERE document_id = ? AND user_id = ?`,
-    [documentId, userId]
+    [documentId, userId],
   );
 
   return { deleted: true, document_id: documentId };
@@ -535,4 +536,3 @@ export const assertOwnedDocument = async ({ documentId, userId }) => {
 
   return rows[0];
 };
-

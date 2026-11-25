@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Upload, FileText, Trash2, BookOpen, Loader2 } from "lucide-react";
 import styles from "./RagDocuments.module.css";
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3777";
 
 function normalizeDoc(doc) {
   const rawName =
