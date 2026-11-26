@@ -21,12 +21,14 @@ import {
   getDocumentMetaController,
   getDocumentFileController,
   searchInDocumentController,
+  queryDocumentController,
 } from "../controller/Rag.controller.js";
 import {
   documentIdParamValidation,
   uploadDocumentValidation,
   processDocumentValidation,
   searchInDocumentValidation,
+  queryDocumentValidation,
 } from "../validations/Rag.validation.js";
 
 const router = express.Router();
@@ -92,6 +94,21 @@ router.get(
   "/documents/:documentId/search",
   searchInDocumentValidation,
   searchInDocumentController
+);
+
+/**
+ * ============================================================================
+ * TASK: T-23 - AI Query Grounded in RAG Document
+ * @route   POST /api/rag/documents/:documentId/query
+ * @desc    Answers a question using only the document's most relevant chunks (Gemini)
+ * @access  Protected (Requires Bearer token)
+ * @flow    Request -> queryDocumentValidation -> queryDocumentController
+ * ============================================================================
+ */
+router.post(
+  "/documents/:documentId/query",
+  queryDocumentValidation,
+  queryDocumentController
 );
 
 /**

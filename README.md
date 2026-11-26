@@ -315,12 +315,31 @@ Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowled
 
 * **Endpoint**: `POST /api/rag/documents/:documentId/query`
 * **Access**: Protected (Bearer Token)
-* **Request Body**: `{ "query": "What are the rules for useEffect cleanup?" }`
+* **Request Body**: `{ "query": "What are the rules for useEffect cleanup?", "k": 5 }` (`k` optional, 1–20)
 * **What it does**:
-  1. Performs semantic search across the document chunks to retrieve the top relevant context passages.
-  2. Builds an injection-safe Gemini prompt strictly enclosing the retrieved document excerpts within delimiters.
+  1. Performs semantic search across the document chunks to retrieve the top relevant context passages (re-uses `searchInDocumentService`, so ownership and `ready` status are checked).
+  2. Builds an injection-safe Gemini prompt strictly enclosing the retrieved document excerpts within `<passage>` delimiters.
   3. Directs Gemini to answer the user query *exclusively* from the supplied document context.
   4. Extracts and returns the synthesized answer along with exact citation references and chunk indices used.
+* **Response (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "message": "Answer and citations",
+    "data": {
+      "answer": "Cleanup runs before the effect re-runs and on unmount [1].",
+      "citations": [{ "ref": 1, "chunkIndex": 12 }],
+      "chunksUsed": [42],
+      "sources": [{ "ref": 1, "chunkId": 42, "chunkIndex": 12, "score": 0.88, "excerpt": "..." }]
+    }
+  }
+  ```
+* **Safety & reliability**:
+  * If no passage is relevant, returns *"I couldn't find information about that in this document."* **without calling the AI**, so it cannot invent an answer.
+  * Total context is capped (`RAG_QUERY_MAX_CONTEXT_CHARS`, default 8000) to keep prompts small.
+  * Gemini calls time out after `RAG_QUERY_TIMEOUT_MS` (default 20000) and are retried once.
+* **Errors**: `400` invalid body / document not ready · `401` no token · `404` document not found or not owned · `503` AI unavailable.
+* **Optional `.env` settings**: `RAG_QUERY_K` (default 5), `RAG_QUERY_MAX_CONTEXT_CHARS`, `RAG_QUERY_TIMEOUT_MS`, `GEMINI_TEXT_MODEL` (default `gemini-2.5-flash-lite`).
 
 #### 📋 Task `T-24`: List My RAG Documents
 

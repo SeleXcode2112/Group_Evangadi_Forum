@@ -140,3 +140,42 @@ export const searchInDocumentValidation = [
 
   validationErrorHandler,
 ];
+
+/**
+ * ============================================================================
+ * TASK: T-23 - AI Query Grounded in RAG Document Validation
+ * Endpoint: POST /api/rag/documents/:documentId/query
+ * ============================================================================
+ * Validates:
+ * - documentId: Must be a positive integer (path param).
+ * - query: Required question string between 1 and 1000 characters (JSON body).
+ * - k: Optional number of chunks to use as context, between 1 and 20.
+ */
+export const queryDocumentValidation = [
+  param("documentId")
+    .notEmpty()
+    .withMessage("Document ID is required")
+    .bail()
+    .isInt({ min: 1 })
+    .withMessage("Document ID must be a positive integer")
+    .toInt(),
+
+  body("query")
+    .notEmpty()
+    .withMessage("Query is required")
+    .bail()
+    .isString()
+    .withMessage("Query must be a string")
+    .bail()
+    .trim()
+    .isLength({ min: 1, max: 1000 })
+    .withMessage("Query must be between 1 and 1000 characters"),
+
+  body("k")
+    .optional()
+    .isInt({ min: 1, max: 20 })
+    .withMessage("k must be an integer between 1 and 20")
+    .toInt(),
+
+  validationErrorHandler,
+];
