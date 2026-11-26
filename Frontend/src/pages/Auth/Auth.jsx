@@ -1,5 +1,10 @@
 /**
- * Auth: combined login + register form; switches mode without changing routes.
+ * Authentication page combining login and registration views.
+ * Toggles between sign-in and sign-up modes using local state and smooth animations,
+ * avoiding full page reloads. Validates inputs before sending API requests, and redirects
+ * authenticated users back to their previously requested route or to the dashboard.
+ *
+ * Future improvement: Add OAuth providers (Google, GitHub) and password strength indicators.
  */
 import { useState } from 'react';
 
@@ -101,7 +106,6 @@ export default function Auth() {
         // Check location state for original URL after login
         // Redirect to original URL if present, otherwise dashboard
         const from = location.state?.from?.pathname || '/dashboard';
-        navigate(from, { replace: true });
         navigate(from, { replace: true });
       } else {
         // Registration flow

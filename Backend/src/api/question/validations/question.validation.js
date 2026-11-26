@@ -26,13 +26,15 @@ export const createQuestionValidation = [
     .withMessage('Title is required')
     .isString()
     .withMessage('Title must be a string')
-    .isLength({ min: 3 })
-    .withMessage('Title must be at least 3 characters long'),
+    .trim()
+    .isLength({ min: 5, max: 255 })
+    .withMessage('Title must be between 5 and 255 characters long'),
   body('content')
     .notEmpty()
     .withMessage('Content is required')
     .isString()
     .withMessage('Content must be a string')
+    .trim()
     .isLength({ min: 10 })
     .withMessage('Content must be at least 10 characters long'),
 
@@ -212,14 +214,15 @@ export const searchQuestionsSemanticValidation = [
 // ============================================================================
 // TASK: T-18 - AI Answer Fit Evaluation Validation
 // Endpoint: POST /api/questions/:questionHash/answer-fit
-// Description: Validates questionHash parameter and draft answer body
+// Description: Validates questionHash parameter and draft answer body before AI processing
 //
 // Workflow Steps:
-// 1. Verify questionHash exists and conforms to 16-character hexadecimal format.
+// 1. Verify questionHash exists in path parameter and conforms to 16-character hexadecimal format.
 // 2. Verify answer text exists (supports answerText or answerContent) and is >= 20 characters.
 // 3. Catch validation violations and format into clean HTTP 400 Bad Request error.
 // ============================================================================
 export const assessAnswerAgainstQuestionValidation = [
+  // 1. Validate route path parameter :questionHash (16-char hex)
   param("questionHash")
     .notEmpty()
     .withMessage("Question hash is required")
@@ -230,26 +233,20 @@ export const assessAnswerAgainstQuestionValidation = [
     .matches(/^[0-9a-fA-F]{16}$/)
     .withMessage("Question hash must be a 16-character hexadecimal string"),
 
+  // 2. Validate request body: answerText (required, string, min 20 chars)
   body("answerText")
-    .optional()
+    .notEmpty()
+    .withMessage("Answer text is required")
+    .bail()
     .isString()
-    .withMessage("Answer text must be a string"),
-
-  body("answerContent")
-    .optional()
-    .isString()
-    .withMessage("Answer content must be a string"),
-
-  body().custom((value, { req }) => {
-    const text = req.body?.answerText ?? req.body?.answerContent;
-    if (!text || typeof text !== "string" || text.trim().length < 20) {
-      throw new Error("Answer content is required and must be at least 20 characters long");
-    }
-    return true;
-  }),
+    .withMessage("Answer text must be a string")
+    .bail()
+    .trim()
+    .isLength({ min: 20 })
+    .withMessage("Answer text must be at least 20 characters long"),
 
   validationErrorHandler,
 ];
 
-// Alias for convenience
+// Export alias for flexible naming conventions across routes
 export const assessAnswerFitValidation = assessAnswerAgainstQuestionValidation;

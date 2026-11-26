@@ -1,7 +1,9 @@
 import axios from 'axios';
 
 /**
- * Configured axios instance for API communication.
+ * Centralized Axios client for application API requests.
+ * Defines the base URL, standard request timeout, and default headers
+ * so individual services do not need to configure them repeatedly.
  */
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:3777',
@@ -12,7 +14,9 @@ const apiClient = axios.create({
 });
 
 /**
- * Request interceptor to attach the JWT token to headers.
+ * Request interceptor:
+ * Automatically reads the JWT from local storage and attaches it as a Bearer
+ * token to outgoing requests, ensuring authenticated endpoints receive the credential.
  */
 apiClient.interceptors.request.use(
   config => {
@@ -28,7 +32,13 @@ apiClient.interceptors.request.use(
 );
 
 /**
- * Response interceptor to handle global 401 unauthorized errors.
+ * Response interceptor:
+ * Handles 401 Unauthorized responses globally by clearing stale session data
+ * and redirecting the user to the login screen.
+ * Login and registration requests are excluded so validation errors can be displayed
+ * directly on the form.
+ *
+ * Future improvement: Add token refresh logic to renew sessions seamlessly before logout.
  */
 apiClient.interceptors.response.use(
   response => {
@@ -53,3 +63,4 @@ apiClient.interceptors.response.use(
 );
 
 export { apiClient };
+

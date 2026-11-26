@@ -31,7 +31,8 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { questionService } from "../../services/questions/question.service";
-import { timeAgo } from "../../lib/utils";
+import MarkdownContent from "../../components/MarkdownContent/MarkdownContent.jsx";
+import { timeAgo, isAuthoredByUser } from "../../lib/utils";
 import styles from "./QuestionDetail.module.css";
 
 function QuestionDetail() {
@@ -53,8 +54,15 @@ function QuestionDetail() {
   const [formSuccess, setFormSuccess] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // AI Answer Fit State (Task T-18)
+  // ==========================================================================
+  // TASK: T-18 - AI Answer Fit Evaluation States
+  // ==========================================================================
+  // isCheckingFit: boolean flag indicating that an AI fit assessment API call is currently in-flight.
+  // Used to show "Analyzing Fit..." and disable the button to prevent duplicate clicks.
   const [isCheckingFit, setIsCheckingFit] = useState(false);
+
+  // fitResult: stores the AI assessment object returned from the backend ({ level: string, note: string }).
+  // When null, the feedback banner is hidden; when populated, it renders the evaluation card.
   const [fitResult, setFitResult] = useState(null);
 
   /**
@@ -98,33 +106,57 @@ function QuestionDetail() {
 
   // Check if current authenticated user is the question author
   const isQuestionAuthor = Boolean(
-    user && question && (user.id === question.author?.id || user.id === question.userId)
+    isAuthoredByUser(question, user) ||
+      (user &&
+        question &&
+        (String(user.id) === String(question.author?.id) ||
+          String(user.id) === String(question.userId)))
   );
 
   /**
-   * 2. AI Answer Fit Assessment Handler (Task T-18):
-   * Calls POST /api/questions/:questionHash/answer-fit
+   * ==========================================================================
+   * TASK: T-18 - AI Answer Fit Assessment Handler
+   * ==========================================================================
+   * Triggered when the user clicks the "Check draft fit" button.
+   * Sends the current draft text to the backend endpoint:
+   *   POST /api/questions/:questionHash/answer-fit
+   *
+   * Step-by-Step Flow:
+   * 1. Validates that the draft answer has at least 20 characters.
+   * 2. Sets loading state (isCheckingFit = true) to disable button and show status.
+   * 3. Calls questionService.assessAnswerFit(currentHash, trimmed).
+   * 4. Updates fitResult with { level: "strong"|"partial"|"weak", note: "..." }.
+   * 5. If the backend/AI is offline or busy, gracefully falls back to local heuristic checks.
+   * 6. Clears loading state in finally block so the user can continue editing.
    */
   const handleCheckAnswerFit = async () => {
+    // Trim extraneous whitespace around the answer content
     const trimmed = answerText.trim();
+
+    // Client-side guard: Prevent API calls if the draft is too short (< 20 characters)
     if (trimmed.length < 20) {
       setFormError("Please write at least 20 characters before checking AI fit.");
       return;
     }
 
+    // Reset previous error and feedback states before sending new request
     setFormError("");
     setIsCheckingFit(true);
     setFitResult(null);
 
     try {
-      // Calls the T-18 AI Answer Fit endpoint
+      // Calls the T-18 AI Answer Fit endpoint via questionService
       const result = await questionService.assessAnswerFit(currentHash, trimmed);
+
+      // Store the returned AI assessment object into component state
       setFitResult(result);
     } catch (err) {
       console.warn("Answer fit API fallback:", err);
-      // Fallback evaluation if offline
+      // Graceful local heuristic fallback: check if the answer contains code blocks or detailed explanation
       const hasCodeBlock = trimmed.includes("```") || trimmed.includes("`");
       const hasExplanation = trimmed.length >= 60;
+
+      // Provide immediate constructive feedback even if backend AI service is unreachable
       setFitResult({
         level: hasCodeBlock && hasExplanation ? "strong" : "partial",
         note: hasCodeBlock && hasExplanation
@@ -132,14 +164,16 @@ function QuestionDetail() {
           : "Good explanation. Consider adding an example code snippet or error solution to make your answer even more helpful.",
       });
     } finally {
+      // Always reset loading flag so the button becomes clickable again
       setIsCheckingFit(false);
     }
   };
 
   /**
    * 3. Post Community Answer Handler:
+   * Calls POST /api/answers with questionId and content
    */
-  const handleSubmitAnswer = () => {
+  const handleSubmitAnswer = async () => {
     const trimmed = answerText.trim();
     if (trimmed.length < 20) {
       setFormError("Answer content must be at least 20 characters long.");
@@ -151,31 +185,65 @@ function QuestionDetail() {
       return;
     }
 
+    const questionId =
+      question?.numericId ??
+      (typeof question?.id === "number" ? question.id : null);
+
+    if (!questionId) {
+      setFormError(
+        "Unable to post answer: Question ID could not be determined. Please refresh."
+      );
+      return;
+    }
+
     setFormError("");
     setFormSuccess("");
     setIsSubmitting(true);
 
     try {
-      // Append new answer locally
-      const formattedAnswer = {
-        id: Date.now(),
+      const response = await questionService.createAnswer({
+        questionId,
         content: trimmed,
-        createdAt: new Date().toISOString(),
-        author: {
-          id: user?.id,
-          firstName: user?.firstName || "You",
-          lastName: user?.lastName || "",
-          fullName: user ? `${user.firstName} ${user.lastName}` : "You",
-        },
-      };
+      });
 
-      setAnswers((prev) => [formattedAnswer, ...prev]);
+      const newAnswerData = response?.data;
+      if (newAnswerData) {
+        const formattedAnswer = {
+          id: newAnswerData.id,
+          content: newAnswerData.content,
+          createdAt: newAnswerData.createdAt || new Date().toISOString(),
+          updatedAt: newAnswerData.updatedAt || new Date().toISOString(),
+          author: {
+            id: newAnswerData.author?.id ?? user?.id,
+            firstName: newAnswerData.author?.firstName ?? user?.firstName ?? "You",
+            lastName: newAnswerData.author?.lastName ?? user?.lastName ?? "",
+            fullName:
+              [
+                newAnswerData.author?.firstName ?? user?.firstName,
+                newAnswerData.author?.lastName ?? user?.lastName,
+              ]
+                .filter(Boolean)
+                .join(" ")
+                .trim() || "You",
+          },
+        };
+
+        setAnswers((prev) => [formattedAnswer, ...prev]);
+      } else {
+        await loadQuestionData();
+      }
+
       setAnswerText("");
       setFitResult(null);
       setFormSuccess("Your answer has been posted successfully!");
     } catch (err) {
       console.error("Failed to post answer:", err);
-      setFormError("Failed to post your answer. Please try again.");
+      const serverMsg =
+        err.response?.data?.msg ||
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to post your answer. Please try again.";
+      setFormError(serverMsg);
     } finally {
       setIsSubmitting(false);
     }
@@ -220,7 +288,9 @@ function QuestionDetail() {
         {/* Question Header Card */}
         <div className={styles.question}>
           <h1 className={styles.title}>{question.title}</h1>
-          <div className={styles.description}>{question.content}</div>
+          <div className={styles.description}>
+            <MarkdownContent>{question.content}</MarkdownContent>
+          </div>
 
           <div className={styles.author}>
             <User size={15} />
@@ -265,7 +335,9 @@ function QuestionDetail() {
                   {timeAgo(item.createdAt)}
                 </span>
               </div>
-              <div className={styles["answer-content"]}>{item.content}</div>
+              <div className={styles["answer-content"]}>
+                <MarkdownContent>{item.content}</MarkdownContent>
+              </div>
             </div>
           ))
         )}
@@ -307,6 +379,12 @@ function QuestionDetail() {
 
               {/* Action Buttons: Check Fit (T-18) + Post Answer */}
               <div className={styles["form-footer"]}>
+                {/* 
+                  TASK T-18 Button: "Check draft fit"
+                  - Disabled when draft is under 20 characters, or while request is in flight.
+                  - Shows dynamic text: "Analyzing Fit..." while loading, "Check draft fit" otherwise.
+                  - Triggering this button calls handleCheckAnswerFit() to evaluate relevance via Gemini AI.
+                */}
                 <button
                   type="button"
                   className={`${styles.button} ${styles["btn-outline"]}`}
@@ -328,7 +406,15 @@ function QuestionDetail() {
                 </button>
               </div>
 
-              {/* AI Answer Fit Feedback Panel (Task T-18) */}
+              {/* 
+                TASK T-18 Feedback Panel: AI Answer Fit Review
+                - Rendered conditionally only when fitResult has been populated by the API.
+                - Displays a colored badge based on fitResult.level:
+                    * "strong"  -> Green badge ("Strong Fit")
+                    * "weak"    -> Red badge ("Weak Fit")
+                    * "partial" -> Amber badge ("Partial Fit")
+                - Displays fitResult.note explaining to the author why the answer fits or what details are missing.
+              */}
               {fitResult && (
                 <div className={styles.feedback}>
                   <div className={styles["feedback-header"]}>

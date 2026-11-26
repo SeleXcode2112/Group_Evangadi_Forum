@@ -38,18 +38,24 @@ import {
 export const createQuestionController = async (req, res, next) => {
   try {
     const { title, content } = req.body;
-    const result = await createQuestionWithVectorService({ userId: req.user.id, title, content });
-    res.status(StatusCodes.CREATED).json({
-        success: true, 
-        message: "Question created successfully", 
-        data: result.Question
+    const result = await createQuestionWithVectorService({
+      userId: req.user.id,
+      title,
+      content,
     });
-    } catch (error) {
-        next(error);
-    }
+    res.status(StatusCodes.CREATED).json({
+      success: true,
+      message: "Question posted successfully.",
+      data: result.question,
+    });
+  } catch (error) {
+    next(error);
   }
+};
 
-// ============================================================================
+
+
+//  ============================================================================
 // TASK: T-10 - List Questions Controller
 // Endpoint: GET /api/questions
 // ============================================================================
@@ -199,30 +205,45 @@ export const searchQuestionsSemanticController = async (req, res, next) => {
 // Endpoint: POST /api/questions/:questionHash/answer-fit
 //
 // Workflow Steps:
-// 1. Extract target questionHash from request path parameters.
-// 2. Extract answerText (or answerContent) from request body.
+// 1. Extract target questionHash from request path parameters (req.params).
+// 2. Extract proposed answer text (answerText or answerContent) from req.body.
 // 3. Delegate evaluation to assessAnswerAgainstQuestionService.
 // 4. Return HTTP 200 OK with success flag and evaluated fit data ({ level, note }).
+// 5. Catch any unhandled errors and forward to global error handler via next(error).
 // ============================================================================
+
+/**
+ * Controller function that handles the HTTP request to evaluate the relevance of a draft answer.
+ *
+ * @param {import('express').Request} req - Express request object containing path params and body.
+ * @param {import('express').Response} res - Express response object used to send back JSON.
+ * @param {import('express').NextFunction} next - Express next middleware function for error handling.
+ */
 export const assessAnswerAgainstQuestionController = async (req, res, next) => {
   try {
+    // 1. Retrieve the 16-character hexadecimal hash from the route parameters (e.g. /:questionHash/answer-fit)
     const { questionHash } = req.params;
-    const answerText = req.body.answerText || req.body.answerContent;
 
+    // 2. Extract answerText from the request body as specified in task documentation
+    const { answerText } = req.body;
+
+    // 3. Invoke the AI evaluation service layer with the question hash and the draft answer text
     const data = await assessAnswerAgainstQuestionService({
       questionHash,
       answerText,
     });
 
+    // 4. Respond with HTTP 200 OK along with standardized success JSON envelope
     res.status(StatusCodes.OK).json({
       success: true,
       message: "Answer fit assessed",
-      data,
+      data, // Contains { level: "strong" | "partial" | "weak", note: "..." }
     });
   } catch (error) {
+    // 5. If any error occurs (e.g., question not found or database failure), forward to global error handler
     next(error);
   }
 };
 
-// Alias for convenience
+// Export alias for convenient referencing across the application
 export const assessAnswerFitController = assessAnswerAgainstQuestionController;

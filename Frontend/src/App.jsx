@@ -13,6 +13,9 @@ import Dashboard from "./pages/Dashboard/Dashboard";
 import Landing from "./pages/Landing/Landing";
 import PostQuestion from "./pages/PostQuestion/PostQuestion.jsx";
 import QuestionDetail from "./pages/QuestionDetail/QuestionDetail";
+import MyQuestions from "./pages/MyQuestions/MyQuestions";
+// import RagDocuments from "./pages/RagDocuments/RagDocuments";
+import RagDocuments from "./pages/RagDocuments/RagDocuments";
 
 function App() {
   return (
@@ -33,8 +36,6 @@ function App() {
                 </ProtectedRoute>
               }
             />
-            <Route path="/questions/ask" element={<PostQuestion />} />
-
             <Route
               path="/questions/ask"
               element={
@@ -43,24 +44,25 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            {/* TASK: T-21 - My Questions Page (Authenticated User's Topics) */}
             <Route
               path="/my-questions"
               element={
                 <ProtectedRoute>
-                  <h1>My Questions Page</h1>
+                  <MyQuestions />
                 </ProtectedRoute>
               }
             />
+            {/* Question Detail Route */}
             <Route
-              path="/question/:id"
+              path="/questions/:questionHash"
               element={
                 <ProtectedRoute>
-                  <h1>Question Detail Page</h1>
+                  <QuestionDetail />
                 </ProtectedRoute>
               }
             />
             <Route
-              path="/rag-documents"
               path="/question/:questionHash"
               element={
                 <ProtectedRoute>
@@ -69,11 +71,12 @@ function App() {
               }
             />
 
+            {/* TASK: T-22 - Upload & Process RAG Document */}
             <Route
               path="/rag-documents"
               element={
                 <ProtectedRoute>
-                  <h1>RAG Documents Page</h1>
+                  <RagDocuments />
                 </ProtectedRoute>
               }
             />

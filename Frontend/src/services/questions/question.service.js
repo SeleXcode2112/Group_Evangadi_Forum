@@ -1,4 +1,5 @@
-import { apiClient } from '../core/api.client.js';
+
+import { apiClient } from "../core/api.client.js";
 
 /**
  * ============================================================================
@@ -49,7 +50,11 @@ export function normalizeQuestion(raw = {}) {
   return {
     id: questionHash,
     questionHash: questionHash,
-    numericId: raw.questionId ?? raw.question_id ?? (typeof raw.id === 'number' ? raw.id : null),
+    numericId:
+      raw.numericId ??
+      raw.questionId ??
+      raw.question_id ??
+      (typeof raw.id === 'number' ? raw.id : null),
     title: raw.title ?? '',
     content: raw.content ?? raw.contentPreview ?? raw.description ?? '',
     createdAt: raw.createdAt ?? raw.created_at ?? null,
@@ -187,16 +192,44 @@ export const questionService = {
   },
 
   /**
-   * TASK: T-18 - AI Answer Fit Assessment
-   * Assesses whether a proposed answer fits and addresses the specified question.
-   * Endpoint: POST /api/questions/:questionHash/answer-fit
+   * ==========================================================================
+   * TASK: T-18 - AI Answer Fit Assessment (Frontend Service Method)
+   * ==========================================================================
+   * Sends the user's draft answer to the backend AI evaluation endpoint
+   * before submission to assess its relevance against the question.
+   *
+   * @param {string} questionHash - 16-character hexadecimal question identifier
+   * @param {string} answerText - The draft answer text written in the textarea
+   * @returns {Promise<{ level: string, note: string }>} - Evaluated fit level and advice note
+   *
+   * Communication Details:
+   * - Endpoint: POST /api/questions/:questionHash/answer-fit
+   * - Header: Injects Authorization Bearer token via apiClient request interceptor.
+   * - Payload: { answerText }
+   * - Unwraps response.data.data ({ level, note }) for direct consumption by React component.
    */
   async assessAnswerFit(questionHash, answerText) {
+    // Perform HTTP POST request to backend with the draft answer text in JSON payload
     const response = await apiClient.post(
       `/api/questions/${questionHash}/answer-fit`,
       { answerText }
     );
+    // Return the inner 'data' property which contains { level, note }
     return response.data.data;
+  },
+
+  /**
+   * TASK: T-12 - Create Answer
+   * Posts an answer to a question.
+   * Endpoint: POST /api/answers
+   * @param {Object} payload - { questionId, content }
+   */
+  async createAnswer({ questionId, content }) {
+    const response = await apiClient.post('/api/answers', {
+      questionId,
+      content,
+    });
+    return response.data;
   },
 };
 
@@ -220,10 +253,28 @@ export async function createQuestion({ title, content }) {
  * Endpoint: POST /api/questions/draft-coach
  */
 export async function generateQuestionDraftCoach({ title, content }) {
-  const response = await apiClient.post("/api/questions/draft-coach", {
-    title,
+  return apiClient.post(
+    "/api/questions/draft-coach",
+    {
+      title,
+      content,
+    },
+    {
+      timeout: 75000,
+    },
+  );
+}
+
+/**
+ * TASK: T-12 - Create Answer
+ * Posts an answer to a question.
+ * Endpoint: POST /api/answers
+ */
+export async function createAnswer({ questionId, content }) {
+  const response = await apiClient.post("/api/answers", {
+    questionId,
     content,
   });
 
-  return response;
+  return response.data;
 }
