@@ -453,3 +453,26 @@
  * front -end  task 234and 25  rag document pade by robel
  */
 
+
+
+
+ .tabRow {
+   display: flex;
+   gap: 8px;
+   margin: 12px 0;
+ }
+
+ .tab {
+   padding: 6px 14px;
+   border: 1px solid #e2e8f0;
+   border-radius: 8px;
+   background: #fff;
+   cursor: pointer;
+   font-size: 13px;
+ }
+
+ .tabActive {
+   background: #f97316;
+   color: #fff;
+   border-color: #f97316;
+ }
