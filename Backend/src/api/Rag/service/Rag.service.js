@@ -564,6 +564,31 @@ export const RAG_NOT_FOUND_ANSWER =
 // Default number of chunks used as context for an answer (override with RAG_QUERY_K).
 export const RAG_QUERY_DEFAULT_K = 5;
 
+// Max total characters of context sent to the AI (override with RAG_QUERY_MAX_CONTEXT_CHARS).
+export const RAG_QUERY_DEFAULT_MAX_CONTEXT_CHARS = 8000;
+
+/**
+ * Keeps the best chunks (they arrive sorted best first) until the total
+ * excerpt length would go over maxChars. Always keeps at least one chunk.
+ *
+ * @param {Array<{ excerpt: string }>} chunks - Chunks sorted by relevance.
+ * @param {number} maxChars - Character budget for all excerpts together.
+ * @returns {Array} The chunks that fit in the budget.
+ */
+export const limitContextChunks = (chunks, maxChars) => {
+  const kept = [];
+  let total = 0;
+
+  for (const chunk of chunks) {
+    const length = String(chunk.excerpt || "").length;
+    if (kept.length > 0 && total + length > maxChars) break;
+    kept.push(chunk);
+    total += length;
+  }
+
+  return kept;
+};
+
 /**
  * Builds the Gemini prompt: numbered context passages + the user's question.
  * Each passage gets a reference number [1], [2], ... that the AI must cite.
@@ -700,12 +725,18 @@ export const queryDocumentService = async ({ documentId, userId, query, k }) => 
   const contextK = k ?? (Number(process.env.RAG_QUERY_K) || RAG_QUERY_DEFAULT_K);
 
   // 1. Semantic search for the most relevant chunks
-  const { results: chunks } = await searchInDocumentService({
+  const { results: matches } = await searchInDocumentService({
     documentId,
     userId,
     query,
     k: contextK,
   });
+
+  // Keep the prompt small: only as many top chunks as fit the character budget
+  const maxChars =
+    Number(process.env.RAG_QUERY_MAX_CONTEXT_CHARS) ||
+    RAG_QUERY_DEFAULT_MAX_CONTEXT_CHARS;
+  const chunks = limitContextChunks(matches, maxChars);
 
   // 2. Nothing relevant in the document -> don't ask the AI
   if (chunks.length === 0) {
