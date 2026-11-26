@@ -695,24 +695,35 @@ export const answerFromRagChunksService = async ({ query, chunks }) => {
 
   const prompt = buildRagPrompt({ query, chunks });
 
+  const ai = new GoogleGenAI({ apiKey });
+  const MAX_ATTEMPTS = 2; // Gemini can fail briefly when busy, so try once more.
+
   let answer;
-  try {
-    const ai = new GoogleGenAI({ apiKey });
-    const response = await withTimeout(
-      ai.models.generateContent({
-        model: GEMINI_TEXT_MODEL,
-        contents: prompt,
-        // Low temperature = stick closely to the document, less "creative" guessing.
-        config: { temperature: 0.2 },
-      }),
-      RAG_QUERY_TIMEOUT_MS
-    );
-    answer = response?.text?.trim();
-  } catch (error) {
-    console.error("Gemini RAG answer failed:", error?.message);
-    throw new ServiceUnavailableError(
-      "AI answer service is temporarily unavailable. Please try again."
-    );
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    try {
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model: GEMINI_TEXT_MODEL,
+          contents: prompt,
+          // Low temperature = stick closely to the document, less "creative" guessing.
+          config: { temperature: 0.2 },
+        }),
+        RAG_QUERY_TIMEOUT_MS
+      );
+      answer = response?.text?.trim();
+      break;
+    } catch (error) {
+      console.error(
+        `Gemini RAG answer attempt ${attempt} failed:`,
+        error?.message
+      );
+      if (attempt === MAX_ATTEMPTS) {
+        throw new ServiceUnavailableError(
+          "AI answer service is temporarily unavailable. Please try again."
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
   }
 
   if (!answer) {
