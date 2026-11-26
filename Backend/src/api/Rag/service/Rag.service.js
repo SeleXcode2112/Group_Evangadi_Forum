@@ -665,3 +665,60 @@ export const answerFromRagChunksService = async ({ query, chunks }) => {
 
   return answer;
 };
+
+/**
+ * ============================================================================
+ * TASK: T-23 - AI Query Grounded in RAG Document Service
+ * Endpoint: POST /api/rag/documents/:documentId/query
+ * ============================================================================
+ * Flow:
+ * 1. Semantic search (re-uses searchInDocumentService): checks the user owns
+ *    the document and it is "ready", then finds the top-k relevant chunks.
+ * 2. If nothing relevant was found, return a "not found" answer without
+ *    calling the AI (so it cannot make something up).
+ * 3. Build a prompt with the chunks as context and ask Gemini.
+ * 4. Return the answer, the citations it used, and the chunks used as sources.
+ *
+ * @param {Object} params
+ * @param {number} params.documentId - Document to ask about.
+ * @param {number} params.userId - Authenticated user's ID.
+ * @param {string} params.query - The user's question.
+ * @param {number} [params.k] - How many chunks to use as context.
+ * @returns {Promise<{ answer: string, citations: Array, chunksUsed: number[], sources: Array }>}
+ */
+export const queryDocumentService = async ({ documentId, userId, query, k }) => {
+  // 1. Semantic search for the most relevant chunks
+  const { results: chunks } = await searchInDocumentService({
+    documentId,
+    userId,
+    query,
+    k,
+  });
+
+  // 2. Nothing relevant in the document -> don't ask the AI
+  if (chunks.length === 0) {
+    return {
+      answer: RAG_NOT_FOUND_ANSWER,
+      citations: [],
+      chunksUsed: [],
+      sources: [],
+    };
+  }
+
+  // 3. Ask Gemini, grounded in the retrieved chunks
+  const answer = await answerFromRagChunksService({ query, chunks });
+
+  // 4. Build the response payload
+  return {
+    answer,
+    citations: extractCitations(answer, chunks),
+    chunksUsed: chunks.map((chunk) => chunk.chunkId),
+    sources: chunks.map((chunk, index) => ({
+      ref: index + 1,
+      chunkId: chunk.chunkId,
+      chunkIndex: chunk.chunkIndex,
+      score: chunk.score,
+      excerpt: chunk.excerpt,
+    })),
+  };
+};
