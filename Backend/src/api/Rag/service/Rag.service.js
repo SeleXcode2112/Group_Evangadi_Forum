@@ -616,3 +616,52 @@ export const extractCitations = (answer, chunks) => {
 
   return citations;
 };
+
+// Text model for answers. GEMINI_TEXT_MODEL is the name in .env.example;
+// GEMINI_MODEL is also accepted because the draft coach uses that name.
+const GEMINI_TEXT_MODEL =
+  process.env.GEMINI_TEXT_MODEL ||
+  process.env.GEMINI_MODEL ||
+  "gemini-2.5-flash-lite";
+
+/**
+ * Asks Gemini to answer the question using only the given chunks.
+ *
+ * @param {Object} params
+ * @param {string} params.query - The user's question.
+ * @param {Array<{ excerpt: string }>} params.chunks - Context chunks, best first.
+ * @returns {Promise<string>} The AI-generated answer text.
+ * @throws {ServiceUnavailableError} If Gemini is not configured or fails.
+ */
+export const answerFromRagChunksService = async ({ query, chunks }) => {
+  if (!apiKey) {
+    throw new ServiceUnavailableError("Gemini API key is not configured.");
+  }
+
+  const prompt = buildRagPrompt({ query, chunks });
+
+  let answer;
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    const response = await ai.models.generateContent({
+      model: GEMINI_TEXT_MODEL,
+      contents: prompt,
+      // Low temperature = stick closely to the document, less "creative" guessing.
+      config: { temperature: 0.2 },
+    });
+    answer = response?.text?.trim();
+  } catch (error) {
+    console.error("Gemini RAG answer failed:", error?.message);
+    throw new ServiceUnavailableError(
+      "AI answer service is temporarily unavailable. Please try again."
+    );
+  }
+
+  if (!answer) {
+    throw new ServiceUnavailableError(
+      "AI returned an empty answer. Please try again."
+    );
+  }
+
+  return answer;
+};
