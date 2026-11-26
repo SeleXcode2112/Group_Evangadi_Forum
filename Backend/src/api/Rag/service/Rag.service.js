@@ -1,4 +1,16 @@
 
+// ============================================================================
+// RAG SERVICE LAYER (Rag.service.js)
+// ============================================================================
+// Core business logic for Milestone 3: Knowledge Base (RAG).
+// Capabilities:
+// 1. PDF Parsing: Uses pdf-parse to extract text content from binary PDF buffers.
+// 2. Text Chunking: Segments text into overlapping slices for semantic context.
+// 3. Vector Embeddings: Generates embeddings via Google Gemini embedding model.
+// 4. Semantic Search: Cosine similarity comparison between query vector and chunk vectors.
+// 5. Document Lifecycle: Upload, processing, metadata query, and secure disk deletion.
+// ============================================================================
+
 import { GoogleGenAI } from '@google/genai';
 import { safeExecute } from '../../../../db/config.js';
 import {
@@ -12,10 +24,12 @@ import path from "path";
 import { promises as fs } from "fs";
 import { PDFParse } from "pdf-parse";
 
-
+// Shared paths and environment variables
 const UPLOADS_ROOT = path.resolve(process.env.UPLOADS_DIR || "uploads");
 const apiKey = process.env.Gemini_API_KEY || process.env.GEMINI_API_KEY;
 const model = process.env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-001";
+const GEMINI_API_KEY = apiKey;
+const GEMINI_EMBEDDING_MODEL = model;
 
 /**
  * Calculates cosine similarity between two numerical vectors.

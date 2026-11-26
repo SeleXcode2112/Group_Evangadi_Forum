@@ -1,12 +1,21 @@
+// ============================================================================
+// RAG VALIDATION SCHEMAS (Rag.validation.js)
+// ============================================================================
+// Express-validator validation chains and sanitizers for all Knowledge Base
+// (RAG) endpoints in Milestone 3.
+// Enforces positive integer IDs, valid PDF files, chunk sizes, and search queries.
+// ============================================================================
+
 import { body, param, query } from "express-validator";
 import { validationErrorHandler } from "../../../middleware/validation-handler.js";
 import { BadRequestError } from "../../../utils/errors/index.js";
 
 /**
  * ============================================================================
- * TASK: T-24 - Get RAG Document Metadata Validation
- * Endpoint: GET /api/rag/documents/:documentId
+ * TASK: T-24 - Document ID Path Parameter Validation
+ * Endpoint: Shared across /api/rag/documents/:documentId/*
  * ============================================================================
+ * Validates that :documentId is a positive integer greater than or equal to 1.
  */
 export const documentIdParamValidation = [
   param("documentId")
@@ -26,9 +35,9 @@ export const documentIdParamValidation = [
  * Endpoint: POST /api/rag/documents/upload
  * ============================================================================
  * Validates that:
- * 1. A file was parsed by multer onto req.file.
- * 2. The file is a PDF (MIME type or .pdf extension).
- * 3. Optional title (if provided in FormData) is a non-empty string.
+ * 1. Optional document title is a string between 1 and 255 characters.
+ * 2. Multer parsed a valid file onto req.file.
+ * 3. The file is strictly a PDF by MIME type or .pdf file extension.
  */
 export const uploadDocumentValidation = [
   body("title")
@@ -41,6 +50,7 @@ export const uploadDocumentValidation = [
 
   validationErrorHandler,
 
+  // Custom middleware: check file presence and enforce PDF format
   (req, _res, next) => {
     if (!req.file) {
       return next(new BadRequestError("PDF file is required."));
@@ -63,7 +73,9 @@ export const uploadDocumentValidation = [
  * TASK: T-22 - Process RAG Document Validation (Chunking & Embedding)
  * Endpoint: POST /api/rag/documents/:documentId/process
  * ============================================================================
- * Validates documentId param and optional chunking parameters.
+ * Validates documentId path parameter and optional text chunking settings.
+ * - chunkSize: Optional integer between 200 and 10,000 characters (default: 1000).
+ * - overlap: Optional integer between 0 and 2,000 characters (default: 150).
  */
 export const processDocumentValidation = [
   ...documentIdParamValidation.slice(0, -1),
@@ -88,6 +100,11 @@ export const processDocumentValidation = [
  * TASK: T-23 - Semantic Search in RAG Document Validation
  * Endpoint: GET /api/rag/documents/:documentId/search
  * ============================================================================
+ * Validates search query and vector search hyperparameters:
+ * - documentId: Must be a positive integer.
+ * - query: Required search string between 1 and 1000 characters.
+ * - k: Optional top-k count between 1 and 20 (default: 5).
+ * - threshold: Optional minimum cosine similarity float between 0 and 1.
  */
 export const searchInDocumentValidation = [
   param("documentId")
