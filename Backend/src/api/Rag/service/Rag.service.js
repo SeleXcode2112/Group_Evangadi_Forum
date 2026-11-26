@@ -561,6 +561,9 @@ export const assertOwnedDocument = async ({ documentId, userId }) => {
 export const RAG_NOT_FOUND_ANSWER =
   "I couldn't find information about that in this document.";
 
+// Default number of chunks used as context for an answer (override with RAG_QUERY_K).
+export const RAG_QUERY_DEFAULT_K = 5;
+
 /**
  * Builds the Gemini prompt: numbered context passages + the user's question.
  * Each passage gets a reference number [1], [2], ... that the AI must cite.
@@ -687,12 +690,15 @@ export const answerFromRagChunksService = async ({ query, chunks }) => {
  * @returns {Promise<{ answer: string, citations: Array, chunksUsed: number[], sources: Array }>}
  */
 export const queryDocumentService = async ({ documentId, userId, query, k }) => {
+  // How many chunks to give the AI: request value, else RAG_QUERY_K, else 5.
+  const contextK = k ?? (Number(process.env.RAG_QUERY_K) || RAG_QUERY_DEFAULT_K);
+
   // 1. Semantic search for the most relevant chunks
   const { results: chunks } = await searchInDocumentService({
     documentId,
     userId,
     query,
-    k,
+    k: contextK,
   });
 
   // 2. Nothing relevant in the document -> don't ask the AI
