@@ -658,6 +658,27 @@ const GEMINI_TEXT_MODEL =
   process.env.GEMINI_MODEL ||
   "gemini-2.5-flash-lite";
 
+// How long to wait for Gemini before giving up (override with RAG_QUERY_TIMEOUT_MS).
+const RAG_QUERY_TIMEOUT_MS = Number(process.env.RAG_QUERY_TIMEOUT_MS) || 20000;
+
+/**
+ * Rejects if the promise does not settle within `ms` milliseconds.
+ *
+ * @param {Promise} promise
+ * @param {number} ms
+ * @returns {Promise}
+ */
+const withTimeout = (promise, ms) => {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`Gemini request timed out after ${ms}ms`)),
+      ms
+    );
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+};
+
 /**
  * Asks Gemini to answer the question using only the given chunks.
  *
@@ -677,12 +698,15 @@ export const answerFromRagChunksService = async ({ query, chunks }) => {
   let answer;
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: GEMINI_TEXT_MODEL,
-      contents: prompt,
-      // Low temperature = stick closely to the document, less "creative" guessing.
-      config: { temperature: 0.2 },
-    });
+    const response = await withTimeout(
+      ai.models.generateContent({
+        model: GEMINI_TEXT_MODEL,
+        contents: prompt,
+        // Low temperature = stick closely to the document, less "creative" guessing.
+        config: { temperature: 0.2 },
+      }),
+      RAG_QUERY_TIMEOUT_MS
+    );
     answer = response?.text?.trim();
   } catch (error) {
     console.error("Gemini RAG answer failed:", error?.message);
