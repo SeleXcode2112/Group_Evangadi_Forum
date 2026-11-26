@@ -550,3 +550,69 @@ export const assertOwnedDocument = async ({ documentId, userId }) => {
   return rows[0];
 };
 
+
+/**
+ * ============================================================================
+ * TASK: T-23 - AI Query Grounded in RAG Document (helpers)
+ * ============================================================================
+ */
+
+// Message returned when the document has no passage related to the question.
+export const RAG_NOT_FOUND_ANSWER =
+  "I couldn't find information about that in this document.";
+
+/**
+ * Builds the Gemini prompt: numbered context passages + the user's question.
+ * Each passage gets a reference number [1], [2], ... that the AI must cite.
+ *
+ * @param {Object} params
+ * @param {string} params.query - The user's question.
+ * @param {Array<{ excerpt: string }>} params.chunks - Retrieved chunks, best first.
+ * @returns {string} The full prompt text.
+ */
+export const buildRagPrompt = ({ query, chunks }) => {
+  const context = chunks
+    .map((chunk, index) => `[${index + 1}] ${chunk.excerpt}`)
+    .join("\n\n");
+
+  return [
+    "You are a helpful assistant answering questions about a PDF document.",
+    "Answer the QUESTION using ONLY the information in the CONTEXT passages below.",
+    "Rules:",
+    "- Do not use any outside knowledge.",
+    "- After each fact, cite the passage it came from using its number, like [1] or [2].",
+    `- If the CONTEXT does not contain the answer, reply exactly: "${RAG_NOT_FOUND_ANSWER}"`,
+    "- Keep the answer clear and concise. You may use simple Markdown (lists, bold).",
+    "",
+    "CONTEXT:",
+    context,
+    "",
+    `QUESTION: ${query}`,
+    "",
+    "ANSWER:",
+  ].join("\n");
+};
+
+/**
+ * Finds the [n] references the AI used in its answer and maps each one
+ * back to the chunk it points to. Ignores numbers outside the valid range
+ * and repeated references.
+ *
+ * @param {string} answer - The AI-generated answer text.
+ * @param {Array<{ chunkIndex: number }>} chunks - The chunks given as context.
+ * @returns {Array<{ ref: number, chunkIndex: number }>} Citations in order of first use.
+ */
+export const extractCitations = (answer, chunks) => {
+  const citations = [];
+  const seen = new Set();
+  const matches = String(answer || "").matchAll(/\[(\d+)\]/g);
+
+  for (const match of matches) {
+    const ref = Number(match[1]);
+    if (seen.has(ref) || ref < 1 || ref > chunks.length) continue;
+    seen.add(ref);
+    citations.push({ ref, chunkIndex: chunks[ref - 1].chunkIndex });
+  }
+
+  return citations;
+};
