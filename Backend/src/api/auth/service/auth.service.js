@@ -16,8 +16,10 @@ import jwt from 'jsonwebtoken';
 import { safeExecute } from '../../../../db/config.js';
 import {
   BadRequestError,
+  NotFoundError,
   UnauthenticatedError,
 } from '../../../utils/errors/index.js';
+import { sendResetPasswordEmail } from '../../../services/email/email.service.js';
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1d';
@@ -131,5 +133,76 @@ export const loginService = async ({ email, password }) => {
       email: user.email,
     },
     token,
+  };
+};
+
+/**
+ * Handles password reset request for a given email address.
+ * Generates a short-lived signed JWT reset token (15 mins) and dispatches the email.
+ *
+ * @param {Object} params - { email }
+ * @returns {Promise<{ success: boolean, message: string }>}
+ */
+export const forgotPasswordService = async ({ email }) => {
+  const normalizedEmail = normalizeEmail(email);
+
+  const [user] = await safeExecute(
+    'SELECT user_id, email, first_name FROM users WHERE email = ? LIMIT 1',
+    [normalizedEmail]
+  );
+
+  if (!user) {
+    throw new NotFoundError('No user found with this email address.');
+  }
+
+  // 15-minute expiration for password reset security
+  const resetToken = jwt.sign(
+    { userId: user.user_id, email: user.email, type: 'reset_password' },
+    JWT_SECRET,
+    { expiresIn: '15m' }
+  );
+
+  await sendResetPasswordEmail({ to: user.email, resetToken });
+
+  return {
+    success: true,
+    message: 'Password reset link has been sent successfully.',
+  };
+};
+
+/**
+ * Resets the user's password after verifying the JWT reset token.
+ *
+ * @param {Object} params - { token, newPassword }
+ * @returns {Promise<{ success: boolean, message: string }>}
+ */
+export const resetPasswordService = async ({ token, newPassword }) => {
+  if (!token) {
+    throw new BadRequestError('Reset token is required.');
+  }
+
+  let decoded;
+  try {
+    decoded = jwt.verify(token, JWT_SECRET);
+  } catch (err) {
+    throw new BadRequestError('Password reset link is invalid or has expired.');
+  }
+
+  if (decoded.type !== 'reset_password' || !decoded.userId) {
+    throw new BadRequestError('Invalid reset token.');
+  }
+
+  // Hash the new password with bcrypt
+  const salt = await bcrypt.genSalt(10);
+  const hashedPassword = await bcrypt.hash(newPassword, salt);
+
+  await safeExecute(
+    'UPDATE users SET password_hash = ? WHERE user_id = ?',
+    [hashedPassword, decoded.userId]
+  );
+
+  return {
+    success: true,
+    message: 'Password has been updated successfully.',
   };
 };

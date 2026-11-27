@@ -521,7 +521,7 @@ export const getSimilarQuestionsService = async ({
       id: r.question_id,
       score: cosineSimilarity(srcVec, toVectorArray(r.embedding)),
     }))
-    .filter((r) => r.score >= thresholdVal)
+    .filter((r) => r.score >= thresholdVal)//0.75
     .sort((a, b) => b.score - a.score)
     .slice(0, kVal);
 
@@ -583,7 +583,7 @@ export const getSimilarQuestionsService = async ({
           firstName: r.first_name,
           lastName: r.last_name,
         },
-        score: Number(score.toFixed(3)),
+        score: Number(score.toFixed(2)),
       };
     })
     .filter(Boolean);

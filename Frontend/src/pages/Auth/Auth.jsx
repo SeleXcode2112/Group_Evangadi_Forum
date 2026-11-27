@@ -24,20 +24,60 @@ import styles from './Auth.module.css';
 export default function Auth() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { register, login } = useAuth();
-  const [isLogin, setIsLogin] = useState(true);
+  const { register, login, requestPasswordReset } = useAuth();
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'register' | 'forgot'
+  const isLogin = authMode === 'login';
 
-  // Registration form state
+  // Registration & Login form state
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
+  // Forgot password form state
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetSuccess, setResetSuccess] = useState(false);
+
   // Error and loading state
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState(null);
+
+  const switchMode = mode => {
+    setError(null);
+    setSuccessMessage(null);
+    setResetSuccess(false);
+    setAuthMode(mode);
+  };
+
+  // Handle forgot password submission
+  const handleResetSubmit = async e => {
+    e.preventDefault();
+    setError(null);
+    const normalizedEmail = resetEmail.trim().toLowerCase();
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!normalizedEmail) {
+      setError('Email is required.');
+      return;
+    }
+
+    if (!emailPattern.test(normalizedEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await requestPasswordReset(normalizedEmail);
+      setResetSuccess(true);
+    } catch (err) {
+      setError(err.message || 'Failed to send password reset link.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Handle form submission for both login and registration
   const handleSubmit = async e => {
@@ -116,16 +156,15 @@ export default function Auth() {
           password,
         });
         setSuccessMessage('Registration successful! Please log in.');
-        // Clear form fields
+        // Clear registration sensitive fields, keep email for convenience
         setFirstName('');
         setLastName('');
-        setEmail('');
         setPassword('');
-        // Automatically switch to login form after 1.5 seconds
+        // Automatically switch to login form after 1.5 seconds and clear message
         setTimeout(() => {
-          setIsLogin(true);
+          setAuthMode('login');
           setSuccessMessage(null);
-        }, 1500);
+        }, 1000);
       }
     } catch (err) {
       setError(err.message || 'An unexpected error occurred.');
@@ -228,154 +267,253 @@ export default function Auth() {
       <section className={styles.auth__formSection}>
         <div className={styles.auth__formContainer}>
           <AnimatePresence mode='wait'>
-            <Motion.div
-              key={isLogin ? 'login' : 'register'}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-            >
-              <div className={styles.auth__formHeader}>
-                <h2 className={styles.auth__formTitle}>
-                  {isLogin ? 'Sign in to your account' : 'Create an account'}
-                </h2>
-                <p className={styles.auth__formSubtitle}>
-                  {isLogin
-                    ? 'Enter your email address and password to continue.'
-                    : 'Complete the form below to create your account.'}
-                </p>
-              </div>
-
-              <form className={styles.auth__form} onSubmit={handleSubmit}>
-                {!isLogin && (
-                  <>
-                    <div className={styles.auth__inputGroup}>
-                      <label htmlFor='firstName' className={styles.auth__label}>
-                        First Name
-                      </label>
-                      <input
-                        id='firstName'
-                        type='text'
-                        placeholder='First name'
-                        className={styles.auth__input}
-                        value={firstName}
-                        onChange={e => setFirstName(e.target.value)}
-                      />
-                    </div>
-
-                    <div className={styles.auth__inputGroup}>
-                      <label htmlFor='lastName' className={styles.auth__label}>
-                        Last Name
-                      </label>
-                      <input
-                        id='lastName'
-                        type='text'
-                        placeholder='Last name'
-                        className={styles.auth__input}
-                        value={lastName}
-                        onChange={e => setLastName(e.target.value)}
-                      />
-                    </div>
-                  </>
-                )}
-
-                <div className={styles.auth__inputGroup}>
-                  <label htmlFor='email' className={styles.auth__label}>
-                    Email Address
-                  </label>
-                  <input
-                    id='email'
-                    type='email'
-                    placeholder='Enter your email address'
-                    className={styles.auth__input}
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                  />
+            {authMode === 'forgot' ? (
+              <Motion.div
+                key='forgot'
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+              >
+                <div className={styles.auth__formHeader}>
+                  <h2 className={styles.auth__formTitle}>Reset Your Password</h2>
+                  <p className={styles.auth__formSubtitle}>
+                    Enter your email address to receive a password reset link.
+                  </p>
                 </div>
 
-                <div className={styles.auth__inputGroup}>
-                  <div className={styles.auth__labelRow}>
-                    <label htmlFor='password' className={styles.auth__label}>
-                      Password
-                    </label>
+                {resetSuccess ? (
+                  <div className={styles.auth__resetSuccessContainer}>
+                    <div className={styles.auth__resetSuccessCard}>
+                      Password reset link has been sent successfully! Please check your
+                      email and follow the instructions to reset your password.
+                    </div>
                   </div>
-                  <div className={styles.auth__passwordWrap}>
+                ) : (
+                  <form className={styles.auth__form} onSubmit={handleResetSubmit}>
+                    <div className={styles.auth__inputGroup}>
+                      <label htmlFor='resetEmail' className={styles.auth__label}>
+                        Email
+                      </label>
+                      <input
+                        id='resetEmail'
+                        type='email'
+                        placeholder='Enter your Email Address'
+                        className={styles.auth__input}
+                        value={resetEmail}
+                        onChange={e => setResetEmail(e.target.value)}
+                      />
+                    </div>
+
+                    {error && <div className={styles.auth__error}>{error}</div>}
+
+                    <div className={styles.auth__buttonContainer}>
+                      <button
+                        type='submit'
+                        className={`${styles.auth__button} ${styles['auth__button--primary']}`}
+                        disabled={loading}
+                      >
+                        {loading ? 'Processing...' : 'Reset'}
+                        {!loading && (
+                          <ArrowRight
+                            size={16}
+                            className={styles.auth__buttonIcon}
+                          />
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                <footer className={styles.auth__formFooter}>
+                  <div className={styles.auth__resetFooterLinks}>
+                    <p className={styles.auth__formFooterText}>
+                      Already have an account?{' '}
+                      <button
+                        type='button'
+                        onClick={() => switchMode('login')}
+                        className={styles.auth__formFooterLink}
+                      >
+                        Log in
+                      </button>
+                    </p>
+                    <p className={styles.auth__formFooterText}>
+                      Don’t have an account?{' '}
+                      <button
+                        type='button'
+                        onClick={() => switchMode('register')}
+                        className={styles.auth__formFooterLink}
+                      >
+                        Sign Up
+                      </button>
+                    </p>
+                  </div>
+                </footer>
+              </Motion.div>
+            ) : (
+              <Motion.div
+                key={isLogin ? 'login' : 'register'}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+              >
+                <div className={styles.auth__formHeader}>
+                  <h2 className={styles.auth__formTitle}>
+                    {isLogin ? 'Sign in to your account' : 'Create an account'}
+                  </h2>
+                  <p className={styles.auth__formSubtitle}>
+                    {isLogin
+                      ? 'Enter your email address and password to continue.'
+                      : 'Complete the form below to create your account.'}
+                  </p>
+                </div>
+
+                <form className={styles.auth__form} onSubmit={handleSubmit}>
+                  {!isLogin && (
+                    <>
+                      <div className={styles.auth__inputGroup}>
+                        <label htmlFor='firstName' className={styles.auth__label}>
+                          First Name
+                        </label>
+                        <input
+                          id='firstName'
+                          type='text'
+                          placeholder='First name'
+                          className={styles.auth__input}
+                          value={firstName}
+                          onChange={e => setFirstName(e.target.value)}
+                        />
+                      </div>
+
+                      <div className={styles.auth__inputGroup}>
+                        <label htmlFor='lastName' className={styles.auth__label}>
+                          Last Name
+                        </label>
+                        <input
+                          id='lastName'
+                          type='text'
+                          placeholder='Last name'
+                          className={styles.auth__input}
+                          value={lastName}
+                          onChange={e => setLastName(e.target.value)}
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  <div className={styles.auth__inputGroup}>
+                    <label htmlFor='email' className={styles.auth__label}>
+                      Email Address
+                    </label>
                     <input
-                      id='password'
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder='••••••••'
-                      className={`${styles.auth__input} ${styles.auth__inputPassword}`}
-                      value={password}
-                      onChange={e => setPassword(e.target.value)}
+                      id='email'
+                      type='email'
+                      placeholder='Enter your email address'
+                      className={styles.auth__input}
+                      value={email}
+                      onChange={e => setEmail(e.target.value)}
                     />
+                  </div>
+
+                  <div className={styles.auth__inputGroup}>
+                    <div className={styles.auth__labelRow}>
+                      <label htmlFor='password' className={styles.auth__label}>
+                        Password
+                      </label>
+                    </div>
+                    <div className={styles.auth__passwordWrap}>
+                      <input
+                        id='password'
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder='••••••••'
+                        className={`${styles.auth__input} ${styles.auth__inputPassword}`}
+                        value={password}
+                        onChange={e => setPassword(e.target.value)}
+                      />
+                      <button
+                        type='button'
+                        className={styles.auth__passwordToggle}
+                        onClick={() => setShowPassword(v => !v)}
+                        aria-label={
+                          showPassword ? 'Hide password' : 'Show password'
+                        }
+                        aria-pressed={showPassword}
+                      >
+                        {showPassword ? (
+                          <EyeOff size={18} aria-hidden />
+                        ) : (
+                          <Eye size={18} aria-hidden />
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Forgot password link placed below the password input */}
+                    {isLogin && (
+                      <div className={styles.auth__forgotRow}>
+                        <button
+                          type='button'
+                          onClick={() => switchMode('forgot')}
+                          className={styles.auth__forgotLink}
+                        >
+                          Forgot password?
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {successMessage && (
+                    <div className={styles.auth__success}>{successMessage}</div>
+                  )}
+
+                  {error && <div className={styles.auth__error}>{error}</div>}
+
+                  <div className={styles.auth__buttonContainer}>
                     <button
-                      type='button'
-                      className={styles.auth__passwordToggle}
-                      onClick={() => setShowPassword(v => !v)}
-                      aria-label={
-                        showPassword ? 'Hide password' : 'Show password'
-                      }
-                      aria-pressed={showPassword}
+                      type='submit'
+                      className={`${styles.auth__button} ${styles['auth__button--primary']}`}
+                      disabled={loading}
                     >
-                      {showPassword ? (
-                        <EyeOff size={18} aria-hidden />
-                      ) : (
-                        <Eye size={18} aria-hidden />
+                      {loading
+                        ? 'Processing...'
+                        : isLogin
+                        ? 'Sign In'
+                        : 'Create Account'}
+                      {!loading && (
+                        <ArrowRight
+                          size={16}
+                          className={styles.auth__buttonIcon}
+                        />
                       )}
                     </button>
                   </div>
-                </div>
 
-                {successMessage && (
-                  <div className={styles.auth__success}>{successMessage}</div>
-                )}
-
-                {error && <div className={styles.auth__error}>{error}</div>}
-
-                <div className={styles.auth__buttonContainer}>
-                  <button
-                    type='submit'
-                    className={`${styles.auth__button} ${styles['auth__button--primary']}`}
-                    disabled={loading}
-                  >
-                    {loading
-                      ? 'Processing...'
-                      : isLogin
-                      ? 'Sign In'
-                      : 'Create Account'}
-                    {!loading && (
-                      <ArrowRight
-                        size={16}
-                        className={styles.auth__buttonIcon}
-                      />
-                    )}
-                  </button>
-                </div>
-
-                <div className={styles.auth__divider}>
-                  <div className={styles.auth__dividerLine}>
-                    <div className={styles.auth__dividerBorder}></div>
+                  <div className={styles.auth__divider}>
+                    <div className={styles.auth__dividerLine}>
+                      <div className={styles.auth__dividerBorder}></div>
+                    </div>
+                    <div className={styles.auth__dividerText}>
+                      Additional options
+                    </div>
                   </div>
-                  <div className={styles.auth__dividerText}>
-                    Additional options
-                  </div>
-                </div>
-              </form>
+                </form>
 
-              <footer className={styles.auth__formFooter}>
-                <p className={styles.auth__formFooterText}>
-                  {isLogin
-                    ? "Don't have an account?"
-                    : 'Already have an account?'}
-                  <button
-                    onClick={() => setIsLogin(!isLogin)}
-                    className={styles.auth__formFooterLink}
-                  >
-                    {isLogin ? 'Create an account' : 'Back to sign in'}
-                  </button>
-                </p>
-              </footer>
-            </Motion.div>
+                <footer className={styles.auth__formFooter}>
+                  <p className={styles.auth__formFooterText}>
+                    {isLogin
+                      ? "Don't have an account?"
+                      : 'Already have an account?'}
+                    <button
+                      type='button'
+                      onClick={() => switchMode(isLogin ? 'register' : 'login')}
+                      className={styles.auth__formFooterLink}
+                    >
+                      {isLogin ? 'Create an account' : 'Back to sign in'}
+                    </button>
+                  </p>
+                </footer>
+              </Motion.div>
+            )}
           </AnimatePresence>
         </div>
       </section>

@@ -104,86 +104,46 @@ export const searchInDocumentService = async ({
   k,
   threshold,
 }) => {
-  const kVal =
-    k !== undefined && k !== null && !isNaN(parseInt(k, 10))
-      ? parseInt(k, 10)
-      : Number(process.env.RAG_SEARCH_K) || 5;
+  const limit = parseInt(k, 10) || Number(process.env.RAG_SEARCH_K) || 5;
+  const minScore = Number(threshold ?? process.env.RAG_SEARCH_THRESHOLD ?? 0.7);
 
-  const thresholdVal =
-    threshold !== undefined && threshold !== null && !isNaN(Number(threshold))
-      ? Number(threshold)
-      : Number(process.env.RAG_SEARCH_THRESHOLD) || 0.7;
-
-  // 1. Verify Ownership & Document Readiness
-  const [document] = await safeExecute(
-    `SELECT document_id, user_id, status
-     FROM documents
-     WHERE document_id = ? AND user_id = ?
-     LIMIT 1`,
-    [documentId, userId],
+  // 1. Verify ownership & readiness (handles both 'ready' and 'READY')
+  const [doc] = await safeExecute(
+    `SELECT status FROM documents WHERE document_id = ? AND user_id = ? LIMIT 1`,
+    [documentId, userId]
   );
 
-  if (!document) {
-    throw new NotFoundError("Document not found");
+  if (!doc) throw new NotFoundError('Document not found');
+  if (doc.status?.toLowerCase() !== 'ready') {
+    throw new BadRequestError('Document is not ready for search yet');
   }
 
-  if (document.status !== "ready") {
-    throw new BadRequestError("Document is not ready for search yet");
-  }
+  // 2. Embed query & fetch chunks in parallel (cuts response time in half)
+  const [queryVector, chunks] = await Promise.all([
+    embedSearchQuery(query),
+    safeExecute(
+      `SELECT dc.chunk_id, dc.chunk_index, dc.content, dcv.embedding
+       FROM document_chunks dc
+       JOIN document_chunk_vectors dcv ON dc.chunk_id = dcv.chunk_id
+       WHERE dc.document_id = ? AND (dcv.status = 'ready' OR dcv.status IS NULL)`,
+      [documentId]
+    ),
+  ]);
 
-  // 2. Embed Search Query via Gemini API
-  const queryVector = await embedSearchQuery(query);
+  // 3. Score, filter by threshold, sort descending, and pick top k
+  const results = (chunks || [])
+    .map((row) => ({
+      chunkId: row.chunk_id,
+      chunkIndex: row.chunk_index,
+      score: cosineSimilarity(queryVector, parseVector(row.embedding) || []),
+      excerpt: row.content,
+    }))
+    .filter((item) => item.score >= minScore)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((item) => ({ ...item, score: Number(item.score.toFixed(2)) }));
 
-  // 3. Fetch Chunks and Vector Embeddings for this Document
-  const chunkRows = await safeExecute(
-    `SELECT 
-       dc.chunk_id,
-       dc.chunk_index,
-       dc.content,
-       dcv.embedding
-     FROM document_chunks dc
-     JOIN document_chunk_vectors dcv ON dc.chunk_id = dcv.chunk_id
-     WHERE dc.document_id = ? AND (dcv.status = 'ready' OR dcv.status IS NULL)`,
-    [documentId],
-  );
-
-  if (!chunkRows || chunkRows.length === 0) {
-    return {
-      query,
-      results: [],
-    };
-  }
-
-  // 4. Calculate Cosine Similarity & 5. Filter by Threshold & Sort Descending
-  const scoredChunks = [];
-
-  for (const row of chunkRows) {
-    const chunkVector = parseVector(row.embedding);
-    if (!chunkVector) continue;
-
-    const score = cosineSimilarity(queryVector, chunkVector);
-
-    if (score >= thresholdVal) {
-      scoredChunks.push({
-        chunkId: row.chunk_id,
-        chunkIndex: row.chunk_index,
-        score: Number(score.toFixed(2)),
-        excerpt: row.content,
-        rawScore: score,
-      });
-    }
-  }
-
-  // Sort descending by raw score and take top k
-  scoredChunks.sort((a, b) => b.rawScore - a.rawScore);
-  const results = scoredChunks
-    .slice(0, kVal)
-    .map(({ rawScore, ...rest }) => rest);
-
-  return {
-    query,
-    results,
-  };
+  return { query, results };
 };
 
 /**

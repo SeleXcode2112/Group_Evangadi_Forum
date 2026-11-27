@@ -74,6 +74,21 @@ export function AuthProvider({ children }) {
     navigate('/auth');
   };
 
+  /**
+   * Requests a password reset link.
+   * @param {string} email
+   */
+  const requestPasswordReset = async email => {
+    setLoading(true);
+    try {
+      return await authService.requestPasswordReset(email);
+    } catch (error) {
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Context value with state and methods
   const value = {
     user,
@@ -81,6 +96,7 @@ export function AuthProvider({ children }) {
     register,
     login,
     logout,
+    requestPasswordReset,
     isAuthenticated: !!user,
   };
 
