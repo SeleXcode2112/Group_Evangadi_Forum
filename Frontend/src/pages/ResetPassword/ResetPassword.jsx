@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { motion as Motion } from "framer-motion";
 import { Eye, EyeOff, ArrowRight } from "lucide-react";
 import { authService } from "../../services/auth/auth.service";
+import { validatePasswordStrength } from "../../utils/passwordValidator";
 import styles from "./ResetPassword.module.css";
 
 export default function ResetPassword() {
@@ -35,8 +36,9 @@ export default function ResetPassword() {
       return;
     }
 
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters long.");
+    const passwordError = validatePasswordStrength(password);
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
 
