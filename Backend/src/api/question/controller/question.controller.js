@@ -247,3 +247,11 @@ export const assessAnswerAgainstQuestionController = async (req, res, next) => {
 
 // Export alias for convenient referencing across the application
 export const assessAnswerFitController = assessAnswerAgainstQuestionController;
+
+export const deleteQuestionController = async (req, res, next) => {
+  try {
+    const { questionHash } = req.params;
+    const result = await deleteQuestionService({ questionHash, userId: req.user.id });
+    res.status(StatusCodes.OK).json({ success: true, message: "Question deleted successfully.", data: result });
+  } catch (error) { next(error); }
+};
