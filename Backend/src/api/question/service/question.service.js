@@ -746,3 +746,19 @@ export const deleteQuestionService = async ({ questionHash, userId }) => {
   );
   return { deleted: true, questionHash };
 };
+
+export const updateQuestionService = async ({ questionHash, userId, title, content }) => {
+  const rows = await safeExecute(
+    `SELECT question_id, user_id FROM questions WHERE question_hash = ? LIMIT 1`,
+    [questionHash]
+  );
+  if (!rows || rows.length === 0) throw new NotFoundError("Question not found.");
+  if (Number(rows[0].user_id) !== Number(userId)) {
+    throw new ForbiddenError("You cannot modify another user's content");
+  }
+  await safeExecute(
+    `UPDATE questions SET title = ?, content = ? WHERE question_id = ? AND user_id = ?`,
+    [title, content, rows[0].question_id, userId]
+  );
+  return { questionHash, title, content, updatedAt: new Date().toISOString() };
+};
