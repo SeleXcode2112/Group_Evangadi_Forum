@@ -101,8 +101,9 @@ function QuestionDetail() {
       // TASK: Fetch question like count & user like status
       try {
         const likesData = await questionService.getQuestionLikes(currentHash);
-        const lCount = likesData.data?.likesCount ?? likesData.likesCount ?? 0;
-        const uLiked = Boolean(likesData.data?.userLiked ?? likesData.userLiked);
+        const qData = likesData?.data || likesData || {};
+        const lCount = typeof qData.likesCount === "number" ? qData.likesCount : 0;
+        const uLiked = Boolean(qData.liked ?? qData.userLiked);
         setQuestionLikesCount(lCount);
         setQuestionLiked(uLiked);
       } catch (likesErr) {
@@ -117,9 +118,10 @@ function QuestionDetail() {
             const ansId = ans.id || ans.answer_id;
             try {
               const res = await questionService.getAnswerLikes(ansId);
+              const aData = res?.data || res || {};
               likesMap[ansId] = {
-                count: res.data?.likesCount ?? res.likesCount ?? 0,
-                userLiked: Boolean(res.data?.userLiked ?? res.userLiked),
+                count: typeof aData.likesCount === "number" ? aData.likesCount : 0,
+                userLiked: Boolean(aData.liked ?? aData.userLiked),
               };
             } catch {
               likesMap[ansId] = { count: 0, userLiked: false };
@@ -552,9 +554,31 @@ function QuestionDetail() {
             </div>
           ) : (
             <>
-              <div className={styles["question-header-row"]}>
-                <h1 className={styles.title}>{question.title}</h1>
-                <div className={styles["question-header-actions"]}>
+              <h1 className={styles.title}>{question.title}</h1>
+              <div className={styles.description}>
+                <MarkdownContent>{question.content}</MarkdownContent>
+              </div>
+
+              {/* Bottom Footer: Author info on left, Like & Edit/Delete on right */}
+              <div className={styles["question-footer"]}>
+                <div className={styles.author}>
+                  <User size={15} />
+                  <span>
+                    Asked by{" "}
+                    <strong>
+                      {question.author?.fullName ||
+                        [question.author?.firstName, question.author?.lastName]
+                          .filter(Boolean)
+                          .join(" ") ||
+                        "Anonymous"}
+                    </strong>
+                  </span>
+                  <span>•</span>
+                  <Clock size={14} />
+                  <span>{timeAgo(question.createdAt)}</span>
+                </div>
+
+                <div className={styles["question-actions"]}>
                   {/* Like Button (Any user) */}
                   <button
                     type="button"
@@ -600,28 +624,8 @@ function QuestionDetail() {
                   )}
                 </div>
               </div>
-              <div className={styles.description}>
-                <MarkdownContent>{question.content}</MarkdownContent>
-              </div>
             </>
           )}
-
-          <div className={styles.author}>
-            <User size={15} />
-            <span>
-              Asked by{" "}
-              <strong>
-                {question.author?.fullName ||
-                  [question.author?.firstName, question.author?.lastName]
-                    .filter(Boolean)
-                    .join(" ") ||
-                  "Anonymous"}
-              </strong>
-            </span>
-            <span>•</span>
-            <Clock size={14} />
-            <span>{timeAgo(question.createdAt)}</span>
-          </div>
         </div>
 
         {/* Answers List Section */}
@@ -644,18 +648,21 @@ function QuestionDetail() {
             return (
               <div className={styles.answer} key={answerId}>
                 <div className={styles["answer-header"]}>
-                  <span className={styles["answer-author"]}>
-                    {item.author?.fullName ||
-                      [item.author?.firstName, item.author?.lastName]
-                        .filter(Boolean)
-                        .join(" ") ||
-                      "Community Member"}
-                  </span>
-                  <div className={styles["answer-actions"]}>
+                  <div className={styles["answer-author-info"]}>
+                    <span className={styles["answer-author"]}>
+                      {item.author?.fullName ||
+                        [item.author?.firstName, item.author?.lastName]
+                          .filter(Boolean)
+                          .join(" ") ||
+                        "Community Member"}
+                    </span>
                     <span className={styles["answer-date"]}>
                       {timeAgo(item.createdAt)}
                     </span>
+                  </div>
 
+                  {/* Top Action Buttons: Like, Edit, Delete */}
+                  <div className={styles["answer-actions"]}>
                     {/* Like Answer Button (Any authenticated user) */}
                     <button
                       type="button"
