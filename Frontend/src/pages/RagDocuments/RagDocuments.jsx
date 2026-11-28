@@ -84,7 +84,8 @@ export default function RagDocuments() {
     e.preventDefault();
     setUploading(true);
     try {
-      setDocs((p) => [fix( uploadPdf(file)), ...p]);
+      const newDoc = await uploadPdf(file);
+      setDocs((p) => [fix(newDoc), ...p]);
       setFile(null);
       fileInput.current.value = "";
     } catch {
