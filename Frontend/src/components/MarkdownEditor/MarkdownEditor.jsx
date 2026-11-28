@@ -9,12 +9,22 @@ import {
   List,
   ListOrdered,
   Quote,
+  Underline as UnderlineIcon,
+  Strikethrough,
+  Eraser,
 } from "lucide-react";
+
 import MarkdownContent from "../MarkdownContent/MarkdownContent";
 import styles from "./MarkdownEditor.module.css";
 import ui from "../../styles/pageStates.module.css";
 
-function wrapSelection(
+/* --------------------------------------------------
+   HELPER: Wrap selected text with formatting markers.
+
+   Example:
+   hello -> **hello**
+-------------------------------------------------- */
+function wrapText(
   value,
   start,
   end,
@@ -22,84 +32,163 @@ function wrapSelection(
   after = before,
   placeholder = "text",
 ) {
+  // Use selected text or a placeholder when nothing is selected.
   const selected = value.slice(start, end) || placeholder;
-  const next = `${value.slice(0, start)}${before}${selected}${after}${value.slice(end)}`;
-  const selectionStart = start + before.length;
-  const selectionEnd = selectionStart + selected.length;
-  return { next, selectionStart, selectionEnd };
-}
 
-function prefixLines(value, start, end, prefixFactory) {
-  const lineStart = value.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
-  const nextNewline = value.indexOf("\n", end);
-  const lineEnd = nextNewline === -1 ? value.length : nextNewline;
-  const block = value.slice(lineStart, lineEnd);
-  const lines = block.split("\n");
-  const transformed = lines
-    .map((line, index) => `${prefixFactory(index)}${line}`)
-    .join("\n");
   return {
-    next: `${value.slice(0, lineStart)}${transformed}${value.slice(lineEnd)}`,
-    selectionStart: lineStart,
-    selectionEnd: lineStart + transformed.length,
+    next: value.slice(0, start) + before + selected + after + value.slice(end),
+
+    // Save the selection positions so we can restore them later.
+    selectionStart: start + before.length,
+    selectionEnd: start + before.length + selected.length,
   };
 }
 
+/* --------------------------------------------------
+   HELPER: Add a prefix to every selected line.
+
+   Example:
+   hello       -> - hello
+   world       -> - world
+
+   Used for headings, lists, and blockquotes.
+-------------------------------------------------- */
+function prefixLines(value, start, end, prefix) {
+  // Find the beginning and end of the selected lines.
+  const lineStart = value.lastIndexOf("\n", start - 1) + 1;
+  const nextNewline = value.indexOf("\n", end);
+  const lineEnd = nextNewline === -1 ? value.length : nextNewline;
+
+  // Add the requested prefix to each line.
+  const lines = value
+    .slice(lineStart, lineEnd)
+    .split("\n")
+    .map((line, index) => `${prefix(index)}${line}`)
+    .join("\n");
+
+  return {
+    next: value.slice(0, lineStart) + lines + value.slice(lineEnd),
+    selectionStart: lineStart,
+    selectionEnd: lineStart + lines.length,
+  };
+}
+
+/* --------------------------------------------------
+   HELPER: Validate URLs before creating links.
+
+   Only HTTP, HTTPS, and mailto are accepted.
+   This prevents unsafe links such as javascript:.
+-------------------------------------------------- */
+function isSafeUrl(value) {
+  try {
+    return ["http:", "https:", "mailto:"].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+}
+
+/* ==================================================
+   MAIN COMPONENT: MarkdownEditor
+
+   Props:
+   id          - Textarea ID.
+   value       - Current Markdown content.
+   onChange    - Updates the parent component.
+   placeholder - Text shown when the editor is empty.
+   rows        - Textarea height.
+   minLength   - Minimum allowed content length.
+   ariaLabel   - Accessible textarea label.
+================================================== */
 export default function MarkdownEditor({
-    id,
-  value,
+  id,
+  value = "",
   onChange,
   placeholder,
   rows = 12,
   minLength = 0,
   ariaLabel = "Rich text editor",
 }) {
+  // Reference to the textarea for reading and restoring selections.
   const textareaRef = useRef(null);
+
+  // Switch between writing mode and Markdown preview mode.
   const [preview, setPreview] = useState(false);
 
+  /* --------------------------------------------------
+     APPLY RESULT
+
+     Updates the content and restores the selection.
+     This keeps the editor focused after toolbar actions.
+  -------------------------------------------------- */
   function applyResult(result) {
     onChange(result.next);
 
+    // Wait for React to update the textarea first.
     requestAnimationFrame(() => {
-      const element = textareaRef.current;
-      if (!element) return;
-      element.focus();
-      element.setSelectionRange(result.selectionStart, result.selectionEnd);
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+
+      textarea.focus();
+      textarea.setSelectionRange(result.selectionStart, result.selectionEnd);
     });
   }
 
-  function applyWrap(before, after = before, placeholder = "text") {
-    const element = textareaRef.current;
-    if (!element) return;
+  /* --------------------------------------------------
+     INLINE FORMATTING
+
+     Used for bold, italic, underline, strike, and code.
+  -------------------------------------------------- */
+  function applyWrap(before, after = before, placeholderText = "text") {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
     applyResult(
-      wrapSelection(
+      wrapText(
         value,
-        element.selectionStart,
-        element.selectionEnd,
+        textarea.selectionStart,
+        textarea.selectionEnd,
         before,
         after,
-        placeholder,
+        placeholderText,
       ),
     );
   }
 
-  function applyPrefix(prefixFactory) {
-    const element = textareaRef.current;
-    if (!element) return;
+  /* --------------------------------------------------
+     BLOCK FORMATTING
+
+     Adds formatting at the beginning of selected lines.
+     Used for headings, bullet lists, numbered lists,
+     and blockquotes.
+  -------------------------------------------------- */
+  function applyPrefix(prefix) {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
     applyResult(
       prefixLines(
         value,
-        element.selectionStart,
-        element.selectionEnd,
-        prefixFactory,
+        textarea.selectionStart,
+        textarea.selectionEnd,
+        prefix,
       ),
     );
   }
 
+  /* --------------------------------------------------
+     CODE FORMATTING
+
+     One line selected  -> inline code: `code`
+     Multiple lines     -> fenced code block: ```code```
+  -------------------------------------------------- */
   function applyCode() {
-    const element = textareaRef.current;
-    if (!element) return;
-    const selected = value.slice(element.selectionStart, element.selectionEnd);
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
+    const selected = value.slice(
+      textarea.selectionStart,
+      textarea.selectionEnd,
+    );
 
     if (selected.includes("\n")) {
       applyWrap("```\n", "\n```", "your code here");
@@ -108,82 +197,198 @@ export default function MarkdownEditor({
     }
   }
 
+  /* --------------------------------------------------
+     LINK FORMATTING
+
+     Asks the user for a URL and creates a Markdown link.
+
+     Example:
+     [React](https://react.dev)
+
+     Unsafe URLs are rejected before insertion.
+  -------------------------------------------------- */
   function applyLink() {
-    const element = textareaRef.current;
-    if (!element) return;
-    const selected =
-      value.slice(element.selectionStart, element.selectionEnd) || "link text";
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+
+    // Use selected text as the link label.
+    const label = value.slice(start, end) || "link text";
+
     const url = window.prompt("Paste the URL:", "https://");
     if (!url) return;
 
-    const before = value.slice(0, element.selectionStart);
-    const after = value.slice(element.selectionEnd);
-    const inserted = `[${selected}](${url})`;
-    onChange(`${before}${inserted}${after}`);
+    const safeUrl = url.trim();
 
+    if (!isSafeUrl(safeUrl)) {
+      window.alert("Please enter a valid HTTP, HTTPS, or mailto URL.");
+      return;
+    }
+
+    // Build Markdown link syntax.
+    const inserted = `[${label}](${safeUrl})`;
+
+    onChange(value.slice(0, start) + inserted + value.slice(end));
+
+    // Move the cursor to the end of the inserted link.
     requestAnimationFrame(() => {
-      const target = textareaRef.current;
-      if (!target) return;
-      const caret = element.selectionStart + inserted.length;
-      target.focus();
-      target.setSelectionRange(caret, caret);
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+
+      const caret = start + inserted.length;
+      textarea.focus();
+      textarea.setSelectionRange(caret, caret);
     });
   }
 
-  const toolbarButton = (label, icon, action, active = false) => (
-    <button
-      type="button"
-      className={`${styles.editorTool}${active ? ` ${styles.active}` : ""}`}
-      aria-label={label}
-      title={label}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={action}
-    >
-      {icon}
-    </button>
-  );
+  /* --------------------------------------------------
+     CLEAR FORMATTING
 
+     Removes supported inline formatting from selected
+     text, such as bold, italic, code, underline, and strike.
+
+     Does nothing when no text is selected.
+  -------------------------------------------------- */
+  function clearFormatting() {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+
+    if (start === end) return;
+
+    // Remove the supported inline Markdown markers.
+    const cleaned = value
+      .slice(start, end)
+      .replace(/\*\*(.*?)\*\*/g, "$1")
+      .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, "$1")
+      .replace(/~~(.*?)~~/g, "$1")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/<\/?u>/g, "");
+
+    onChange(value.slice(0, start) + cleaned + value.slice(end));
+
+    // Select the cleaned text after updating.
+    requestAnimationFrame(() => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+
+      textarea.focus();
+      textarea.setSelectionRange(start, start + cleaned.length);
+    });
+  }
+
+  /* --------------------------------------------------
+     KEYBOARD SHORTCUTS
+
+     Ctrl+B / Cmd+B = Bold
+     Ctrl+I / Cmd+I = Italic
+     Ctrl+K / Cmd+K = Insert link
+  -------------------------------------------------- */
+  function handleKeyDown(event) {
+    if (!(event.ctrlKey || event.metaKey)) return;
+
+    const shortcuts = {
+      b: () => applyWrap("**", "**", "bold text"),
+      i: () => applyWrap("*", "*", "italic text"),
+      k: applyLink,
+    };
+
+    const action = shortcuts[event.key.toLowerCase()];
+
+    if (action) {
+      event.preventDefault();
+      action();
+    }
+  }
+
+  /* --------------------------------------------------
+     TOOLBAR BUTTON
+
+     Reusable button for all formatting actions.
+     Each button receives its label, icon, and function.
+  -------------------------------------------------- */
+  function tool(label, Icon, action, active = false) {
+    return (
+      <button
+        key={label}
+        type="button"
+        className={`${styles.editorTool} ${active ? styles.active : ""}`}
+        aria-label={label}
+        title={label}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={action}
+      >
+        <Icon size={16} />
+      </button>
+    );
+  }
+
+  /* --------------------------------------------------
+     TOOLBAR CONFIGURATION
+
+     Keeping the buttons in one array avoids repeating
+     the same button JSX for every formatting option.
+  -------------------------------------------------- */
+  const tools = [
+    ["Bold", Bold, () => applyWrap("**", "**", "bold text")],
+    ["Italic", Italic, () => applyWrap("*", "*", "italic text")],
+    [
+      "Underline",
+      UnderlineIcon,
+      () => applyWrap("<u>", "</u>", "underlined text"),
+    ],
+    [
+      "Strikethrough",
+      Strikethrough,
+      () => applyWrap("~~", "~~", "strikethrough text"),
+    ],
+    ["Code", Code2, applyCode],
+    ["Link", LinkIcon, applyLink],
+    ["Heading", Heading2, () => applyPrefix(() => "## ")],
+    ["Bulleted list", List, () => applyPrefix(() => "- ")],
+    ["Numbered list", ListOrdered, () => applyPrefix((i) => `${i + 1}. `)],
+    ["Quote", Quote, () => applyPrefix(() => "> ")],
+    ["Clear formatting", Eraser, clearFormatting],
+  ];
+
+  /* ==================================================
+     COMPONENT UI
+
+     Displays the toolbar, character count, and either
+     the Markdown editor or its formatted preview.
+  ================================================== */
   return (
     <div className={ui.editorShell}>
+      {/* Formatting toolbar and character counter */}
       <div
         className={styles.editorToolbar}
         role="toolbar"
         aria-label="Text formatting"
       >
         <div className={styles.editorToolsLeft}>
-          {toolbarButton("Bold", <Bold size={16} />, () =>
-            applyWrap("**", "**", "bold text"),
-          )}
-          {toolbarButton("Italic", <Italic size={16} />, () =>
-            applyWrap("*", "*", "italic text"),
-          )}
-          {toolbarButton("Code", <Code2 size={16} />, applyCode)}
-          {toolbarButton("Link", <LinkIcon size={16} />, applyLink)}
-          {toolbarButton("Heading", <Heading2 size={16} />, () =>
-            applyPrefix(() => "## "),
-          )}
-          {toolbarButton("Bulleted list", <List size={16} />, () =>
-            applyPrefix(() => "- "),
-          )}
-          {toolbarButton("Numbered list", <ListOrdered size={16} />, () =>
-            applyPrefix((index) => `${index + 1}. `),
-          )}
-          {toolbarButton("Quote", <Quote size={16} />, () =>
-            applyPrefix(() => "> "),
-          )}
-          {toolbarButton(
+          {/* Render all formatting buttons */}
+          {tools.map(([label, Icon, action]) => tool(label, Icon, action))}
+
+          {/* Switch between editor and preview */}
+          {tool(
             preview ? "Edit" : "Preview",
-            <Eye size={16} />,
+            Eye,
             () => setPreview((current) => !current),
             preview,
           )}
         </div>
 
+        {/* Display the current character count */}
         <span className={styles.editorCharacterCount}>
           {value.length} character{value.length === 1 ? "" : "s"}
         </span>
       </div>
 
+      {/* Preview mode: display formatted Markdown */}
       {preview ? (
         <div className={`${styles.markdownPreview} ${ui.proseContent}`}>
           {value.trim() ? (
@@ -193,6 +398,7 @@ export default function MarkdownEditor({
           )}
         </div>
       ) : (
+        /* Editing mode: display the Markdown textarea */
         <textarea
           id={id}
           ref={textareaRef}
@@ -201,6 +407,7 @@ export default function MarkdownEditor({
           value={value}
           minLength={minLength}
           onChange={(event) => onChange(event.target.value)}
+          onKeyDown={handleKeyDown}
           placeholder={placeholder}
           aria-label={ariaLabel}
         />

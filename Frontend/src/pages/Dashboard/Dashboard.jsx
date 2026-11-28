@@ -25,7 +25,8 @@ import { questionService } from '../../services/questions/question.service';
 import { timeAgo, isAuthoredByUser } from '../../lib/utils';
 import pageStates from '../../styles/pageStates.module.css';
 import styles from './Dashboard.module.css';
-
+import Pagination from "../../components/Pagination/Pagination";
+import RichTextContent from "../../components/RichTextContent/RichTextContent.jsx";
 /**
  * Extracts author initials for the avatar badge.
  *
@@ -45,32 +46,52 @@ export default function Dashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // URL search query parameters (from Navbar or direct link)
-  const urlKeyword = searchParams.get('q')?.trim() || '';
-  const urlSemantic = searchParams.get('semantic')?.trim() || '';
+  const urlKeyword = searchParams.get("q")?.trim() || "";
+  const urlSemantic = searchParams.get("semantic")?.trim() || "";
 
   // 1. State Management as per Task T-14 Specification
   const [questions, setQuestions] = useState([]);
-  const [searchQuery, setSearchQuery] = useState(urlSemantic || urlKeyword || '');
-  const [searchMode, setSearchMode] = useState(urlSemantic ? 'semantic' : 'keyword');
+  const [searchQuery, setSearchQuery] = useState(
+    urlSemantic || urlKeyword || "",
+  );
+  const [searchMode, setSearchMode] = useState(
+    urlSemantic ? "semantic" : "keyword",
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const questionsPerPage = 5;
+
+  // Pagination calculations
+  const totalQuestions = questions.length;
+
+  const totalPages = Math.ceil(totalQuestions / questionsPerPage);
+
+  const startIndex = (currentPage - 1) * questionsPerPage;
+
+  const paginatedQuestions = questions.slice(
+    startIndex,
+    startIndex + questionsPerPage,
+  );
 
   // Welcome greeting personalization
   const firstName = user?.firstName?.trim();
   const welcomeLine = firstName
     ? `Good to see you, ${firstName}.`
-    : 'Welcome to the forum.';
+    : "Welcome to the forum.";
 
   // Synchronize local input state if URL query params change
   useEffect(() => {
     if (urlSemantic) {
       setSearchQuery(urlSemantic);
-      setSearchMode('semantic');
+      setSearchMode("semantic");
     } else if (urlKeyword) {
       setSearchQuery(urlKeyword);
-      setSearchMode('keyword');
+      setSearchMode("keyword");
     } else {
-      setSearchQuery('');
+      setSearchQuery("");
     }
   }, [urlKeyword, urlSemantic]);
 
@@ -81,19 +102,19 @@ export default function Dashboard() {
 
     try {
       let data = [];
-      const trimmedQuery = query?.trim() || '';
+      const trimmedQuery = query?.trim() || "";
 
       if (trimmedQuery) {
-        if (mode === 'semantic') {
+        if (mode === "semantic") {
           // TASK T-11: Call AI Semantic search API
-          if (typeof questionService.searchSemantic === 'function') {
+          if (typeof questionService.searchSemantic === "function") {
             data = await questionService.searchSemantic(trimmedQuery);
           } else {
             data = await questionService.searchQuestionsSemantic(trimmedQuery);
           }
         } else {
           // TASK T-10: Call Keyword search API
-          if (typeof questionService.searchByKeyword === 'function') {
+          if (typeof questionService.searchByKeyword === "function") {
             data = await questionService.searchByKeyword(trimmedQuery);
           } else {
             data = await questionService.getQuestions({ search: trimmedQuery });
@@ -104,10 +125,13 @@ export default function Dashboard() {
         data = await questionService.getAllQuestions(100);
       }
 
+      // setQuestions(Array.isArray(data) ? data : []);
+
       setQuestions(Array.isArray(data) ? data : []);
+      setCurrentPage(1);
     } catch (err) {
-      console.error('Failed to load questions:', err);
-      setError('Failed to load questions.');
+      console.error("Failed to load questions:", err);
+      setError("Failed to load questions.");
       setQuestions([]);
     } finally {
       setIsLoading(false);
@@ -117,11 +141,11 @@ export default function Dashboard() {
   // Trigger data fetch on mount and whenever active URL query params change
   useEffect(() => {
     if (urlSemantic) {
-      fetchQuestions(urlSemantic, 'semantic');
+      fetchQuestions(urlSemantic, "semantic");
     } else if (urlKeyword) {
-      fetchQuestions(urlKeyword, 'keyword');
+      fetchQuestions(urlKeyword, "keyword");
     } else {
-      fetchQuestions('', 'keyword');
+      fetchQuestions("", "keyword");
     }
   }, [urlKeyword, urlSemantic, fetchQuestions]);
 
@@ -131,7 +155,7 @@ export default function Dashboard() {
     const trimmed = searchQuery.trim();
 
     if (trimmed) {
-      if (searchMode === 'semantic') {
+      if (searchMode === "semantic") {
         setSearchParams({ semantic: trimmed });
       } else {
         setSearchParams({ q: trimmed });
@@ -146,7 +170,7 @@ export default function Dashboard() {
     setSearchMode(mode);
     const trimmed = searchQuery.trim();
     if (trimmed) {
-      if (mode === 'semantic') {
+      if (mode === "semantic") {
         setSearchParams({ semantic: trimmed });
       } else {
         setSearchParams({ q: trimmed });
@@ -159,10 +183,10 @@ export default function Dashboard() {
     const totalQuestions = questions.length;
     const totalReplies = questions.reduce(
       (sum, q) => sum + (Number(q.answerCount) || 0),
-      0
+      0,
     );
     const unanswered = questions.filter(
-      (q) => (Number(q.answerCount) || 0) === 0
+      (q) => (Number(q.answerCount) || 0) === 0,
     ).length;
     const yours = questions.filter((q) => isAuthoredByUser(q, user)).length;
 
@@ -170,20 +194,24 @@ export default function Dashboard() {
   }, [questions, user]);
 
   // Dynamic feed badge & empty-state messaging
-  const isSemanticActive = Boolean(urlSemantic || (searchQuery && searchMode === 'semantic'));
-  const isKeywordActive = Boolean(urlKeyword || (searchQuery && searchMode === 'keyword'));
+  const isSemanticActive = Boolean(
+    urlSemantic || (searchQuery && searchMode === "semantic"),
+  );
+  const isKeywordActive = Boolean(
+    urlKeyword || (searchQuery && searchMode === "keyword"),
+  );
 
   const feedModeBadge = isSemanticActive
-    ? 'AI SEMANTIC SEARCH'
+    ? "AI SEMANTIC SEARCH"
     : isKeywordActive
-      ? 'KEYWORD SEARCH'
-      : 'NEWEST THREADS';
+      ? "KEYWORD SEARCH"
+      : "NEWEST THREADS";
 
   const emptyMessage = isSemanticActive
     ? `No semantic matches found for "${urlSemantic || searchQuery}".`
     : isKeywordActive
       ? `No questions matched "${urlKeyword || searchQuery}".`
-      : 'No questions found. Be the first to ask!';
+      : "No questions found. Be the first to ask!";
 
   return (
     <div className={styles.dashboard}>
@@ -194,8 +222,9 @@ export default function Dashboard() {
         <span className={styles.heroEyebrow}>FORUM HOME</span>
         <h1 className={styles.heroTitle}>{welcomeLine}</h1>
         <p className={styles.heroSubtitle}>
-          Start a topic, revisit your own threads, or skim the live feed.
-          Search questions by keywords or use our AI Semantic Search to discover concepts.
+          Start a topic, revisit your own threads, or skim the live feed. Search
+          questions by keywords or use our AI Semantic Search to discover
+          concepts.
         </p>
 
         {/* Quick Navigation Cards */}
@@ -245,7 +274,8 @@ export default function Dashboard() {
         ) : !error ? (
           <div className={styles.statsSection}>
             <p className={styles.statsCaption}>
-              Figures below describe the newest threads in this feed (up to 100 from the API).
+              Figures below describe the newest threads in this feed (up to 100
+              from the API).
             </p>
             <div className={styles.statsGrid}>
               <div className={styles.statBox}>
@@ -288,75 +318,75 @@ export default function Dashboard() {
           className={styles.searchBarContainer}
           onSubmit={handleSearchSubmit}
           style={{
-            display: 'flex',
-            gap: '10px',
-            marginBottom: '20px',
-            flexWrap: 'wrap',
+            display: "flex",
+            gap: "10px",
+            marginBottom: "20px",
+            flexWrap: "wrap",
           }}
         >
-          <div style={{ position: 'relative', flex: '1', minWidth: '220px' }}>
+          <div style={{ position: "relative", flex: "1", minWidth: "220px" }}>
             <input
               type="text"
               className={styles.searchInput}
               placeholder={
-                searchMode === 'semantic'
-                  ? 'Ask or search conceptually (AI Semantic Search)...'
-                  : 'Search questions by keyword...'
+                searchMode === "semantic"
+                  ? "Ask or search conceptually (AI Semantic Search)..."
+                  : "Search questions by keyword..."
               }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{
-                width: '100%',
-                padding: '10px 14px 10px 36px',
-                borderRadius: '8px',
-                border: '1px solid #d1d5db',
-                fontSize: '14px',
+                width: "100%",
+                padding: "10px 14px 10px 36px",
+                borderRadius: "8px",
+                border: "1px solid #d1d5db",
+                fontSize: "14px",
               }}
             />
             <Search
               size={16}
               style={{
-                position: 'absolute',
-                left: '12px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: '#9ca3af',
+                position: "absolute",
+                left: "12px",
+                top: "50%",
+                transform: "translateY(-50%)",
+                color: "#9ca3af",
               }}
             />
           </div>
 
-          <div style={{ display: 'flex', gap: '6px' }}>
+          <div style={{ display: "flex", gap: "6px" }}>
             <button
               type="button"
-              onClick={() => handleModeToggle('keyword')}
+              onClick={() => handleModeToggle("keyword")}
               style={{
-                padding: '8px 14px',
-                borderRadius: '6px',
-                fontSize: '13px',
-                fontWeight: '500',
-                cursor: 'pointer',
-                border: '1px solid #d1d5db',
-                background: searchMode === 'keyword' ? '#1769aa' : '#ffffff',
-                color: searchMode === 'keyword' ? '#ffffff' : '#374151',
+                padding: "8px 14px",
+                borderRadius: "6px",
+                fontSize: "13px",
+                fontWeight: "500",
+                cursor: "pointer",
+                border: "1px solid #d1d5db",
+                background: searchMode === "keyword" ? "#1769aa" : "#ffffff",
+                color: searchMode === "keyword" ? "#ffffff" : "#374151",
               }}
             >
               Keyword
             </button>
             <button
               type="button"
-              onClick={() => handleModeToggle('semantic')}
+              onClick={() => handleModeToggle("semantic")}
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '8px 14px',
-                borderRadius: '6px',
-                fontSize: '13px',
-                fontWeight: '500',
-                cursor: 'pointer',
-                border: '1px solid #d1d5db',
-                background: searchMode === 'semantic' ? '#f97316' : '#ffffff',
-                color: searchMode === 'semantic' ? '#ffffff' : '#374151',
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+                padding: "8px 14px",
+                borderRadius: "6px",
+                fontSize: "13px",
+                fontWeight: "500",
+                cursor: "pointer",
+                border: "1px solid #d1d5db",
+                background: searchMode === "semantic" ? "#f97316" : "#ffffff",
+                color: searchMode === "semantic" ? "#ffffff" : "#374151",
               }}
             >
               <Sparkles size={14} />
@@ -365,14 +395,14 @@ export default function Dashboard() {
             <button
               type="submit"
               style={{
-                padding: '8px 18px',
-                borderRadius: '6px',
-                fontSize: '13px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                border: 'none',
-                background: '#1f2937',
-                color: '#ffffff',
+                padding: "8px 18px",
+                borderRadius: "6px",
+                fontSize: "13px",
+                fontWeight: "600",
+                cursor: "pointer",
+                border: "none",
+                background: "#1f2937",
+                color: "#ffffff",
               }}
             >
               Search
@@ -383,28 +413,29 @@ export default function Dashboard() {
         {/* State 1: Loading Skeleton / Spinner */}
         {isLoading ? (
           <div
-            className={`${pageStates.pageStates__message} ${pageStates['pageStates__message--loading']}`}
+            className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--loading"]}`}
           >
             Loading recent questions...
           </div>
         ) : error ? (
           /* State 2: Error Banner */
           <div
-            className={`${pageStates.pageStates__message} ${pageStates['pageStates__message--error']}`}
+            className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--error"]}`}
           >
             {error}
           </div>
         ) : questions.length === 0 ? (
           /* State 3: Empty State Message */
           <div
-            className={`${pageStates.pageStates__message} ${pageStates['pageStates__message--empty']}`}
+            className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--empty"]}`}
           >
             {emptyMessage}
           </div>
         ) : (
           /* State 4: Question List with Question Cards */
           <div className={styles.questionList}>
-            {questions.map((question) => {
+            {/* {questions.map((question) => { */}
+            {paginatedQuestions.map((question) => {
               const mine = isAuthoredByUser(question, user);
               const targetHash = question.questionHash || question.id;
 
@@ -413,13 +444,13 @@ export default function Dashboard() {
                   key={targetHash}
                   to={`/questions/${targetHash}`}
                   className={`${styles.questionRow} ${
-                    mine ? styles.questionRowMine : ''
+                    mine ? styles.questionRowMine : ""
                   }`}
                 >
                   {/* Author Avatar with Initials */}
                   <div
                     className={`${styles.avatar} ${
-                      mine ? styles.avatarMine : ''
+                      mine ? styles.avatarMine : ""
                     }`}
                     aria-hidden="true"
                   >
@@ -433,7 +464,9 @@ export default function Dashboard() {
                       {mine && <span className={styles.yoursBadge}>YOURS</span>}
                     </div>
 
-                    <p className={styles.questionExcerpt}>{question.content}</p>
+                    <p className={styles.questionExcerpt}>
+                      <RichTextContent content={question.content} />
+                    </p>
 
                     <div className={styles.questionMeta}>
                       <span className={styles.metaReplies}>
@@ -442,7 +475,7 @@ export default function Dashboard() {
                       </span>
                       <span className={styles.metaDot}>•</span>
                       <span>{timeAgo(question.createdAt)}</span>
-                      <span>by {question.author?.fullName || 'Anonymous'}</span>
+                      <span>by {question.author?.fullName || "Anonymous"}</span>
                     </div>
                   </div>
                 </Link>
@@ -450,6 +483,14 @@ export default function Dashboard() {
             })}
           </div>
         )}
+        {/* ONE pagination control for the entire Home feed */}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={questions.length}
+          itemsPerPage={questionsPerPage}
+          onPageChange={setCurrentPage}
+        />
       </section>
     </div>
   );

@@ -31,9 +31,31 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { questionService } from "../../services/questions/question.service";
-import MarkdownContent from "../../components/MarkdownContent/MarkdownContent.jsx";
+// import MarkdownContent from "../../components/MarkdownContent/MarkdownContent.jsx";
+import RichTextContent from "../../components/RichTextContent/RichTextContent.jsx";
+import RichTextEditor from "../../components/RichTextEditor/RichTextEditor.jsx";
 import { timeAgo, isAuthoredByUser } from "../../lib/utils";
 import styles from "./QuestionDetail.module.css";
+
+/**
+ * Converts rich-text HTML to plain text for validation and AI assessment.
+ * This prevents HTML tags from being counted as answer characters.
+ */
+const htmlToPlainText = (html = "") => {
+  return html
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<\/p>/gi, " ")
+    .replace(/<\/li>/gi, " ")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+};
 
 function QuestionDetail() {
   const { questionHash: paramHash, id: paramId } = useParams();
@@ -55,20 +77,20 @@ function QuestionDetail() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // ==========================================================================
-  // TASK: T-18 - AI Answer Fit Evaluation States
-  // ==========================================================================
-  // isCheckingFit: boolean flag indicating that an AI fit assessment API call is currently in-flight.
+   // TASK: T-18 - AI Answer Fit Evaluation States
+   // ==========================================================================
+   // isCheckingFit: boolean flag indicating that an AI fit assessment API call is currently in-flight.
   // Used to show "Analyzing Fit..." and disable the button to prevent duplicate clicks.
   const [isCheckingFit, setIsCheckingFit] = useState(false);
 
-  // fitResult: stores the AI assessment object returned from the backend ({ level: string, note: string }).
+ // fitResult: stores the AI assessment object returned from the backend ({ level: string, note: string }).
   // When null, the feedback banner is hidden; when populated, it renders the evaluation card.
   const [fitResult, setFitResult] = useState(null);
 
   /**
-   * 1. Data Fetching Handler:
+    * 1. Data Fetching Handler:
    * Fetches single question details + community answers (Task T-10) + related questions (Task T-11).
-   */
+    */
   const loadQuestionData = useCallback(async () => {
     if (!currentHash) return;
 
@@ -76,12 +98,13 @@ function QuestionDetail() {
     setError("");
 
     try {
-      // TASK T-10: Fetch single question and its answers
+     // TASK T-10: Fetch single question and its answers
       const data = await questionService.getSingleQuestion(currentHash);
+      console.log("QUESTION FROM API:", data.question.content);
       setQuestion(data.question);
       setAnswers(data.answers || []);
 
-      // TASK T-11: Fetch similar questions for the sidebar
+     // TASK T-11: Fetch similar questions for the sidebar
       try {
         const similar = await questionService.getSimilarQuestions(currentHash, 5);
         setSimilarQuestions(similar || []);
@@ -104,7 +127,7 @@ function QuestionDetail() {
     loadQuestionData();
   }, [loadQuestionData]);
 
-  // Check if current authenticated user is the question author
+   // Check if current authenticated user is the question author
   const isQuestionAuthor = Boolean(
     isAuthoredByUser(question, user) ||
       (user &&
@@ -114,32 +137,36 @@ function QuestionDetail() {
   );
 
   /**
-   * ==========================================================================
-   * TASK: T-18 - AI Answer Fit Assessment Handler
-   * ==========================================================================
-   * Triggered when the user clicks the "Check draft fit" button.
-   * Sends the current draft text to the backend endpoint:
-   *   POST /api/questions/:questionHash/answer-fit
-   *
-   * Step-by-Step Flow:
-   * 1. Validates that the draft answer has at least 20 characters.
-   * 2. Sets loading state (isCheckingFit = true) to disable button and show status.
-   * 3. Calls questionService.assessAnswerFit(currentHash, trimmed).
-   * 4. Updates fitResult with { level: "strong"|"partial"|"weak", note: "..." }.
-   * 5. If the backend/AI is offline or busy, gracefully falls back to local heuristic checks.
-   * 6. Clears loading state in finally block so the user can continue editing.
+    * ==========================================================================
+    * TASK: T-18 - AI Answer Fit Assessment Handler
+    * ==========================================================================
+    * Triggered when the user clicks the "Check draft fit" button.
+    * Sends the current draft text to the backend endpoint:
+    *   POST /api/questions/:questionHash/answer-fit
+    *
+    * Step-by-Step Flow:
+    * 1. Validates that the draft answer has at least 20 characters.
+    * 2. Sets loading state (isCheckingFit = true) to disable button and show status.
+    * 3. Calls questionService.assessAnswerFit(currentHash, trimmed).
+    * 4. Updates fitResult with { level: "strong"|"partial"|"weak", note: "..." }.
+    * 5. If the backend/AI is offline or busy, gracefully falls back to local heuristic checks.
+    * 6. Clears loading state in finally block so the user can continue editing.
    */
   const handleCheckAnswerFit = async () => {
     // Trim extraneous whitespace around the answer content
-    const trimmed = answerText.trim();
+     const trimmed = htmlToPlainText(answerText);
 
-    // Client-side guard: Prevent API calls if the draft is too short (< 20 characters)
+     // Client-side guard: Prevent API calls if the draft is too short (< 20 characters)
     if (trimmed.length < 20) {
       setFormError("Please write at least 20 characters before checking AI fit.");
       return;
     }
 
-    // Reset previous error and feedback states before sending new request
+      if (trimmed.length > 5000) {
+      setFormError("Your answer cannot exceed 5000 characters.");
+      return;
+    }
+   // Reset previous error and feedback states before sending new request
     setFormError("");
     setIsCheckingFit(true);
     setFitResult(null);
@@ -148,15 +175,15 @@ function QuestionDetail() {
       // Calls the T-18 AI Answer Fit endpoint via questionService
       const result = await questionService.assessAnswerFit(currentHash, trimmed);
 
-      // Store the returned AI assessment object into component state
+     // Store the returned AI assessment object into component state
       setFitResult(result);
     } catch (err) {
       console.warn("Answer fit API fallback:", err);
-      // Graceful local heuristic fallback: check if the answer contains code blocks or detailed explanation
+     // Graceful local heuristic fallback: check if the answer contains code blocks or detailed explanation
       const hasCodeBlock = trimmed.includes("```") || trimmed.includes("`");
       const hasExplanation = trimmed.length >= 60;
 
-      // Provide immediate constructive feedback even if backend AI service is unreachable
+     // Provide immediate constructive feedback even if backend AI service is unreachable
       setFitResult({
         level: hasCodeBlock && hasExplanation ? "strong" : "partial",
         note: hasCodeBlock && hasExplanation
@@ -164,19 +191,30 @@ function QuestionDetail() {
           : "Good explanation. Consider adding an example code snippet or error solution to make your answer even more helpful.",
       });
     } finally {
-      // Always reset loading flag so the button becomes clickable again
+     // Always reset loading flag so the button becomes clickable again
       setIsCheckingFit(false);
     }
   };
 
-  /**
+ /**
    * 3. Post Community Answer Handler:
-   * Calls POST /api/answers with questionId and content
+   * Calls POST /api/answers with questionId and content.
+   *
+   * Tiptap content is submitted as HTML. Validation is performed against
+   * plain-text content to avoid counting HTML tags.
    */
-  const handleSubmitAnswer = async () => {
+
+ const handleSubmitAnswer = async () => {
     const trimmed = answerText.trim();
-    if (trimmed.length < 20) {
+    const plainTextAnswer = htmlToPlainText(trimmed);
+
+    if (plainTextAnswer.length < 20) {
       setFormError("Answer content must be at least 20 characters long.");
+      return;
+    }
+
+    if (plainTextAnswer.length > 5000) {
+      setFormError("Answer content cannot exceed 5000 characters.");
       return;
     }
 
@@ -191,7 +229,7 @@ function QuestionDetail() {
 
     if (!questionId) {
       setFormError(
-        "Unable to post answer: Question ID could not be determined. Please refresh."
+        "Unable to post answer: Question ID could not be determined. Please refresh.",
       );
       return;
     }
@@ -201,6 +239,7 @@ function QuestionDetail() {
     setIsSubmitting(true);
 
     try {
+       // Submit Tiptap HTML as answer content
       const response = await questionService.createAnswer({
         questionId,
         content: trimmed,
@@ -249,7 +288,13 @@ function QuestionDetail() {
     }
   };
 
-  // State: Loading Skeleton
+   // Plain-text answer length for the character counter and validation.
+  const answerPlainText = htmlToPlainText(answerText);
+  const answerLength = answerPlainText.length;
+  const isAnswerTooShort = answerLength < 20;
+  const isAnswerTooLong = answerLength > 5000;
+
+ // State: Loading Skeleton
   if (isLoading) {
     return (
       <div className={styles.container}>
@@ -288,8 +333,12 @@ function QuestionDetail() {
         {/* Question Header Card */}
         <div className={styles.question}>
           <h1 className={styles.title}>{question.title}</h1>
+          {/* <div className={styles.description}>
+           <MarkdownContent>{question.content}</MarkdownContent>
+       </div> */}
+          {/* Question body - renders Tiptap rich-text HTML */}
           <div className={styles.description}>
-            <MarkdownContent>{question.content}</MarkdownContent>
+            <RichTextContent content={question.content} />
           </div>
 
           <div className={styles.author}>
@@ -318,7 +367,10 @@ function QuestionDetail() {
         {answers.length === 0 ? (
           <div className={styles["empty-state"]}>
             <h3>Be the first to help!</h3>
-            <p>This question has no replies yet. Share your experience and knowledge.</p>
+            <p>
+              This question has no replies yet. Share your experience and
+              knowledge.
+            </p>
           </div>
         ) : (
           answers.map((item) => (
@@ -335,8 +387,19 @@ function QuestionDetail() {
                   {timeAgo(item.createdAt)}
                 </span>
               </div>
+
+              {/* Answer content - supports new Tiptap HTML and old Markdown */}
+              {/* <div className={styles["answer-content"]}>
+                {isHtmlContent(item.content) ? (
+                  <RichTextContent content={item.content} />
+                ) : (
+                  <MarkdownContent>{item.content}</MarkdownContent>
+                )}
+              </div> */}
+              {/* Answer content - displays Tiptap HTML */}
+
               <div className={styles["answer-content"]}>
-                <MarkdownContent>{item.content}</MarkdownContent>
+                <RichTextContent content={item.content} />
               </div>
             </div>
           ))
@@ -350,29 +413,40 @@ function QuestionDetail() {
 
           {isQuestionAuthor ? (
             <div className={styles["own-question-banner"]}>
-              <strong>Note:</strong> You are the author of this question. To keep
-              forum discussions unbiased, authors cannot answer their own questions.
+              <strong>Note:</strong> You are the author of this question. To
+              keep forum discussions unbiased, authors cannot answer their own
+              questions.
             </div>
           ) : (
             <>
-              {/* Markdown / Formatting Toolbar */}
+              {/* Tiptap Rich Text Editor and Character Counter */}
               <div className={styles["editor-toolbar"]}>
-                <span>Markdown supported</span>
+                <span>Rich-text formatting supported</span>
                 <span className={styles["char-count"]}>
-                  {answerText.length}/5000 characters (min 20)
+                  {answerLength}/5000 characters (min 20)
                 </span>
               </div>
 
-              {/* Answer Textarea */}
-              <textarea
-                className={styles.textarea}
+              {/* Answer Rich Text Editor */}
+              <RichTextEditor
+                id="answer-editor"
                 value={answerText}
-                onChange={(e) => setAnswerText(e.target.value)}
+                onChange={(newContent) => {
+                  setAnswerText(newContent);
+                  setFormError("");
+                  setFormSuccess("");
+                  setFitResult(null);
+                }}
+                minLength={20}
+                ariaLabel="Your answer"
                 placeholder="Write your detailed answer here (minimum 20 characters)..."
-                maxLength={5000}
-                rows={6}
-                disabled={isSubmitting}
               />
+
+              {isAnswerTooLong && (
+                <p className={styles.error}>
+                  Your answer exceeds the 5000-character limit.
+                </p>
+              )}
 
               {formError && <p className={styles.error}>{formError}</p>}
               {formSuccess && <p className={styles.success}>{formSuccess}</p>}
@@ -380,16 +454,21 @@ function QuestionDetail() {
               {/* Action Buttons: Check Fit (T-18) + Post Answer */}
               <div className={styles["form-footer"]}>
                 {/* 
-                  TASK T-18 Button: "Check draft fit"
-                  - Disabled when draft is under 20 characters, or while request is in flight.
-                  - Shows dynamic text: "Analyzing Fit..." while loading, "Check draft fit" otherwise.
-                  - Triggering this button calls handleCheckAnswerFit() to evaluate relevance via Gemini AI.
+                   TASK T-18 Button: "Check draft fit"
+                   - Disabled when draft is under 20 characters, or while request is in flight.
+                   - Shows dynamic text: "Analyzing Fit..." while loading, "Check draft fit" otherwise.
+                   - Triggering this button calls handleCheckAnswerFit() to evaluate relevance via Gemini AI.
                 */}
                 <button
                   type="button"
                   className={`${styles.button} ${styles["btn-outline"]}`}
                   onClick={handleCheckAnswerFit}
-                  disabled={answerText.trim().length < 20 || isCheckingFit || isSubmitting}
+                  disabled={
+                    isAnswerTooShort ||
+                    isAnswerTooLong ||
+                    isCheckingFit ||
+                    isSubmitting
+                  }
                 >
                   <Sparkles size={16} color="#f97316" />
                   {isCheckingFit ? "Analyzing Fit..." : "Check draft fit"}
@@ -407,19 +486,21 @@ function QuestionDetail() {
               </div>
 
               {/* 
-                TASK T-18 Feedback Panel: AI Answer Fit Review
-                - Rendered conditionally only when fitResult has been populated by the API.
-                - Displays a colored badge based on fitResult.level:
-                    * "strong"  -> Green badge ("Strong Fit")
-                    * "weak"    -> Red badge ("Weak Fit")
-                    * "partial" -> Amber badge ("Partial Fit")
-                - Displays fitResult.note explaining to the author why the answer fits or what details are missing.
+                 TASK T-18 Feedback Panel: AI Answer Fit Review
+                 - Rendered conditionally only when fitResult has been populated by the API.
+                 - Displays a colored badge based on fitResult.level:
+                     * "strong"  -> Green badge ("Strong Fit")
+                     * "weak"    -> Red badge ("Weak Fit")
+                     * "partial" -> Amber badge ("Partial Fit")
+                 - Displays fitResult.note explaining to the author why the answer fits or what details are missing.
               */}
               {fitResult && (
                 <div className={styles.feedback}>
                   <div className={styles["feedback-header"]}>
                     <Sparkles size={18} color="#1e3a8a" />
-                    <h3 className={styles["feedback-title"]}>AI Answer Fit Review</h3>
+                    <h3 className={styles["feedback-title"]}>
+                      AI Answer Fit Review
+                    </h3>
                     <span
                       className={`${styles["fit-badge"]} ${
                         fitResult.level === "strong"
@@ -486,3 +567,5 @@ function QuestionDetail() {
 }
 
 export default QuestionDetail;
+
+

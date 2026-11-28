@@ -15,6 +15,8 @@ import { questionService } from '../../services/questions/question.service';
 import { timeAgo } from '../../lib/utils';
 import pageStates from '../../styles/pageStates.module.css';
 import './MyQuestions.modul.css';
+import Pagination from "../../components/Pagination/Pagination";
+import RichTextContent from "../../components/RichTextContent/RichTextContent.jsx";
 
 /**
  * Extracts author initials for the circular avatar badge.
@@ -23,6 +25,19 @@ import './MyQuestions.modul.css';
  * @param {Object} author - Author object or current user object
  * @returns {string} 1-2 uppercase characters representing user initials
  */
+
+/**
+ * Converts Tiptap HTML into plain text for question previews.
+ */
+function htmlToPlainText(html = "") {
+  if (typeof html !== "string") return "";
+
+  const doc = new DOMParser().parseFromString(html, "text/html");
+
+  return (doc.body.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+
 function getInitials(author) {
   if (!author) return 'U';
   const first = author.firstName?.trim()?.[0] || '';
@@ -46,12 +61,28 @@ export default function MyQuestions() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const questionsPerPage = 5;
+
+  // Pagination calculations
+  const totalQuestions = myQuestions.length;
+
+  const totalPages = Math.ceil(totalQuestions / questionsPerPage);
+
+  const startIndex = (currentPage - 1) * questionsPerPage;
+
+  const paginatedQuestions = myQuestions.slice(
+    startIndex,
+    startIndex + questionsPerPage,
+  );
   // --------------------------------------------------------------------------
   // TASK: T-21 - 2. Data Fetching
   // --------------------------------------------------------------------------
   // On component mount, query the API using questionService.getQuestions({ mine: true })
   // which issues GET /api/questions?mine=true.
   // --------------------------------------------------------------------------
+
   useEffect(() => {
     let isMounted = true;
 
@@ -63,13 +94,17 @@ export default function MyQuestions() {
         // Query backend for only the current authenticated user's questions
         const data = await questionService.getQuestions({ mine: true });
 
+        // if (isMounted) {
+        //   setMyQuestions(Array.isArray(data) ? data : []);         
+        // }
         if (isMounted) {
           setMyQuestions(Array.isArray(data) ? data : []);
+          setCurrentPage(1);
         }
       } catch (err) {
-        console.error('Failed to fetch user questions:', err);
+        console.error("Failed to fetch user questions:", err);
         if (isMounted) {
-          setError('Failed to fetch questions.');
+          setError("Failed to fetch questions.");
           setMyQuestions([]);
         }
       } finally {
@@ -123,39 +158,40 @@ export default function MyQuestions() {
         {/* State A: Loading Skeleton / Spinner */}
         {isLoading ? (
           <div
-            className={`${pageStates.pageStates__message} ${pageStates['pageStates__message--loading']}`}
+            className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--loading"]}`}
           >
             Loading your questions...
           </div>
         ) : error ? (
           /* State B: Error Banner */
           <div
-            className={`${pageStates.pageStates__message} ${pageStates['pageStates__message--error']}`}
+            className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--error"]}`}
           >
             {error}
           </div>
         ) : myQuestions.length === 0 ? (
           /* State C: Empty State Message (encouraging user to ask their first question) */
           <div
-            className={`${pageStates.pageStates__message} ${pageStates['pageStates__message--empty']}`}
+            className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--empty"]}`}
           >
-            You have not asked any questions yet. Use{' '}
+            You have not asked any questions yet. Use{" "}
             <Link
               to="/questions/ask"
               style={{
-                color: 'var(--primary, #f97316)',
+                color: "var(--primary, #f97316)",
                 fontWeight: 600,
-                textDecoration: 'underline',
+                textDecoration: "underline",
               }}
             >
               Ask a Question
-            </Link>{' '}
+            </Link>{" "}
             in the sidebar to start.
           </div>
         ) : (
           /* State D: Question List displaying reusable Question Cards */
           <div className="myQuestions__list">
-            {myQuestions.map((question) => {
+            {/* {myQuestions.map((question) => { */}
+            {paginatedQuestions.map((question) => {
               const targetHash = question.questionHash || question.id;
               const authorDetails = question.author || user;
 
@@ -179,7 +215,10 @@ export default function MyQuestions() {
                     </div>
 
                     {/* Excerpt of Question Content */}
-                    <p className="myQuestions__excerpt">{question.content}</p>
+                    {/* <p className="myQuestions__excerpt">{question.content}</p> */}
+                    <p className="myQuestions__excerpt">
+                      {htmlToPlainText(question.content)}
+                    </p>
 
                     {/* Metadata Footer: Replies count, Time ago, and Author */}
                     <div className="myQuestions__meta">
@@ -196,6 +235,14 @@ export default function MyQuestions() {
             })}
           </div>
         )}
+        {/* Pagination controls */}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={myQuestions.length}
+          itemsPerPage={questionsPerPage}
+          onPageChange={setCurrentPage}
+        />
       </section>
     </div>
   );

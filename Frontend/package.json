@@ -13,7 +13,11 @@
     "test:ui": "vitest --ui"
   },
   "dependencies": {
+    "@tiptap/pm": "^3.35.0",
+    "@tiptap/react": "^3.35.0",
+    "@tiptap/starter-kit": "^3.35.0",
     "axios": "^1.21.1",
+    "dompurify": "^3.5.0",
     "framer-motion": "^12.43.0",
     "lucide-react": "^1.73.0",
     "react": "^19.3.1",
