@@ -1,5 +1,11 @@
 import { StatusCodes } from "http-status-codes";
-import { createAnswerService } from "../service/answer.sevice.js";
+import {
+  createAnswerService,
+  deleteAnswerService,
+  updateAnswerService,
+  toggleAnswerLikeService,
+  getAnswerLikeStatusService,
+} from "../service/answer.sevice.js";
 
 /**
  * Handles creating a
@@ -22,6 +28,93 @@ export const createAnswerController = async (req, res, next) => {
       success: true,
       message: "Answer posted successfully.",
       data: answer,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Handles deleting an answer owned by the authenticated user
+ */
+export const deleteAnswerController = async (req, res, next) => {
+  try {
+    const { answerId } = req.params;
+    const userId = req.user.id;
+
+    const result = await deleteAnswerService({ answerId, userId });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Answer deleted successfully.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Handles updating an answer (Author Only)
+ * Endpoint: PUT /api/answers/:answerId
+ */
+export const updateAnswerController = async (req, res, next) => {
+  try {
+    const { answerId } = req.params;
+    const { content } = req.body;
+    const userId = req.user.id;
+
+    const result = await updateAnswerService({
+      answerId,
+      userId,
+      content,
+    });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Answer updated successfully.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Handles toggling like on an answer (Anyone can like)
+ * Endpoint: POST /api/answers/:answerId/like
+ */
+export const toggleAnswerLikeController = async (req, res, next) => {
+  try {
+    const { answerId } = req.params;
+    const userId = req.user.id;
+
+    const result = await toggleAnswerLikeService({ answerId, userId });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: result.liked ? "Answer liked." : "Answer unliked.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Handles fetching like count on an answer
+ * Endpoint: GET /api/answers/:answerId/likes
+ */
+export const getAnswerLikeStatusController = async (req, res, next) => {
+  try {
+    const { answerId } = req.params;
+    const userId = req.user?.id;
+
+    const result = await getAnswerLikeStatusService({ answerId, userId });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      data: result,
     });
   } catch (error) {
     next(error);
