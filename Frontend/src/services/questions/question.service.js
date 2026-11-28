@@ -231,6 +231,80 @@ export const questionService = {
     });
     return response.data;
   },
+
+  /**
+   * Deletes a question (Question author only)
+   * Endpoint: DELETE /api/questions/:questionHash
+   * @param {string} questionHash
+   */
+  async deleteQuestion(questionHash) {
+    const response = await apiClient.delete(`/api/questions/${questionHash}`);
+    return response.data;
+  },
+
+  /**
+   * Deletes an answer (Answer author only)
+   * Endpoint: DELETE /api/answers/:answerId
+   * @param {number} answerId
+   */
+  async deleteAnswer(answerId) {
+    const response = await apiClient.delete(`/api/answers/${answerId}`);
+    return response.data;
+  },
+
+  /**
+   * Updates a question (Author only)
+   * Endpoint: PUT /api/questions/:questionHash
+   */
+  async updateQuestion(questionHash, { title, content }) {
+    const response = await apiClient.put(`/api/questions/${questionHash}`, { title, content });
+    return response.data;
+  },
+
+  /**
+   * Toggles like on a question (Anyone can like)
+   * Endpoint: POST /api/questions/:questionHash/like
+   */
+  async likeQuestion(questionHash) {
+    const response = await apiClient.post(`/api/questions/${questionHash}/like`);
+    return response.data;
+  },
+
+  /**
+   * Gets like count and status for a question
+   * Endpoint: GET /api/questions/:questionHash/likes
+   */
+  async getQuestionLikes(questionHash) {
+    const response = await apiClient.get(`/api/questions/${questionHash}/likes`);
+    return response.data;
+  },
+
+  /**
+   * Updates an answer (Author only)
+   * Endpoint: PUT /api/answers/:answerId
+   */
+  async updateAnswer(answerId, { content }) {
+    const response = await apiClient.put(`/api/answers/${answerId}`, { content });
+    return response.data;
+  },
+
+  /**
+   * Toggles like on an answer (Anyone can like)
+   * Endpoint: POST /api/answers/:answerId/like
+   */
+  async likeAnswer(answerId) {
+    const response = await apiClient.post(`/api/answers/${answerId}/like`);
+    return response.data;
+  },
+
+  /**
+   * Gets like count and status for an answer
+   * Endpoint: GET /api/answers/:answerId/likes
+   */
+  async getAnswerLikes(answerId) {
+    const response = await apiClient.get(`/api/answers/${answerId}/likes`);
+    return response.data;
+  },
 };
 
 /**
@@ -276,5 +350,77 @@ export async function createAnswer({ questionId, content }) {
     content,
   });
 
+  return response.data;
+}
+
+/**
+ * Deletes a question (Author only)
+ * Endpoint: DELETE /api/questions/:questionHash
+ */
+export async function deleteQuestion(questionHash) {
+  const response = await apiClient.delete(`/api/questions/${questionHash}`);
+  return response.data;
+}
+
+/**
+ * Deletes an answer (Author only)
+ * Endpoint: DELETE /api/answers/:answerId
+ */
+export async function deleteAnswer(answerId) {
+  const response = await apiClient.delete(`/api/answers/${answerId}`);
+  return response.data;
+}
+
+/**
+ * Updates a question (Author only)
+ * Endpoint: PUT /api/questions/:questionHash
+ */
+export async function updateQuestion(questionHash, { title, content }) {
+  const response = await apiClient.put(`/api/questions/${questionHash}`, { title, content });
+  return response.data;
+}
+
+/**
+ * Toggles like on a question (Anyone can like)
+ * Endpoint: POST /api/questions/:questionHash/like
+ */
+export async function likeQuestion(questionHash) {
+  const response = await apiClient.post(`/api/questions/${questionHash}/like`);
+  return response.data;
+}
+
+/**
+ * Gets like count and status for a question
+ * Endpoint: GET /api/questions/:questionHash/likes
+ */
+export async function getQuestionLikes(questionHash) {
+  const response = await apiClient.get(`/api/questions/${questionHash}/likes`);
+  return response.data;
+}
+
+/**
+ * Updates an answer (Author only)
+ * Endpoint: PUT /api/answers/:answerId
+ */
+export async function updateAnswer(answerId, { content }) {
+  const response = await apiClient.put(`/api/answers/${answerId}`, { content });
+  return response.data;
+}
+
+/**
+ * Toggles like on an answer (Anyone can like)
+ * Endpoint: POST /api/answers/:answerId/like
+ */
+export async function likeAnswer(answerId) {
+  const response = await apiClient.post(`/api/answers/${answerId}/like`);
+  return response.data;
+}
+
+/**
+ * Gets like count and status for an answer
+ * Endpoint: GET /api/answers/:answerId/likes
+ */
+export async function getAnswerLikes(answerId) {
+  const response = await apiClient.get(`/api/answers/${answerId}/likes`);
   return response.data;
 }

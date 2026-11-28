@@ -1,6 +1,17 @@
 import express from "express";
-import { createAnswerController } from "../controller/answer.controller.js";
-import { createAnswerValidation } from "../validation/answer.validation.js";
+import {
+  createAnswerController,
+  deleteAnswerController,
+  updateAnswerController,
+  toggleAnswerLikeController,
+  getAnswerLikeStatusController,
+} from "../controller/answer.controller.js";
+import {
+  createAnswerValidation,
+  deleteAnswerValidation,
+  updateAnswerValidation,
+  answerIdParamValidation,
+} from "../validation/answer.validation.js";
 import { authenticateUser } from "../../../middleware/authentication.js";
 
 const router = express.Router();
@@ -16,5 +27,53 @@ router.post(
   createAnswerValidation,
   createAnswerController,
 );
-// /api/answers
+
+/**
+ * @route DELETE /api/answers/:answerId
+ * @desc Delete an answer (Author only)
+ * @access Protected
+ */
+router.delete(
+  "/:answerId",
+  authenticateUser,
+  deleteAnswerValidation,
+  deleteAnswerController,
+);
+
+/**
+ * @route PUT /api/answers/:answerId
+ * @desc Update an answer (Author only)
+ * @access Protected
+ */
+router.put(
+  "/:answerId",
+  authenticateUser,
+  updateAnswerValidation,
+  updateAnswerController,
+);
+
+/**
+ * @route POST /api/answers/:answerId/like
+ * @desc Toggle like on an answer (Anyone can like)
+ * @access Protected
+ */
+router.post(
+  "/:answerId/like",
+  authenticateUser,
+  answerIdParamValidation,
+  toggleAnswerLikeController,
+);
+
+/**
+ * @route GET /api/answers/:answerId/likes
+ * @desc Get like status for an answer
+ * @access Protected
+ */
+router.get(
+  "/:answerId/likes",
+  authenticateUser,
+  answerIdParamValidation,
+  getAnswerLikeStatusController,
+);
+
 export default router;
