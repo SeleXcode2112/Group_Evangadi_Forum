@@ -105,7 +105,7 @@ export const searchInDocumentService = async ({
   threshold,
 }) => {
   const limit = parseInt(k, 10) || Number(process.env.RAG_SEARCH_K) || 5;
-  const minScore = Number(threshold ?? process.env.RAG_SEARCH_THRESHOLD ?? 0.7);
+  const minScore = Number(threshold ?? process.env.RAG_SEARCH_THRESHOLD ?? 0.75);
 
   // 1. Verify ownership & readiness (handles both 'ready' and 'READY')
   const [doc] = await safeExecute(
