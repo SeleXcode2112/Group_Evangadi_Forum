@@ -30,8 +30,7 @@
 /* Element: sidebar__branding */
 .sidebar__branding {
   display: flex;
-  align-items: flex-start;
-  gap: var(--spacing-md);
+  align-items: center;
   cursor: pointer;
   border-radius: var(--radius-md);
   padding: var(--spacing-sm);
@@ -50,6 +49,24 @@
 .sidebar__branding:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+/* Brand container for logo and tagline */
+.sidebar__brandWrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.sidebar__logoImg {
+  height: 1.7rem;
+  max-height: 35px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  align-self: flex-start;
+  display: block;
 }
 
 /* Stacked title + tagline beside logo */

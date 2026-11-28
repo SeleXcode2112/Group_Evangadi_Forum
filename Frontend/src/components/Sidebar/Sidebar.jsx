@@ -1,6 +1,8 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import { LayoutDashboard, LogOut, MessageSquare, FileText } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
+import evangadiForumLogo from "../../assets/Logo.png";
+import evangadiLogo from "../../assets/Logo.png";
 import styles from "./Sidebar.module.css";
 
 /**
@@ -33,11 +35,12 @@ export default function Sidebar() {
             }
           }}
         >
-          <div className={styles.sidebar__logo} aria-hidden>
-            <MessageSquare className={styles["sidebar__logo-icon"]} size={20} />
-          </div>
-          <div className={styles.sidebar__brandCopy}>
-            <p className={styles.sidebar__title}>Evangadi Forum</p>
+          <div className={styles.sidebar__brandWrap}>
+            <img
+              src={evangadiForumLogo}
+              alt="Evangadi Forum Logo"
+              className={styles.sidebar__logoImg}
+            />
             <p className={styles.sidebar__tagline}>
               Learn together. Ask with context.
             </p>
