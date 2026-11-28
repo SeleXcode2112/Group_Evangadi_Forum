@@ -255,3 +255,12 @@ export const deleteQuestionController = async (req, res, next) => {
     res.status(StatusCodes.OK).json({ success: true, message: "Question deleted successfully.", data: result });
   } catch (error) { next(error); }
 };
+
+export const updateQuestionController = async (req, res, next) => {
+  try {
+    const { questionHash } = req.params;
+    const { title, content } = req.body;
+    const result = await updateQuestionService({ questionHash, userId: req.user.id, title, content });
+    res.status(StatusCodes.OK).json({ success: true, message: "Question updated successfully.", data: result });
+  } catch (error) { next(error); }
+};
