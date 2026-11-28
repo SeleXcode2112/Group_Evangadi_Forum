@@ -79,3 +79,15 @@ export const getSingleAnswerService = async (answerId) => {
     },
   };
 };
+
+const ensureAnswerLikesTable = async () => {
+  await safeExecute(
+    `CREATE TABLE IF NOT EXISTS answer_likes (
+      user_id INT NOT NULL,
+      answer_id INT NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, answer_id)
+    )`,
+    []
+  );
+};
