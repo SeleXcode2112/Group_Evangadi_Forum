@@ -263,3 +263,5 @@ export const questionHashParamValidation = [
     .withMessage("Question hash must be a 16-character hexadecimal string"),
   validationErrorHandler,
 ];
+
+export const deleteQuestionValidation = questionHashParamValidation;
