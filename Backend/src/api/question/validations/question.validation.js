@@ -250,3 +250,65 @@ export const assessAnswerAgainstQuestionValidation = [
 
 // Export alias for flexible naming conventions across routes
 export const assessAnswerFitValidation = assessAnswerAgainstQuestionValidation;
+
+// ============================================================================
+// TASK: Delete Question Validation
+// Endpoint: DELETE /api/questions/:questionHash
+// Description: Validates that questionHash is a valid 16-character hex string
+// ============================================================================
+export const deleteQuestionValidation = [
+  param("questionHash")
+    .notEmpty()
+    .withMessage("Question hash is required")
+    .bail()
+    .isString()
+    .withMessage("Question hash must be a string")
+    .bail()
+    .matches(/^[0-9a-fA-F]{16}$/)
+    .withMessage("Question hash must be a 16-character hexadecimal string"),
+
+  validationErrorHandler,
+];
+
+// ============================================================================
+// TASK: Update Question Validation
+// Endpoint: PUT /api/questions/:questionHash
+// ============================================================================
+export const updateQuestionValidation = [
+  param("questionHash")
+    .notEmpty()
+    .withMessage("Question hash is required")
+    .bail()
+    .isString()
+    .withMessage("Question hash must be a string")
+    .bail()
+    .matches(/^[0-9a-fA-F]{16}$/)
+    .withMessage("Question hash must be a 16-character hexadecimal string"),
+
+  body("title")
+    .notEmpty()
+    .withMessage("Title is required")
+    .bail()
+    .isString()
+    .withMessage("Title must be a string")
+    .bail()
+    .trim()
+    .isLength({ min: 5, max: 255 })
+    .withMessage("Title must be between 5 and 255 characters"),
+
+  body("content")
+    .notEmpty()
+    .withMessage("Content is required")
+    .bail()
+    .isString()
+    .withMessage("Content must be a string")
+    .bail()
+    .trim()
+    .isLength({ min: 10 })
+    .withMessage("Content must be at least 10 characters long"),
+
+  validationErrorHandler,
+];
+
+// Alias for like/status parameter validation
+export const questionHashParamValidation = deleteQuestionValidation;

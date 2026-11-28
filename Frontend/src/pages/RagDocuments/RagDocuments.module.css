@@ -1,3 +1,9 @@
+/*
+ * front -end  task 234and 25  rag document pade by robel
+ *
+ * Styles for the Knowledge Base (RAG Documents) page matching the UI designs.
+ */
+
 .page {
   display: flex;
   flex-direction: column;
@@ -10,7 +16,6 @@
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   padding: 24px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
 }
 
 .eyebrow {
@@ -19,29 +24,38 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: #c2410c;
 }
 
 .title {
-  margin: 4px 0 0;
-  font-size: 30px;
+  margin: 6px 0 0;
+  font-size: 28px;
   font-weight: 700;
-  line-height: 1.2;
   color: #0f172a;
 }
 
 .description {
   margin: 8px 0 0;
-  max-width: 900px;
-  font-size: 14px;
+  max-width: 680px;
+  font-size: 13px;
   line-height: 1.55;
   color: #475569;
+}
+
+/* Global Error Banner */
+.errorBanner {
+  padding: 12px 16px;
+  border-radius: 8px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  font-size: 13px;
 }
 
 /* Two-Column Workspace */
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -51,12 +65,11 @@
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   padding: 20px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
 }
 
 .panelHeading {
   margin: 0;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
   color: #0f172a;
 }
@@ -69,21 +82,21 @@
 
 /* Upload Box */
 .uploadBox {
-  margin-top: 16px;
+  margin-top: 14px;
   border: 1px dashed #cbd5e1;
   background-color: #f8fafc;
   border-radius: 8px;
-  padding: 16px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .uploadHint {
   margin: 0;
   font-size: 12px;
-  line-height: 1.4;
-  color: #64748b;
+  line-height: 1.45;
+  color: #475569;
 }
 
 .hiddenInput {
@@ -93,7 +106,7 @@
 .buttonRow {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -101,18 +114,17 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
-  font-size: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
   font-weight: 600;
-  color: #334155;
+  color: #1e293b;
   background-color: #ffffff;
   border: 1px solid #cbd5e1;
-  border-radius: 6px;
+  border-radius: 7px;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.chooseBtn:hover {
+.chooseBtn:hover:not(:disabled) {
   background-color: #f1f5f9;
 }
 
@@ -120,24 +132,52 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 14px;
-  font-size: 12px;
+  padding: 8px 14px;
+  font-size: 13px;
   font-weight: 600;
   color: #ffffff;
   background-color: #f97316;
-  border: none;
-  border-radius: 6px;
+  border: 1px solid #f97316;
+  border-radius: 7px;
   cursor: pointer;
-  transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 
 .uploadBtn:hover:not(:disabled) {
   background-color: #ea580c;
 }
 
-.uploadBtn:disabled {
+.uploadBtn:disabled,
+.chooseBtn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.selectedFilePill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.selectedFileName {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selectedFileSize {
+  color: #64748b;
+  white-space: nowrap;
 }
 
 .fileStatusText {
@@ -145,21 +185,24 @@
   font-size: 12px;
   font-style: italic;
   color: #94a3b8;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.errorText {
+.inlineErrorText {
   margin: 0;
   font-size: 12px;
-  font-weight: 500;
   color: #dc2626;
+}
+
+.libraryStateText {
+  margin: 16px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #475569;
 }
 
 /* File List */
 .fileList {
-  margin-top: 16px;
+  margin-top: 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -169,25 +212,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   padding: 12px;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
-  background-color: #ffffff;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.fileCardClickable {
+  background-color: #f8fafc;
   cursor: pointer;
 }
 
-.fileCardClickable:hover {
-  background-color: #f8fafc;
+.fileCard:hover {
+  background-color: #f1f5f9;
 }
 
 .fileCardSelected {
   border-color: #f97316;
-  background-color: #fff7ed;
+  background-color: #ffffff;
 }
 
 .fileMeta {
@@ -196,21 +235,21 @@
 
 .fileName {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   color: #0f172a;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .badge {
   display: inline-block;
   margin-top: 5px;
-  padding: 2px 8px;
+  padding: 2px 7px;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   border-radius: 4px;
 }
 
@@ -234,101 +273,206 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 8px;
-  color: #94a3b8;
+  padding: 6px;
+  color: #ef4444;
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 6px;
   cursor: pointer;
-  transition: color 0.15s ease, background-color 0.15s ease,
-    border-color 0.15s ease;
 }
 
 .deleteBtn:hover {
-  color: #dc2626;
   background-color: #fef2f2;
   border-color: #fecaca;
 }
 
-/* Right Reader / Search / Q&A Panel */
-.readerPanel {
-  min-height: 220px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.emptyReader {
-  width: 100%;
+/* Right Panel States & Tools */
+.dashedStateBox {
   border: 1px dashed #cbd5e1;
-  background-color: #f8fafc;
+  background-color: #f1f5f9;
   border-radius: 8px;
   padding: 40px 24px;
   text-align: center;
 }
 
-.emptyReaderText {
+.dashedStateText {
   margin: 0 auto;
   max-width: 520px;
   font-size: 13px;
   line-height: 1.55;
-  color: #64748b;
-}
-
-.activeReader {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  text-align: left;
-}
-
-.activeReaderHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid #f1f5f9;
-}
-
-.activeReaderTitleWrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.activeReaderTitle {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: #0f172a;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.activeReaderBody {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
   color: #475569;
 }
 
-.spin {
-  animation: spin 1s linear infinite;
+.toolsStack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+.toolSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-/* Responsive Breakpoints */
+.toolDivider {
+  padding-top: 20px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.previewBox {
+  margin-top: 4px;
+  height: 440px;
+  border-radius: 8px;
+  background-color: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  padding: 14px;
+}
+
+.previewStatus {
+  margin: 0;
+  font-size: 13px;
+  color: #475569;
+}
+
+.previewFrame {
+  margin-top: 4px;
+  width: 100%;
+  height: 440px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background-color: #f8fafc;
+}
+
+.fieldLabel {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.textInput,
+.textArea {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #0f172a;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.textArea {
+  resize: vertical;
+}
+
+.actionBtn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: #f97316;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.actionBtn:hover:not(:disabled) {
+  background-color: #ea580c;
+}
+
+.actionBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.inlineAlert {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  font-size: 13px;
+}
+
+.resultsList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.excerptCard {
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background-color: #f8fafc;
+}
+
+.excerptMeta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 6px;
+}
+
+.excerptBody {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #1e293b;
+}
+
+.answerBox {
+  margin-top: 6px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background-color: #f8fafc;
+}
+
+.citationsText {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: #64748b;
+}
+
 @media (max-width: 960px) {
   .workspace {
     grid-template-columns: 1fr;
   }
 }
+
+/*
+ * front -end  task 234and 25  rag document pade by robel
+ */
+
+
+
+
+ .tabRow {
+   display: flex;
+   gap: 8px;
+   margin: 12px 0;
+ }
+
+ .tab {
+   padding: 6px 14px;
+   border: 1px solid #e2e8f0;
+   border-radius: 8px;
+   background: #fff;
+   cursor: pointer;
+   font-size: 13px;
+ }
+
+ .tabActive {
+   background: #f97316;
+   color: #fff;
+   border-color: #f97316;
+ }

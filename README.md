@@ -5,32 +5,34 @@
 ---
 
 * **Milestone 1 (Authentication & User Access)**:
-* **"Who are you, and can you enter?"**
-* It sets up the entire identity and security foundation. Users can register securely with hashed passwords, sign in to receive signed JWT session tokens, navigate public marketing pages, and be guarded by protected routes so private forum content remains secure.
+  * **"Who are you, and can you enter?"**
+  * Sets up the entire identity and security foundation. Users can register securely with hashed passwords, sign in to receive signed JWT session tokens, navigate public marketing pages, and be guarded by protected routes so private forum content remains secure.
 * **Milestone 2 (Questions, Answers & AI Assistance)**:
-
   * **"What do you need help with, and how does the community & AI solve it?"**
-  * It is the core community forum engine. Users can ask questions (with Gemini AI analyzing drafts in real time to give tips), automatically generate AI vector embeddings for semantic search, browse questions by keyword or meaning, view threads with related questions, and post answers (with Gemini AI evaluating answer fit to ensure quality).
+  * The core community forum engine. Users can ask questions (with Gemini AI analyzing drafts in real time to give tips), automatically generate AI vector embeddings for semantic search, browse questions by keyword or meaning, view threads with related questions, and post answers (with Gemini AI evaluating answer fit to ensure quality).
+* **Milestone 3 (Knowledge Base & RAG Intelligence)**:
+  * **"What private technical materials are you studying, and how can AI search and query them directly?"**
+  * Advanced Retrieval-Augmented Generation (RAG). Users can securely upload course PDFs, parse text and chunk documents with overlapping sliding windows, compute 768-dimensional vector embeddings, perform semantic search over document excerpts, and query AI grounded exclusively in their uploaded study material with citations.
 
 ---
 
 ```
-                       ┌────────────────────────────────────────┐
-                       │        Evangadi Forum Platform         │
-                       └────────────────────────────────────────┘
-                                           │
-         ┌─────────────────────────────────┴─────────────────────────────────┐
-         ▼                                                                   ▼
-┌─────────────────────────────────┐                         ┌─────────────────────────────────┐
-│     Milestone 1: Auth Base      │                         │  Milestone 2: Q&A + AI Engine   │
-├─────────────────────────────────┤                         ├─────────────────────────────────┤
-│ • User Registration (bcrypt)    │                         │ • Question CRUD + Auto-Embed    │
-│ • Secure Login & JWT Tokens     │                         │ • Keyword & Semantic Search     │
-│ • Axios Interceptors + Auto-Auth│                         │ • Vector Cosine Similarity      │
-│ • AuthContext & Protected Routes│                         │ • Answers & Self-Answer Guard   │
-│ • Animated Auth Page UI         │                         │ • AI Question Draft Coach       │
-│ • Public Marketing Landing Page │                         │ • AI Answer Fit Evaluator       │
-└─────────────────────────────────┘                         └─────────────────────────────────┘
+                       ┌────────────────────────────────────────────────────────┐
+                       │                Evangadi Forum Platform                 │
+                       └────────────────────────────────────────────────────────┘
+                                                   │
+         ┌─────────────────────────────────────────┼─────────────────────────────────────────┐
+         ▼                                         ▼                                         ▼
+┌─────────────────────────────────┐       ┌─────────────────────────────────┐       ┌─────────────────────────────────┐
+│     Milestone 1: Auth Base      │       │  Milestone 2: Q&A + AI Engine   │       │   Milestone 3: RAG Knowledge    │
+├─────────────────────────────────┤       ├─────────────────────────────────┤       ├─────────────────────────────────┤
+│ • User Registration (bcrypt)    │       │ • Question CRUD + Auto-Embed    │       │ • PDF Upload & Stream (Multer)  │
+│ • Secure Login & JWT Tokens     │       │ • Keyword & Semantic Search     │       │ • Text Parsing (pdf-parse)      │
+│ • Axios Interceptors + Auto-Auth│       │ • Vector Cosine Similarity      │       │ • Overlapping Sliding Chunking  │
+│ • AuthContext & Protected Routes│       │ • Answers & Self-Answer Guard   │       │ • Gemini Chunk Vector Embeddings│
+│ • Animated Auth Page UI         │       │ • AI Question Draft Coach       │       │ • Semantic Excerpt Search       │
+│ • Public Marketing Landing Page │       │ • AI Answer Fit Evaluator       │       │ • Grounded AI Query & Citations │
+└─────────────────────────────────┘       └─────────────────────────────────┘       └─────────────────────────────────┘
 ```
 
 ---
@@ -264,6 +266,133 @@ Milestone 2 is the beating heart of the community forum. It provides full thread
 
 ---
 
+## 📚 Milestone 3: Knowledge Base (RAG - Retrieval-Augmented Generation)
+
+Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowledge Base**. Students and cohort members can upload technical documentation, lecture slide decks, syllabus PDFs, or official guides, which are automatically parsed, sliced into overlapping semantic chunks, embedded into vector representations, and indexed for semantic search and AI-grounded question answering.
+
+### 1. What Milestone 3 Solves
+
+* **Private Material Grounding**: Forum members don't just rely on general AI knowledge—they can query specific cohort PDFs (e.g., *"React 19 Server Components Overview"*).
+* **PDF Ingestion & Text Extraction**: Reads binary PDF buffers in memory using `pdf-parse`, sanitizing and preserving textual structure.
+* **Overlapping Sliding Chunking**: Splitting raw text into fixed chunks (e.g., 1000 characters) with sliding overlap (e.g., 150 characters) guarantees that sentences or code blocks are never abruptly severed at chunk boundaries.
+* **Vector Indexing with Gemini**: Generates 768-dimensional numerical vectors for every chunk using Google's `gemini-embedding-001` model.
+* **Semantic Vector Search**: Computes Cosine Similarity between user search queries and individual document chunks, returning ranked excerpts above a similarity threshold (default `0.70`).
+* **Document Ownership & Isolation**: PDF files and vector chunks are strictly segregated per user (`user_id`). Users can only query, preview, or delete documents that they own.
+* **Security & Path Traversal Guards**: The file streaming engine enforces strict path verification, ensuring no requests can traverse outside the designated `uploads/` directory.
+
+---
+
+### 2. Backend Tasks (`T-22`, `T-23`, `T-24`)
+
+#### 📤 Task `T-22`: Upload & Process RAG Document
+
+* **Endpoints**:
+  * `POST /api/rag/documents/upload`
+  * `POST /api/rag/documents/:documentId/process`
+* **Access**: Protected (Bearer Token)
+* **What it does**:
+  1. **Multer Memory Buffer**: Receives `multipart/form-data` with PDF size limits (configurable up to 15MB) and strict MIME type enforcement.
+  2. **Initial Record Creation**: Saves PDF to disk under `uploads/<timestamp>-<userId>-<sanitized_name>.pdf` and inserts a database row with status `PROCESSING`.
+  3. **PDF Text Extraction**: Uses `pdf-parse` to read textual streams from the saved PDF buffer.
+  4. **Sliding Chunking**: Segments the extracted text into 1,000-character segments with 150-character sliding overlap.
+  5. **Gemini Vector Embeddings**: Iterates through each chunk and generates vector embeddings via Google Gemini Embedding API.
+  6. **Vector Storage**: Stores chunk texts in `document_chunks` and serialized vector float arrays in `document_chunk_vectors`.
+  7. **Status Update**: Transitions document status to `READY`. If any step fails, updates status to `FAILED` with error message.
+
+#### 🔎 Task `T-23`: Semantic Search in RAG Document
+
+* **Endpoint**: `GET /api/rag/documents/:documentId/search?query=...&k=5&threshold=0.7`
+* **Access**: Protected (Bearer Token)
+* **What it does**:
+  1. Validates that the document exists, belongs to the authenticated user, and is in `READY` status.
+  2. Converts the natural language search `query` into a 768-dimensional vector embedding (`taskType: "RETRIEVAL_QUERY"`).
+  3. Retrieves all stored chunk vectors for the target document.
+  4. Computes cosine similarity between the query vector and every chunk vector.
+  5. Filters out any chunks with similarity below `threshold` (default `0.70`).
+  6. Sorts matching excerpts by similarity score in descending order and returns the top `k` passages with chunk indices.
+
+#### 🤖 Task `T-23`: AI Query Grounded in RAG Document
+
+* **Endpoint**: `POST /api/rag/documents/:documentId/query`
+* **Access**: Protected (Bearer Token)
+* **Request Body**: `{ "query": "What are the rules for useEffect cleanup?", "k": 5 }` (`k` optional, 1–20)
+* **What it does**:
+  1. Performs semantic search across the document chunks to retrieve the top relevant context passages (re-uses `searchInDocumentService`, so ownership and `ready` status are checked).
+  2. Builds an injection-safe Gemini prompt strictly enclosing the retrieved document excerpts within `<passage>` delimiters.
+  3. Directs Gemini to answer the user query *exclusively* from the supplied document context.
+  4. Extracts and returns the synthesized answer along with exact citation references and chunk indices used.
+* **Response (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "message": "Answer and citations",
+    "data": {
+      "answer": "Cleanup runs before the effect re-runs and on unmount [1].",
+      "citations": [{ "ref": 1, "chunkIndex": 12 }],
+      "chunksUsed": [42],
+      "sources": [{ "ref": 1, "chunkId": 42, "chunkIndex": 12, "score": 0.88, "excerpt": "..." }]
+    }
+  }
+  ```
+* **Safety & reliability**:
+  * If no passage is relevant, returns *"I couldn't find information about that in this document."* **without calling the AI**, so it cannot invent an answer.
+  * Total context is capped (`RAG_QUERY_MAX_CONTEXT_CHARS`, default 8000) to keep prompts small.
+  * Gemini calls time out after `RAG_QUERY_TIMEOUT_MS` (default 20000) and are retried once.
+* **Errors**: `400` invalid body / document not ready · `401` no token · `404` document not found or not owned · `503` AI unavailable.
+* **Optional `.env` settings**: `RAG_QUERY_K` (default 5), `RAG_QUERY_MAX_CONTEXT_CHARS`, `RAG_QUERY_TIMEOUT_MS`, `GEMINI_TEXT_MODEL` (default `gemini-2.5-flash-lite`).
+
+#### 📋 Task `T-24`: List My RAG Documents
+
+* **Endpoint**: `GET /api/rag/documents`
+* **Access**: Protected (Bearer Token)
+* **What it does**:
+  * Retrieves all uploaded PDFs owned by the authenticated user (`WHERE user_id = ?`).
+  * Returns metadata for each document: `document_id`, `title`, `mime_type`, `byte_size`, `status` (`PROCESSING`, `READY`, `FAILED`), and timestamps.
+
+#### ℹ️ Task `T-24`: Get RAG Document Metadata
+
+* **Endpoint**: `GET /api/rag/documents/:documentId`
+* **Access**: Protected (Bearer Token)
+* **What it does**:
+  * Verifies ownership and fetches metadata for a specific document ID.
+  * Used by the client to poll processing status while a PDF is undergoing chunking and vector indexing.
+
+#### 📄 Task `T-24`: Stream RAG Document PDF
+
+* **Endpoint**: `GET /api/rag/documents/:documentId/file`
+* **Access**: Protected (Bearer Token)
+* **What it does**:
+  * Verifies that the authenticated user owns the requested document ID.
+  * Resolves absolute file path and validates that it does not escape `UPLOADS_ROOT` (preventing directory traversal attacks).
+  * Streams the PDF file binary with `Content-Type: application/pdf` and `Content-Disposition: inline` for authenticated browser preview inside an `<iframe>`.
+
+#### 🗑️ Task `T-24`: Delete RAG Document
+
+* **Endpoint**: `DELETE /api/rag/documents/:documentId`
+* **Access**: Protected (Bearer Token)
+* **What it does**:
+  * Verifies document ownership.
+  * Unlinks and deletes the physical PDF file from the server disk.
+  * Cascade-deletes all associated records from `document_chunk_vectors`, `document_chunks`, and `documents` tables.
+
+---
+
+### 3. Frontend Tasks (`T-24` & `T-25`)
+
+#### 📚 Task `T-24` & `T-25`: RAG Knowledge Base Page (`/rag-documents`)
+
+* **File**: `Frontend/src/pages/RagDocuments/RagDocuments.jsx` & `RagDocuments.module.css`
+* **What it does**:
+  * **Library Sidebar**: Lists all user-uploaded PDFs, their file sizes, relative upload dates, and interactive status badges (`PROCESSING` with spinner, `READY` in green, `FAILED` in red).
+  * **Upload Dropzone**: Allows dragging and dropping or selecting `.pdf` files, providing instant progress feedback.
+  * **Active Document Workspace**: Selecting any `READY` PDF opens the reading environment featuring:
+    * **Tab 1: Ask AI**: Chat input to submit questions to Gemini grounded strictly in the document text, with source citations.
+    * **Tab 2: Semantic Search**: Search bar to query document chunks with similarity percentage match bars.
+    * **Tab 3: PDF Preview**: Embedded PDF viewer rendering the authenticated PDF stream via `fetch` Blob URL.
+  * **Deletion Handling**: One-click removal with confirmation to delete files from both UI and backend storage.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |  Method  | Endpoint                                    | Protection | Description                                              |
@@ -278,6 +407,14 @@ Milestone 2 is the beating heart of the community forum. It provides full thread
 | **M-2** | `POST` | `/api/answers`                            | Protected | Post an answer (guards against self-answering)           |
 | **M-2** | `POST` | `/api/questions/draft-coach`              | Protected | AI writing suggestions for question drafts               |
 | **M-2** | `POST` | `/api/questions/:questionHash/answer-fit` | Protected | AI evaluation of answer relevance before posting         |
+| **M-3** | `GET` | `/api/rag/documents`                      | Protected | List all uploaded PDF documents for current user         |
+| **M-3** | `POST` | `/api/rag/documents/upload`               | Protected | Upload PDF file via Multer into memory buffer            |
+| **M-3** | `POST` | `/api/rag/documents/:documentId/process`  | Protected | Extract text, chunk with overlap, generate Gemini vectors|
+| **M-3** | `GET` | `/api/rag/documents/:documentId`          | Protected | Fetch processing status & document metadata              |
+| **M-3** | `GET` | `/api/rag/documents/:documentId/file`     | Protected | Stream PDF file for authenticated inline preview         |
+| **M-3** | `GET` | `/api/rag/documents/:documentId/search`   | Protected | Semantic vector cosine search inside document chunks     |
+| **M-3** | `POST` | `/api/rag/documents/:documentId/query`    | Protected | Ask AI questions grounded strictly in PDF excerpts       |
+| **M-3** | `DELETE`| `/api/rag/documents/:documentId`          | Protected | Safely delete PDF from disk and cascade DB vectors       |
 
 ---
 
@@ -290,7 +427,8 @@ Milestone 2 is the beating heart of the community forum. It provides full thread
 * **Database**: MySQL with connection pooling (`mysql2/promise`)
 * **Security & Auth**: `bcryptjs` (password hashing), `jsonwebtoken` (JWT access tokens)
 * **Validation**: `express-validator`
-* **AI & Embeddings**: `@google/genai` (Google Gemini 2.5/3.5 models)
+* **File Processing & PDF**: `multer` (multipart upload buffer), `pdf-parse` (PDF binary text extraction)
+* **AI & Embeddings**: `@google/genai` (Google Gemini 2.5/3.5 models & `gemini-embedding-001`)
 
 ### Frontend
 
@@ -335,6 +473,9 @@ JWT_SECRET=your_jwt_secret_key
 JWT_EXPIRES_IN=1d
 GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=gemini-2.5-flash
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+UPLOADS_DIR=uploads
+RAG_MAX_UPLOAD_MB=15
 ```
 
 Start the backend:

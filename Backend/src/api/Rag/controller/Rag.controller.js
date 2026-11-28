@@ -9,6 +9,7 @@ import {
   getDocumentMetaService,
   assertOwnedDocument,
   searchInDocumentService,
+  queryDocumentService,
 } from "../service/Rag.service.js";
 import { NotFoundError } from "../../../utils/errors/index.js";
 
@@ -221,6 +222,36 @@ export const getDocumentFileController = async (req, res, next) => {
         if (err && !res.headersSent) next(err);
       }
     );
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * ============================================================================
+ * TASK: T-23 - AI Query Grounded in RAG Document Controller
+ * Endpoint: POST /api/rag/documents/:documentId/query
+ * Body: { "query": "What is the main topic of this document?", "k": 5 }
+ * ============================================================================
+ */
+export const queryDocumentController = async (req, res, next) => {
+  try {
+    const { documentId } = req.params;
+    const { query, k } = req.body;
+    const userId = req.user.id;
+
+    const data = await queryDocumentService({
+      documentId: Number(documentId),
+      userId,
+      query: query.trim(),
+      k,
+    });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Answer and citations",
+      data,
+    });
   } catch (error) {
     next(error);
   }
