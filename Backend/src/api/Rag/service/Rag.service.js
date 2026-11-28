@@ -141,7 +141,7 @@ export const searchInDocumentService = async ({
     throw new NotFoundError('Document not found');
   }
 
-  if (document.status !== 'ready') {
+  if (String(document.status).toLowerCase() !== 'ready') {
     throw new BadRequestError('Document is not ready for search yet');
   }
 
