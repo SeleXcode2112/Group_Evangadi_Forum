@@ -216,6 +216,7 @@ export const toggleAnswerLikeService = async ({ answerId, userId }) => {
 
   return {
     liked,
+    userLiked: liked,
     likesCount: Number(countRows[0]?.total || 0),
   };
 };
@@ -244,6 +245,7 @@ export const getAnswerLikeStatusService = async ({ answerId, userId }) => {
 
   return {
     liked,
+    userLiked: liked,
     likesCount: Number(countRows[0]?.total || 0),
   };
 };
