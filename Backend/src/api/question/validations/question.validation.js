@@ -250,3 +250,16 @@ export const assessAnswerAgainstQuestionValidation = [
 
 // Export alias for flexible naming conventions across routes
 export const assessAnswerFitValidation = assessAnswerAgainstQuestionValidation;
+
+export const questionHashParamValidation = [
+  param("questionHash")
+    .notEmpty()
+    .withMessage("Question hash is required")
+    .bail()
+    .isString()
+    .withMessage("Question hash must be a string")
+    .bail()
+    .matches(/^[0-9a-fA-F]{16}$/)
+    .withMessage("Question hash must be a 16-character hexadecimal string"),
+  validationErrorHandler,
+];
