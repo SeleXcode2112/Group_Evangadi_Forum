@@ -762,3 +762,27 @@ export const updateQuestionService = async ({ questionHash, userId, title, conte
   );
   return { questionHash, title, content, updatedAt: new Date().toISOString() };
 };
+
+export const toggleQuestionLikeService = async ({ questionHash, userId }) => {
+  await ensureQuestionLikesTable();
+  const qRows = await safeExecute(
+    `SELECT question_id FROM questions WHERE question_hash = ? LIMIT 1`,
+    [questionHash]
+  );
+  if (!qRows || qRows.length === 0) throw new NotFoundError("Question not found.");
+  const questionId = qRows[0].question_id;
+  const existing = await safeExecute(
+    `SELECT 1 FROM question_likes WHERE user_id = ? AND question_id = ? LIMIT 1`,
+    [userId, questionId]
+  );
+  let liked = false;
+  if (existing && existing.length > 0) {
+    await safeExecute(`DELETE FROM question_likes WHERE user_id = ? AND question_id = ?`, [userId, questionId]);
+    liked = false;
+  } else {
+    await safeExecute(`INSERT INTO question_likes (user_id, question_id) VALUES (?, ?)`, [userId, questionId]);
+    liked = true;
+  }
+  const countRows = await safeExecute(`SELECT COUNT(*) as total FROM question_likes WHERE question_id = ?`, [questionId]);
+  return { liked, likesCount: Number(countRows[0]?.total || 0) };
+};
