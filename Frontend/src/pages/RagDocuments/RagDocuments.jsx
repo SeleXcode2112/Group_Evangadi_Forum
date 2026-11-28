@@ -82,16 +82,27 @@ export default function RagDocuments() {
   // Upload -> send file, put new doc on top of the list
   const onUpload = async (e) => {
     e.preventDefault();
+    if (!file) {
+      setError("Please select a PDF file first.");
+      return;
+    }
+    setError("");
     setUploading(true);
     try {
       const newDoc = await uploadPdf(file);
       setDocs((p) => [fix(newDoc), ...p]);
       setFile(null);
-      fileInput.current.value = "";
-    } catch {
-      setError("Upload failed.");
+      if (fileInput.current) fileInput.current.value = "";
+    } catch (err) {
+      const serverMsg =
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        err.message ||
+        "Upload failed.";
+      setError(serverMsg);
+    } finally {
+      setUploading(false);
     }
-    setUploading(false);
   };
 
   // Delete -> remove from list only AFTER the server says OK
