@@ -865,6 +865,7 @@ export const toggleQuestionLikeService = async ({ questionHash, userId }) => {
 
   return {
     liked,
+    userLiked: liked,
     likesCount: Number(countRows[0]?.total || 0),
   };
 };
@@ -904,6 +905,7 @@ export const getQuestionLikeStatusService = async ({ questionHash, userId }) => 
 
   return {
     liked,
+    userLiked: liked,
     likesCount: Number(countRows[0]?.total || 0),
   };
 };
