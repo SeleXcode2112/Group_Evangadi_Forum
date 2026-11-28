@@ -18,6 +18,7 @@ import {
   Database,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import evangadiForumLogo from '../../assets/Logo.png';
 import styles from './Landing.module.css';
 
 export default function Landing() {
@@ -46,15 +47,16 @@ export default function Landing() {
             onClick={() => navigate('/')}
             aria-label='Evangadi Forum home'
           >
-            <span className={styles.landing__brandMark} aria-hidden>
-              <MessageSquare size={20} strokeWidth={2} />
-            </span>
-            <span className={styles.landing__brandText}>
-              <span className={styles.landing__brandName}>Evangadi Forum</span>
+            <div className={styles.landing__brandWrap}>
+              <img
+                src={evangadiForumLogo}
+                alt='Evangadi Forum Logo'
+                className={styles.landing__logoImg}
+              />
               <span className={styles.landing__brandLine}>
                 Learn together. Ask with context.
               </span>
-            </span>
+            </div>
           </button>
 
           <nav className={styles.landing__nav} aria-label='Marketing'>

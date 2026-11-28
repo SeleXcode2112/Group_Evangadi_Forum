@@ -60,8 +60,7 @@
 }
 
 .sidebar__logoImg {
-  height: 1.7rem;
-  max-height: 35px;
+  height: 1.6rem;
   width: auto;
   max-width: 100%;
   object-fit: contain;
