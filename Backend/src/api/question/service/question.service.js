@@ -4,6 +4,7 @@ import { safeExecute } from "../../../../db/config.js";
 import {
   BadRequestError,
   NotFoundError,
+  ForbiddenError,
   ServiceUnavailableError,
 } from "../../../utils/errors/index.js";
 import {
@@ -719,6 +720,91 @@ export const searchQuestionsSemanticService = async (
     .filter(Boolean);
 };
 
+/**
+ * ============================================================================
+ * TASK: Delete Question Service (Author Only)
+ * ============================================================================
+ * Deletes a question only if the authenticated user is the original author.
+ * Foreign keys with ON DELETE CASCADE automatically clean up associated
+ * answers and vector embeddings in MySQL.
+ *
+ * @param {Object} params
+ * @param {string} params.questionHash - 16-character hexadecimal hash
+ * @param {number} params.userId - Authenticated user ID
+ * @returns {Promise<{ deleted: boolean, questionHash: string }>}
+ */
+export const deleteQuestionService = async ({ questionHash, userId }) => {
+  // Step 1: Query question existence and author ID
+  const rows = await safeExecute(
+    `SELECT question_id, user_id FROM questions WHERE question_hash = ? LIMIT 1`,
+    [questionHash]
+  );
+
+  // Step 2: Handle non-existent question
+  if (!rows || rows.length === 0) {
+    throw new NotFoundError("Question not found.");
+  }
+
+  const question = rows[0];
+
+  // Step 3: Enforce strict author permission
+  if (Number(question.user_id) !== Number(userId)) {
+    throw new ForbiddenError("You do not have permission to delete this question.");
+  }
+
+  // Step 4: Perform deletion. MySQL ON DELETE CASCADE cleans up:
+  // - All associated records in `answers`
+  // - All associated records in `question_vectors`
+  await safeExecute(
+    `DELETE FROM questions WHERE question_id = ? AND user_id = ?`,
+    [question.question_id, userId]
+  );
+
+  return {
+    deleted: true,
+    questionHash,
+  };
+};
+
+/**
+ * ============================================================================
+ * TASK: Update Question Service (Author Only)
+ * ============================================================================
+ * Updates question title and content only if the authenticated user is the author.
+ */
+export const updateQuestionService = async ({ questionHash, userId, title, content }) => {
+  const rows = await safeExecute(
+    `SELECT question_id, user_id FROM questions WHERE question_hash = ? LIMIT 1`,
+    [questionHash]
+  );
+
+  if (!rows || rows.length === 0) {
+    throw new NotFoundError("Question not found.");
+  }
+
+  const question = rows[0];
+
+  // Enforce strict author permission
+  if (Number(question.user_id) !== Number(userId)) {
+    throw new ForbiddenError("You cannot modify another user's content");
+  }
+
+  await safeExecute(
+    `UPDATE questions SET title = ?, content = ? WHERE question_id = ? AND user_id = ?`,
+    [title, content, question.question_id, userId]
+  );
+
+  return {
+    questionHash,
+    title,
+    content,
+    updatedAt: new Date().toISOString(),
+  };
+};
+
+/**
+ * Helper to ensure question_likes table exists
+ */
 const ensureQuestionLikesTable = async () => {
   await safeExecute(
     `CREATE TABLE IF NOT EXISTS question_likes (
@@ -731,58 +817,93 @@ const ensureQuestionLikesTable = async () => {
   );
 };
 
-export const deleteQuestionService = async ({ questionHash, userId }) => {
-  const rows = await safeExecute(
-    `SELECT question_id, user_id FROM questions WHERE question_hash = ? LIMIT 1`,
-    [questionHash]
-  );
-  if (!rows || rows.length === 0) throw new NotFoundError("Question not found.");
-  if (Number(rows[0].user_id) !== Number(userId)) {
-    throw new ForbiddenError("You do not have permission to delete this question.");
-  }
-  await safeExecute(
-    `DELETE FROM questions WHERE question_id = ? AND user_id = ?`,
-    [rows[0].question_id, userId]
-  );
-  return { deleted: true, questionHash };
-};
-
-export const updateQuestionService = async ({ questionHash, userId, title, content }) => {
-  const rows = await safeExecute(
-    `SELECT question_id, user_id FROM questions WHERE question_hash = ? LIMIT 1`,
-    [questionHash]
-  );
-  if (!rows || rows.length === 0) throw new NotFoundError("Question not found.");
-  if (Number(rows[0].user_id) !== Number(userId)) {
-    throw new ForbiddenError("You cannot modify another user's content");
-  }
-  await safeExecute(
-    `UPDATE questions SET title = ?, content = ? WHERE question_id = ? AND user_id = ?`,
-    [title, content, rows[0].question_id, userId]
-  );
-  return { questionHash, title, content, updatedAt: new Date().toISOString() };
-};
-
+/**
+ * ============================================================================
+ * TASK: Toggle Question Like Service (Anyone can like)
+ * ============================================================================
+ * Toggles like for any authenticated user. If already liked, removes the like.
+ * If not liked, inserts the like. Returns updated like status and total count.
+ */
 export const toggleQuestionLikeService = async ({ questionHash, userId }) => {
   await ensureQuestionLikesTable();
+
   const qRows = await safeExecute(
     `SELECT question_id FROM questions WHERE question_hash = ? LIMIT 1`,
     [questionHash]
   );
-  if (!qRows || qRows.length === 0) throw new NotFoundError("Question not found.");
+
+  if (!qRows || qRows.length === 0) {
+    throw new NotFoundError("Question not found.");
+  }
+
   const questionId = qRows[0].question_id;
+
   const existing = await safeExecute(
     `SELECT 1 FROM question_likes WHERE user_id = ? AND question_id = ? LIMIT 1`,
     [userId, questionId]
   );
+
   let liked = false;
   if (existing && existing.length > 0) {
-    await safeExecute(`DELETE FROM question_likes WHERE user_id = ? AND question_id = ?`, [userId, questionId]);
+    await safeExecute(
+      `DELETE FROM question_likes WHERE user_id = ? AND question_id = ?`,
+      [userId, questionId]
+    );
     liked = false;
   } else {
-    await safeExecute(`INSERT INTO question_likes (user_id, question_id) VALUES (?, ?)`, [userId, questionId]);
+    await safeExecute(
+      `INSERT INTO question_likes (user_id, question_id) VALUES (?, ?)`,
+      [userId, questionId]
+    );
     liked = true;
   }
-  const countRows = await safeExecute(`SELECT COUNT(*) as total FROM question_likes WHERE question_id = ?`, [questionId]);
-  return { liked, likesCount: Number(countRows[0]?.total || 0) };
+
+  const countRows = await safeExecute(
+    `SELECT COUNT(*) as total FROM question_likes WHERE question_id = ?`,
+    [questionId]
+  );
+
+  return {
+    liked,
+    likesCount: Number(countRows[0]?.total || 0),
+  };
+};
+
+/**
+ * ============================================================================
+ * TASK: Get Question Like Status Service
+ * ============================================================================
+ */
+export const getQuestionLikeStatusService = async ({ questionHash, userId }) => {
+  await ensureQuestionLikesTable();
+
+  const qRows = await safeExecute(
+    `SELECT question_id FROM questions WHERE question_hash = ? LIMIT 1`,
+    [questionHash]
+  );
+
+  if (!qRows || qRows.length === 0) {
+    throw new NotFoundError("Question not found.");
+  }
+
+  const questionId = qRows[0].question_id;
+
+  const countRows = await safeExecute(
+    `SELECT COUNT(*) as total FROM question_likes WHERE question_id = ?`,
+    [questionId]
+  );
+
+  let liked = false;
+  if (userId) {
+    const existing = await safeExecute(
+      `SELECT 1 FROM question_likes WHERE user_id = ? AND question_id = ? LIMIT 1`,
+      [userId, questionId]
+    );
+    liked = Boolean(existing && existing.length > 0);
+  }
+
+  return {
+    liked,
+    likesCount: Number(countRows[0]?.total || 0),
+  };
 };
