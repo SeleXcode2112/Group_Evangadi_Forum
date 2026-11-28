@@ -91,3 +91,11 @@ const ensureAnswerLikesTable = async () => {
     []
   );
 };
+
+export const deleteAnswerService = async ({ answerId, userId }) => {
+  const rows = await safeExecute(`SELECT answer_id, user_id FROM answers WHERE answer_id = ? LIMIT 1`, [Number(answerId)]);
+  if (!rows || rows.length === 0) throw new NotFoundError("Answer not found.");
+  if (Number(rows[0].user_id) !== Number(userId)) throw new ForbiddenError("You do not have permission to delete this answer.");
+  await safeExecute(`DELETE FROM answers WHERE answer_id = ? AND user_id = ?`, [Number(answerId), userId]);
+  return { deleted: true, answerId: Number(answerId) };
+};
