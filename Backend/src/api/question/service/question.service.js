@@ -718,3 +718,15 @@ export const searchQuestionsSemanticService = async (
     })
     .filter(Boolean);
 };
+
+const ensureQuestionLikesTable = async () => {
+  await safeExecute(
+    `CREATE TABLE IF NOT EXISTS question_likes (
+      user_id INT NOT NULL,
+      question_id INT NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, question_id)
+    )`,
+    []
+  );
+};
