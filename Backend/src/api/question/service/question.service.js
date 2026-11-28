@@ -486,7 +486,7 @@ export const getSimilarQuestionsService = async ({
   const thresholdVal =
     threshold !== undefined && threshold !== null
       ? Number(threshold)
-      : Number(process.env.RECOMMEND_THRESHOLD) || 0.75;
+      : Number(process.env.RECOMMEND_THRESHOLD) || 0.7;
 
   // 1. Find source question and its vector embedding
   const sourceRows = await safeExecute(

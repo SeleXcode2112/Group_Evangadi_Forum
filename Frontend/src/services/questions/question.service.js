@@ -132,7 +132,7 @@ export const questionService = {
    * Finds conceptually related questions using AI vector cosine similarity.
    * Endpoint: GET /api/questions/search
    */
-  async searchQuestionsSemantic(query, k = 5, threshold = 0.75) {
+  async searchQuestionsSemantic(query, k = 5, threshold = 0.6) {
     const response = await apiClient.get('/api/questions/search', {
       params: { query, k, threshold },
     });

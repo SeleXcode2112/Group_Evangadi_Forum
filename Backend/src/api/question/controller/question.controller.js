@@ -224,8 +224,8 @@ export const assessAnswerAgainstQuestionController = async (req, res, next) => {
     // 1. Retrieve the 16-character hexadecimal hash from the route parameters (e.g. /:questionHash/answer-fit)
     const { questionHash } = req.params;
 
-    // 2. Extract the draft answer text from the request body (supports both answerText and answerContent keys)
-    const answerText = req.body.answerText || req.body.answerContent;
+    // 2. Extract answerText from the request body as specified in task documentation
+    const { answerText } = req.body;
 
     // 3. Invoke the AI evaluation service layer with the question hash and the draft answer text
     const data = await assessAnswerAgainstQuestionService({

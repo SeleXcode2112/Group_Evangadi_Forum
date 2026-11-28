@@ -139,6 +139,27 @@ const parseTips = (text) => {
 };
 
 /**
+ * Utility parser to safely extract and parse a JSON object from Gemini response text.
+ * Strips code fences and isolates curly braces.
+ *
+ * @param {string} text - Raw Gemini output text
+ * @returns {Object|null} - Parsed JSON object or null if invalid
+ */
+export const parseJsonObjectFromGeminiText = (text) => {
+  const cleaned = String(text ?? "")
+    .replace(/```json|```/gi, "")
+    .trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1) return null;
+  try {
+    return JSON.parse(cleaned.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+};
+
+/**
  * Asks Gemini to review a question draft and returns { tips: string[] }.
  *
  * @param {Object} draft - { title, content }
@@ -250,21 +271,9 @@ Evaluation Criteria:
   try {
     // Invoke Gemini model with timeout (30s) and automatic retry (2 attempts)
     const rawText = await askGemini(prompt);
+    const parsed = parseJsonObjectFromGeminiText(rawText);
 
-    // Sanitize the raw AI output: strip any markdown code block wrappers (e.g., ```json ... ```)
-    const cleaned = String(rawText ?? "")
-      .replace(/```json|```/gi, "")
-      .trim();
-
-    // Locate the first opening curly brace '{' and last closing curly brace '}'
-    // to extract the valid JSON object substring even if the model outputs extraneous prose
-    const start = cleaned.indexOf("{");
-    const end = cleaned.lastIndexOf("}");
-
-    if (start !== -1 && end !== -1) {
-      // Parse the JSON string into a JavaScript object
-      const parsed = JSON.parse(cleaned.slice(start, end + 1));
-
+    if (parsed) {
       // Allowed fit levels defined by task specification
       const validLevels = ["strong", "partial", "weak"];
 
@@ -273,10 +282,11 @@ Evaluation Criteria:
         ? parsed.level.toLowerCase()
         : "partial";
 
-      // Extract the feedback note, falling back to a friendly default message if empty
+      // Extract the feedback note, framed as fit/relevance under 200 chars
       const note =
-        parsed.note?.trim() ||
-        "The answer appears relevant to the discussion topic.";
+        typeof parsed.note === "string" && parsed.note.trim()
+          ? parsed.note.trim().slice(0, 200)
+          : "The answer appears relevant to the discussion topic.";
 
       // Return the standardized assessment object to the controller
       return { level, note };
