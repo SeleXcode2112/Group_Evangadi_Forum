@@ -9,7 +9,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, MessageSquare } from 'lucide-react';
+import { Plus, MessageSquare, Trash2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { questionService } from '../../services/questions/question.service';
 import { timeAgo } from '../../lib/utils';
@@ -85,6 +85,24 @@ export default function MyQuestions() {
       isMounted = false;
     };
   }, []);
+
+  const handleDeleteQuestion = async (questionHash, e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this question? All answers and associated data will be permanently removed."
+    );
+    if (!confirmed) return;
+
+    try {
+      await questionService.deleteQuestion(questionHash);
+      setMyQuestions((prev) =>
+        prev.filter((q) => (q.questionHash || q.question_hash || q.id) !== questionHash)
+      );
+    } catch (err) {
+      alert(err?.response?.data?.message || err?.response?.data?.msg || "Failed to delete question.");
+    }
+  };
 
   // --------------------------------------------------------------------------
   // TASK: T-21 - 3. UI/UX Rendering
@@ -174,8 +192,27 @@ export default function MyQuestions() {
                   <div className="myQuestions__content">
                     <div className="myQuestions__headerRow">
                       <h3 className="myQuestions__title">{question.title}</h3>
-                      {/* Ownership Badge */}
-                      <span className="myQuestions__badge">YOURS</span>
+                      {/* Ownership Badge & Delete Action */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span className="myQuestions__badge">YOURS</span>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteQuestion(targetHash, e)}
+                          title="Delete this question"
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: '#ef4444',
+                            cursor: 'pointer',
+                            padding: '4px',
+                            borderRadius: '4px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     </div>
 
                     {/* Excerpt of Question Content */}
