@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { motion as Motion } from "framer-motion";
 import { Eye, EyeOff, ArrowRight } from "lucide-react";
 import { authService } from "../../services/auth/auth.service";
 import { validatePasswordStrength } from "../../utils/passwordValidator";
 import styles from "./ResetPassword.module.css";
+import evangadiForumLogo from "../../assets/Logo.png";
 
 export default function ResetPassword() {
   const [searchParams] = useSearchParams();
@@ -70,6 +71,17 @@ export default function ResetPassword() {
 
   return (
     <div className={styles.resetPasswordPage}>
+      {/* Top Left Header Logo */}
+      <header className={styles.topHeader}>
+        <Link to="/" className={styles.topLogoLink} title="Evangadi Forum">
+          <img
+            src={evangadiForumLogo}
+            alt="Evangadi Forum Logo"
+            className={styles.topLogoImg}
+          />
+        </Link>
+      </header>
+
       <Motion.div
         className={styles.resetCard}
         initial={{ opacity: 0, y: 15 }}
