@@ -9,7 +9,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, MessageSquare, Trash2 } from 'lucide-react';
+import { Plus, MessageSquare, Trash2, Heart } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { questionService } from '../../services/questions/question.service';
 import { timeAgo } from '../../lib/utils';
@@ -43,6 +43,7 @@ export default function MyQuestions() {
   // - error: String error message or null if fetch succeeded
   // --------------------------------------------------------------------------
   const [myQuestions, setMyQuestions] = useState([]);
+  const [likes, setLikes] = useState({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -62,9 +63,31 @@ export default function MyQuestions() {
       try {
         // Query backend for only the current authenticated user's questions
         const data = await questionService.getQuestions({ mine: true });
+        const list = Array.isArray(data) ? data : (data?.questions || data?.data || []);
 
         if (isMounted) {
-          setMyQuestions(Array.isArray(data) ? data : []);
+          setMyQuestions(list);
+
+          // Fetch like status & counts for user's questions
+          const likesObj = {};
+          await Promise.all(
+            list.map(async (q) => {
+              const qHash = q.questionHash || q.question_hash || q.id;
+              try {
+                const res = await questionService.getQuestionLikes(qHash);
+                const qData = res?.data || res || {};
+                likesObj[qHash] = {
+                  count: typeof qData.likesCount === "number" ? qData.likesCount : 0,
+                  userLiked: Boolean(qData.liked ?? qData.userLiked),
+                };
+              } catch {
+                likesObj[qHash] = { count: 0, userLiked: false };
+              }
+            })
+          );
+          if (isMounted) {
+            setLikes(likesObj);
+          }
         }
       } catch (err) {
         console.error('Failed to fetch user questions:', err);
@@ -85,6 +108,36 @@ export default function MyQuestions() {
       isMounted = false;
     };
   }, []);
+
+  const handleToggleLike = async (questionHash, e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!user) return alert("Please log in to like this question.");
+
+    try {
+      const res = await questionService.likeQuestion(questionHash);
+      const data = res.data || res;
+      setLikes((prev) => {
+        const current = prev[questionHash] || { count: 0, userLiked: false };
+        const newLiked = typeof data.liked === "boolean" ? data.liked : !current.userLiked;
+        const newCount =
+          typeof data.likesCount === "number"
+            ? data.likesCount
+            : newLiked
+            ? current.count + 1
+            : Math.max(0, current.count - 1);
+        return {
+          ...prev,
+          [questionHash]: {
+            count: newCount,
+            userLiked: newLiked,
+          },
+        };
+      });
+    } catch (err) {
+      console.error("Failed to toggle question like:", err);
+    }
+  };
 
   const handleDeleteQuestion = async (questionHash, e) => {
     e.preventDefault();
@@ -218,12 +271,38 @@ export default function MyQuestions() {
                     {/* Excerpt of Question Content */}
                     <p className="myQuestions__excerpt">{question.content}</p>
 
-                    {/* Metadata Footer: Replies count, Time ago, and Author */}
+                    {/* Metadata Footer: Replies count, Like button, Time ago, and Author */}
                     <div className="myQuestions__meta">
                       <span className="myQuestions__metaReplies">
                         <MessageSquare size={13} />
                         {question.answerCount} replies
                       </span>
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleLike(targetHash, e)}
+                        title={likes[targetHash]?.userLiked ? "Unlike question" : "Like question"}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          background: 'transparent',
+                          border: 'none',
+                          color: likes[targetHash]?.userLiked ? '#ef4444' : '#6b7280',
+                          cursor: 'pointer',
+                          padding: '2px 6px',
+                          borderRadius: '4px',
+                          fontSize: '13px',
+                          fontWeight: 500,
+                          transition: 'all 0.15s ease-in-out',
+                        }}
+                      >
+                        <Heart
+                          size={13}
+                          fill={likes[targetHash]?.userLiked ? '#ef4444' : 'none'}
+                          color={likes[targetHash]?.userLiked ? '#ef4444' : 'currentColor'}
+                        />
+                        <span>{likes[targetHash]?.count || 0} likes</span>
+                      </button>
                       <span className="myQuestions__metaDot">•</span>
                       <span>{timeAgo(question.createdAt)} by You</span>
                     </div>
