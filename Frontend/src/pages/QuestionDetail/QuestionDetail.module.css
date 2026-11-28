@@ -45,19 +45,22 @@
   line-height: 1.3;
 }
 
-.question-header-row {
+.question-footer {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-  margin-bottom: 12px;
+  align-items: center;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #f3f4f6;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
-.question-header-actions {
+.question-actions {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .btn-like {
@@ -189,6 +192,15 @@
   justify-content: flex-end;
 }
 
+.answer-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid #f3f4f6;
+}
+
 .answer-actions {
   display: flex;
   align-items: center;
@@ -291,7 +303,15 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.answer-author-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .answer-author {
