@@ -730,3 +730,19 @@ const ensureQuestionLikesTable = async () => {
     []
   );
 };
+
+export const deleteQuestionService = async ({ questionHash, userId }) => {
+  const rows = await safeExecute(
+    `SELECT question_id, user_id FROM questions WHERE question_hash = ? LIMIT 1`,
+    [questionHash]
+  );
+  if (!rows || rows.length === 0) throw new NotFoundError("Question not found.");
+  if (Number(rows[0].user_id) !== Number(userId)) {
+    throw new ForbiddenError("You do not have permission to delete this question.");
+  }
+  await safeExecute(
+    `DELETE FROM questions WHERE question_id = ? AND user_id = ?`,
+    [rows[0].question_id, userId]
+  );
+  return { deleted: true, questionHash };
+};
