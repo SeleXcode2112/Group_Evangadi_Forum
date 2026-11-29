@@ -1,12 +1,29 @@
 /* --- Layout --- */
 .container {
-  max-width: 1200px;
-  margin: 30px auto;
-  padding: 24px;
+  max-width: 1240px;
+  margin: 20px auto 40px;
+  padding: 0 20px;
   color: #263238;
   display: flex; /* Creates the two columns */
-  gap: 30px;
+  gap: 28px;
   align-items: flex-start;
+}
+
+/* Back Link */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #475569;
+  text-decoration: none;
+  margin-bottom: 16px;
+  transition: color 0.15s ease;
+}
+
+.back-link:hover {
+  color: #0f172a;
 }
 
 /* Left side (Question & Answers) */
@@ -19,6 +36,90 @@
 .sidebar {
   width: 320px;
   flex-shrink: 0;
+}
+
+/* Author Avatar Header */
+.question-header-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.avatar-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #22d3ee;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.avatar-badge-answer {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background-color: #2dd4bf;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13.5px;
+  flex-shrink: 0;
+}
+
+.author-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.author-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.posted-date {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+/* Pills row on question footer (Share + Answer Count) */
+.pills-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pill-btn,
+.pill-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #475569;
+}
+
+.pill-btn {
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pill-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
 }
 
 /* --- Cards & Containers --- */

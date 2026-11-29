@@ -31,6 +31,8 @@ import {
   CheckCircle2,
   Clock,
   User,
+  ArrowLeft,
+  Share2,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { questionService } from "../../services/questions/question.service";
@@ -595,6 +597,12 @@ function QuestionDetail() {
       {/* Main Content Column: Question Header, Content & Answers            */}
       {/* ================================================================== */}
       <div className={styles["main-content"]}>
+        {/* Back to feed link */}
+        <Link to="/dashboard" className={styles["back-link"]}>
+          <ArrowLeft size={16} />
+          <span>Back to feed</span>
+        </Link>
+
         {/* Question Header Card */}
         <div className={styles.question}>
           {isEditingQuestion ? (
@@ -635,28 +643,56 @@ function QuestionDetail() {
             </div>
           ) : (
             <>
+              {/* Question Author Header (Avatar + Name + Posted Date) */}
+              <div className={styles["question-header-top"]}>
+                <div className={styles["avatar-badge"]}>
+                  {(
+                    (question.author?.firstName?.[0] || "") +
+                    (question.author?.lastName?.[0] || "")
+                  ).toUpperCase() || "AK"}
+                </div>
+                <div className={styles["author-meta"]}>
+                  <strong className={styles["author-name"]}>
+                    {question.author?.fullName ||
+                      [question.author?.firstName, question.author?.lastName]
+                        .filter(Boolean)
+                        .join(" ") ||
+                      "Community Member"}
+                  </strong>
+                  <span className={styles["posted-date"]}>
+                    Posted {timeAgo(question.createdAt)}
+                  </span>
+                </div>
+              </div>
+
               <h1 className={styles.title}>{question.title}</h1>
               <div className={styles.description}>
                 <MarkdownContent>{question.content}</MarkdownContent>
               </div>
 
-              {/* Bottom Footer: Author info on left, Like & Edit/Delete on right */}
+              {/* Bottom Footer: Share & Answer Count pills on left, Actions & Likes on right */}
               <div className={styles["question-footer"]}>
-                <div className={styles.author}>
-                  <User size={15} />
-                  <span>
-                    Asked by{" "}
-                    <strong>
-                      {question.author?.fullName ||
-                        [question.author?.firstName, question.author?.lastName]
-                          .filter(Boolean)
-                          .join(" ") ||
-                        "Anonymous"}
-                    </strong>
-                  </span>
-                  <span>•</span>
-                  <Clock size={14} />
-                  <span>{timeAgo(question.createdAt)}</span>
+                <div className={styles["pills-group"]}>
+                  <button
+                    type="button"
+                    className={styles["pill-btn"]}
+                    onClick={() => {
+                      if (navigator.clipboard) {
+                        navigator.clipboard.writeText(window.location.href);
+                        alert("Question link copied to clipboard!");
+                      }
+                    }}
+                    title="Share this question"
+                  >
+                    <Share2 size={14} />
+                    <span>Share</span>
+                  </button>
+                  <div className={styles["pill-count"]}>
+                    <MessageSquare size={14} />
+                    <span>
+                      {answers.length} {answers.length === 1 ? "Answer" : "Answers"}
+                    </span>
+                  </div>
                 </div>
 
                 <div className={styles["question-actions"]}>
@@ -825,16 +861,24 @@ function QuestionDetail() {
               <div className={styles.answer} key={answerId}>
                 <div className={styles["answer-header"]}>
                   <div className={styles["answer-author-info"]}>
-                    <span className={styles["answer-author"]}>
-                      {item.author?.fullName ||
-                        [item.author?.firstName, item.author?.lastName]
-                          .filter(Boolean)
-                          .join(" ") ||
-                        "Community Member"}
-                    </span>
-                    <span className={styles["answer-date"]}>
-                      {timeAgo(item.createdAt)}
-                    </span>
+                    <div className={styles["avatar-badge-answer"]}>
+                      {(
+                        (item.author?.firstName?.[0] || "") +
+                        (item.author?.lastName?.[0] || "")
+                      ).toUpperCase() || "NU"}
+                    </div>
+                    <div className={styles["author-meta"]}>
+                      <span className={styles["answer-author"]}>
+                        {item.author?.fullName ||
+                          [item.author?.firstName, item.author?.lastName]
+                            .filter(Boolean)
+                            .join(" ") ||
+                          "Community Member"}
+                      </span>
+                      <span className={styles["answer-date"]}>
+                        {timeAgo(item.createdAt)}
+                      </span>
+                    </div>
                   </div>
 
                   {/* Top Action Buttons: Like, Edit, Delete */}
