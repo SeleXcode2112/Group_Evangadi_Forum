@@ -1,5 +1,5 @@
 /*
- * front -end  task 234and 25  rag document pade by robel
+ * front -end  task 24 and 25  rag document page by robel
  *
  * RAG Documents API service: wraps all backend endpoints for listing,
  * uploading, deleting, previewing, searching, and querying user PDFs.
@@ -18,24 +18,11 @@ export async function uploadPdf(file) {
   // Append the PDF binary under the "file" field expected by Multer
   formData.append("file", file);
 
-  let res;
-  try {
-    // Primary upload route implemented on the backend
-    res = await apiClient.post("/api/rag/documents/upload", formData, {
-      headers: { "Content-Type": "multipart/form-data" },
-      timeout: 120000,
-    });
-  } catch (err) {
-    // Fallback to RESTful /api/rag/documents if /upload route is absent
-    if (err.response?.status === 404) {
-      res = await apiClient.post("/api/rag/documents", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-        timeout: 120000,
-      });
-    } else {
-      throw err;
-    }
-  }
+  // Upload route (matches task T-22)
+  const res = await apiClient.post("/api/rag/documents", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+    timeout: 120000,
+  });
 
   const doc = res.data?.data || res.data?.document || res.data;
   const docId = doc?.document_id ?? doc?.id;
@@ -89,8 +76,3 @@ export async function fetchPdfObjectUrl(documentId) {
       : new Blob([res.data], { type: "application/pdf" });
   return URL.createObjectURL(blob);
 }
-
-/*
- * front -end  task 234and 25  rag document pade by robel
- */
-
