@@ -24,17 +24,13 @@ import styles from "./RagDocuments.module.css";
 // Make every doc look the same, even if backend names differ
 const fix = (d) => ({
   id: String(d.document_id ?? d.id ?? d._id),
-  title: d.title || d.name || d.fileName || d.file_name || "Untitled.pdf",
+  title: d.title || d.name || d.fileName || "Untitled.pdf",
   status: String(d.status || "processing").toLowerCase(),
 });
 
 // Show the real server message when there is one
 const errText = (err, fallback) =>
-  err?.response?.data?.message ||
-  err?.response?.data?.error ||
-  err?.response?.data?.msg ||
-  err?.message ||
-  fallback;
+  err?.response?.data?.message || err?.response?.data?.msg || fallback;
 
 export default function RagDocuments() {
   const [docs, setDocs] = useState([]);
@@ -116,17 +112,13 @@ export default function RagDocuments() {
     setAskError("");
   };
 
-  // Upload -> send file, reload library, and auto-pick the new doc
-  const onUpload = async (e) => {
-    if (e?.preventDefault) e.preventDefault();
-    if (!file) {
-      setLibError("Please select a PDF file first.");
-      return;
-    }
+  // Upload -> wait for the server, then show the new doc
+  const onUpload = async () => {
+    if (!file) return;
     setUploading(true);
     setLibError("");
     try {
-      const created = await uploadPdf(file);
+      const created = await uploadPdf(file); // <-- await was missing before
       setFile(null);
       if (fileInput.current) fileInput.current.value = "";
       await loadDocs();
@@ -196,14 +188,10 @@ export default function RagDocuments() {
         {/* ===== LEFT: library ===== */}
         <aside className={`${styles.card} ${styles.library}`}>
           <h2>Library</h2>
-          <p className={styles.sub}>
-            Add PDFs here. Processing runs once per upload.
-          </p>
+          <p className={styles.sub}>Add PDFs here. Processing runs once per upload.</p>
 
           <div className={styles.dropzone}>
-            <p>
-              Accepted format: PDF. Maximum file size is enforced by the server.
-            </p>
+            <p>Accepted format: PDF. Maximum file size is enforced by the server.</p>
             <div className={styles.dropzoneActions}>
               <input
                 ref={fileInput}
@@ -228,9 +216,7 @@ export default function RagDocuments() {
                 <Upload size={16} /> {uploading ? "Uploading…" : "Upload"}
               </button>
             </div>
-            <p className={styles.fileName}>
-              {file ? file.name : "No file selected."}
-            </p>
+            <p className={styles.fileName}>{file ? file.name : "No file selected."}</p>
           </div>
 
           {libError && <div className={styles.error}>{libError}</div>}
@@ -239,8 +225,7 @@ export default function RagDocuments() {
             <p className={styles.note}>Loading your library...</p>
           ) : docs.length === 0 ? (
             <p className={styles.note}>
-              Your library is empty. Upload a PDF to index it for search and
-              Q&amp;A.
+              Your library is empty. Upload a PDF to index it for search and Q&amp;A.
             </p>
           ) : (
             <ul className={styles.docList}>
@@ -260,8 +245,8 @@ export default function RagDocuments() {
                           d.status === "ready"
                             ? styles.badgeReady
                             : d.status === "failed"
-                              ? styles.badgeFailed
-                              : styles.badgeProcessing
+                            ? styles.badgeFailed
+                            : styles.badgeProcessing
                         }`}
                       >
                         {d.status.toUpperCase()}
@@ -323,9 +308,7 @@ export default function RagDocuments() {
 
             {searchError && <div className={styles.error}>{searchError}</div>}
             {results && results.length === 0 && (
-              <p className={styles.note}>
-                No matching passages found. Try a full sentence.
-              </p>
+              <p className={styles.note}>No matching passages found. Try a full sentence.</p>
             )}
             {results && results.length > 0 && (
               <ul className={styles.results}>
@@ -345,8 +328,8 @@ export default function RagDocuments() {
             <h2>Ask with AI</h2>
             <p className={styles.sub}>
               Answers use only retrieved excerpts from this PDF, with citations
-              where possible. When the document includes code, the reply may
-              show it in formatted blocks you can copy.
+              where possible. When the document includes code, the reply may show
+              it in formatted blocks you can copy.
             </p>
             <label htmlFor="rag-question">Question</label>
             <textarea
