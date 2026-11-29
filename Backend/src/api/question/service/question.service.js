@@ -22,7 +22,7 @@ import { LIST_QUESTIONS_MAX_LIMIT } from "../validations/question.validation.js"
  * for the Question module.
  *
  * Implemented Tasks:
- * - T-09: Create Question & Auto-Embed (POST /api/questions) 
+ * - T-09: Create Question & Auto-Embed (POST /api/questions)
  * - T-10: List Questions (GET /api/questions) with filtering & pagination
  * - T-10: Get Single Question Details (GET /api/questions/:questionHash)
  * - T-11: Find Similar Questions (GET /api/questions/:questionHash/similar)
@@ -495,7 +495,7 @@ export const getSimilarQuestionsService = async ({
      FROM questions q
      LEFT JOIN question_vectors qv ON q.question_id = qv.question_id
      WHERE q.question_hash = ? LIMIT 1`,
-    [questionHash]
+    [questionHash],
   );
 
   if (!sourceRows || sourceRows.length === 0) {
@@ -513,7 +513,7 @@ export const getSimilarQuestionsService = async ({
   const others = await safeExecute(
     `SELECT question_id, embedding FROM question_vectors
      WHERE question_id != ? AND (status = 'ready' OR status IS NULL)`,
-    [source.question_id]
+    [source.question_id],
   );
 
   // 3. Compute cosine similarity score for each candidate
@@ -522,7 +522,7 @@ export const getSimilarQuestionsService = async ({
       id: r.question_id,
       score: cosineSimilarity(srcVec, toVectorArray(r.embedding)),
     }))
-    .filter((r) => r.score >= thresholdVal)
+    .filter((r) => r.score >= thresholdVal)//0.75
     .sort((a, b) => b.score - a.score)
     .slice(0, kVal);
 
@@ -560,11 +560,11 @@ export const getSimilarQuestionsService = async ({
      LEFT JOIN answers a ON q.question_id = a.question_id
      WHERE q.question_id IN (${placeholders})
      GROUP BY q.question_id, u.user_id`,
-    ids
+    ids,
   );
 
   const lookup = Object.fromEntries(
-    hydratedRows.map((r) => [r.question_id, r])
+    hydratedRows.map((r) => [r.question_id, r]),
   );
 
   const data = scored
@@ -584,7 +584,7 @@ export const getSimilarQuestionsService = async ({
           firstName: r.first_name,
           lastName: r.last_name,
         },
-        score: Number(score.toFixed(3)),
+        score: Number(score.toFixed(2)),
       };
     })
     .filter(Boolean);
@@ -627,7 +627,7 @@ export const searchEmbedText = async (text) => {
   } catch (error) {
     console.error("Gemini embedding failed:", error.message);
     throw new ServiceUnavailableError(
-      "Could not understand the search text right now. Please try again."
+      "Could not understand the search text right now. Please try again.",
     );
   }
 };
@@ -648,7 +648,7 @@ export const searchCosineScore = (a, b) => cosineSimilarity(a, b);
 export const searchQuestionsSemanticService = async (
   queryText,
   k = 5,
-  threshold = 0.75
+  threshold = 0.75,
 ) => {
   // 1. Generate vector embedding for the input query
   const queryVector = await searchEmbedText(queryText);
@@ -656,7 +656,7 @@ export const searchQuestionsSemanticService = async (
   // 2. Retrieve all active question embeddings from the database
   const savedVectors = await safeExecute(
     `SELECT question_id, embedding FROM question_vectors WHERE status = 'ready'`,
-    []
+    [],
   );
 
   // 3. Score every saved question using cosine similarity
@@ -688,12 +688,10 @@ export const searchQuestionsSemanticService = async (
      FROM questions q
      JOIN users u ON u.user_id = q.user_id
      WHERE q.question_id IN (${marks})`,
-    questionIds
+    questionIds,
   );
 
-  const lookup = Object.fromEntries(
-    details.map((d) => [d.question_id, d])
-  );
+  const lookup = Object.fromEntries(details.map((d) => [d.question_id, d]));
 
   // 6. Format and assemble results
   return best

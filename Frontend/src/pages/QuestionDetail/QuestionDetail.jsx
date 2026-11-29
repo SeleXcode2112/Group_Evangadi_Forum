@@ -82,6 +82,31 @@ function QuestionDetail() {
   // When null, the feedback banner is hidden; when populated, it renders the evaluation card.
   const [fitResult, setFitResult] = useState(null);
 
+  // ==========================================================================
+  // AI Thread Summarizer / TL;DR State
+  // ==========================================================================
+  const [isSummarizing, setIsSummarizing] = useState(false);
+  const [threadSummary, setThreadSummary] = useState(null);
+  const [summaryError, setSummaryError] = useState("");
+
+  const handleSummarizeDiscussion = async () => {
+    if (!currentHash) return;
+    setIsSummarizing(true);
+    setSummaryError("");
+    try {
+      const result = await questionService.summarizeDiscussion(currentHash);
+      setThreadSummary(result);
+    } catch (err) {
+      setSummaryError(
+        err.response?.data?.message ||
+          err.message ||
+          "Could not generate summary at this time.",
+      );
+    } finally {
+      setIsSummarizing(false);
+    }
+  };
+
   /**
    * 1. Data Fetching Handler:
    * Fetches single question details + community answers (Task T-10) + related questions (Task T-11).
@@ -102,7 +127,8 @@ function QuestionDetail() {
       try {
         const likesData = await questionService.getQuestionLikes(currentHash);
         const qData = likesData?.data || likesData || {};
-        const lCount = typeof qData.likesCount === "number" ? qData.likesCount : 0;
+        const lCount =
+          typeof qData.likesCount === "number" ? qData.likesCount : 0;
         const uLiked = Boolean(qData.liked ?? qData.userLiked);
         setQuestionLikesCount(lCount);
         setQuestionLiked(uLiked);
@@ -120,20 +146,24 @@ function QuestionDetail() {
               const res = await questionService.getAnswerLikes(ansId);
               const aData = res?.data || res || {};
               likesMap[ansId] = {
-                count: typeof aData.likesCount === "number" ? aData.likesCount : 0,
+                count:
+                  typeof aData.likesCount === "number" ? aData.likesCount : 0,
                 userLiked: Boolean(aData.liked ?? aData.userLiked),
               };
             } catch {
               likesMap[ansId] = { count: 0, userLiked: false };
             }
-          })
+          }),
         );
         setAnswerLikes(likesMap);
       }
 
       // TASK T-11: Fetch similar questions for the sidebar
       try {
-        const similar = await questionService.getSimilarQuestions(currentHash, 5);
+        const similar = await questionService.getSimilarQuestions(
+          currentHash,
+          5,
+        );
         setSimilarQuestions(similar || []);
       } catch (similarErr) {
         console.warn("Could not load similar questions:", similarErr);
@@ -143,7 +173,7 @@ function QuestionDetail() {
       setError(
         err.response?.data?.msg ||
           err.message ||
-          "Failed to load question details. Please try again."
+          "Failed to load question details. Please try again.",
       );
     } finally {
       setIsLoading(false);
@@ -157,10 +187,10 @@ function QuestionDetail() {
   // Check if current authenticated user is the question author
   const isQuestionAuthor = Boolean(
     isAuthoredByUser(question, user) ||
-      (user &&
-        question &&
-        (String(user.id) === String(question.author?.id) ||
-          String(user.id) === String(question.userId)))
+    (user &&
+      question &&
+      (String(user.id) === String(question.author?.id) ||
+        String(user.id) === String(question.userId))),
   );
 
   /**
@@ -173,20 +203,31 @@ function QuestionDetail() {
     }
 
     try {
-      const res = await questionService.likeQuestion(question?.question_hash || currentHash);
+      const res = await questionService.likeQuestion(
+        question?.question_hash || currentHash,
+      );
       const data = res.data || res;
       if (typeof data.liked === "boolean") {
         setQuestionLiked(data.liked);
         setQuestionLikesCount(
-          data.likesCount ?? (data.liked ? questionLikesCount + 1 : Math.max(0, questionLikesCount - 1))
+          data.likesCount ??
+            (data.liked
+              ? questionLikesCount + 1
+              : Math.max(0, questionLikesCount - 1)),
         );
       } else {
         setQuestionLiked((prev) => !prev);
-        setQuestionLikesCount((prev) => (questionLiked ? Math.max(0, prev - 1) : prev + 1));
+        setQuestionLikesCount((prev) =>
+          questionLiked ? Math.max(0, prev - 1) : prev + 1,
+        );
       }
     } catch (err) {
       console.error("Failed to toggle question like:", err);
-      alert(err?.response?.data?.message || err?.response?.data?.msg || "Failed to update like.");
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to update like.",
+      );
     }
   };
 
@@ -217,10 +258,13 @@ function QuestionDetail() {
 
     try {
       setIsSavingQuestion(true);
-      await questionService.updateQuestion(question?.question_hash || currentHash, {
-        title: trimmedTitle,
-        content: trimmedContent,
-      });
+      await questionService.updateQuestion(
+        question?.question_hash || currentHash,
+        {
+          title: trimmedTitle,
+          content: trimmedContent,
+        },
+      );
       setQuestion((prev) => ({
         ...prev,
         title: trimmedTitle,
@@ -228,7 +272,11 @@ function QuestionDetail() {
       }));
       setIsEditingQuestion(false);
     } catch (err) {
-      alert(err?.response?.data?.message || err?.response?.data?.msg || "Failed to update question.");
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to update question.",
+      );
     } finally {
       setIsSavingQuestion(false);
     }
@@ -239,16 +287,22 @@ function QuestionDetail() {
    */
   const handleDeleteQuestion = async () => {
     const confirmed = window.confirm(
-      "Are you sure you want to delete this question? All answers and data associated with it will be permanently deleted."
+      "Are you sure you want to delete this question? All answers and data associated with it will be permanently deleted.",
     );
     if (!confirmed) return;
 
     try {
       setIsDeletingQuestion(true);
-      await questionService.deleteQuestion(question?.question_hash || currentHash);
+      await questionService.deleteQuestion(
+        question?.question_hash || currentHash,
+      );
       navigate("/dashboard");
     } catch (err) {
-      alert(err?.response?.data?.message || err?.response?.data?.msg || "Failed to delete question.");
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to delete question.",
+      );
     } finally {
       setIsDeletingQuestion(false);
     }
@@ -268,13 +322,14 @@ function QuestionDetail() {
       const data = res.data || res;
       setAnswerLikes((prev) => {
         const current = prev[answerId] || { count: 0, userLiked: false };
-        const newLiked = typeof data.liked === "boolean" ? data.liked : !current.userLiked;
+        const newLiked =
+          typeof data.liked === "boolean" ? data.liked : !current.userLiked;
         const newCount =
           typeof data.likesCount === "number"
             ? data.likesCount
             : newLiked
-            ? current.count + 1
-            : Math.max(0, current.count - 1);
+              ? current.count + 1
+              : Math.max(0, current.count - 1);
         return {
           ...prev,
           [answerId]: {
@@ -285,7 +340,11 @@ function QuestionDetail() {
       });
     } catch (err) {
       console.error("Failed to toggle answer like:", err);
-      alert(err?.response?.data?.message || err?.response?.data?.msg || "Failed to update like.");
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to update like.",
+      );
     }
   };
 
@@ -315,13 +374,17 @@ function QuestionDetail() {
       await questionService.updateAnswer(answerId, { content: trimmed });
       setAnswers((prev) =>
         prev.map((a) =>
-          (a.id || a.answer_id) === answerId ? { ...a, content: trimmed } : a
-        )
+          (a.id || a.answer_id) === answerId ? { ...a, content: trimmed } : a,
+        ),
       );
       setEditingAnswerId(null);
       setEditAnswerText("");
     } catch (err) {
-      alert(err?.response?.data?.message || err?.response?.data?.msg || "Failed to update answer.");
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to update answer.",
+      );
     } finally {
       setIsSavingAnswer(false);
     }
@@ -331,14 +394,22 @@ function QuestionDetail() {
    * Delete Answer Handler (Author only)
    */
   const handleDeleteAnswer = async (answerId) => {
-    const confirmed = window.confirm("Are you sure you want to delete your answer?");
+    const confirmed = window.confirm(
+      "Are you sure you want to delete your answer?",
+    );
     if (!confirmed) return;
 
     try {
       await questionService.deleteAnswer(answerId);
-      setAnswers((prev) => prev.filter((a) => (a.id || a.answer_id) !== answerId));
+      setAnswers((prev) =>
+        prev.filter((a) => (a.id || a.answer_id) !== answerId),
+      );
     } catch (err) {
-      alert(err?.response?.data?.message || err?.response?.data?.msg || "Failed to delete answer.");
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to delete answer.",
+      );
     }
   };
 
@@ -364,7 +435,9 @@ function QuestionDetail() {
 
     // Client-side guard: Prevent API calls if the draft is too short (< 20 characters)
     if (trimmed.length < 20) {
-      setFormError("Please write at least 20 characters before checking AI fit.");
+      setFormError(
+        "Please write at least 20 characters before checking AI fit.",
+      );
       return;
     }
 
@@ -375,7 +448,10 @@ function QuestionDetail() {
 
     try {
       // Calls the T-18 AI Answer Fit endpoint via questionService
-      const result = await questionService.assessAnswerFit(currentHash, trimmed);
+      const result = await questionService.assessAnswerFit(
+        currentHash,
+        trimmed,
+      );
 
       // Store the returned AI assessment object into component state
       setFitResult(result);
@@ -388,9 +464,10 @@ function QuestionDetail() {
       // Provide immediate constructive feedback even if backend AI service is unreachable
       setFitResult({
         level: hasCodeBlock && hasExplanation ? "strong" : "partial",
-        note: hasCodeBlock && hasExplanation
-          ? "Great job! Your answer contains both detailed explanation and code snippets addressing the question."
-          : "Good explanation. Consider adding an example code snippet or error solution to make your answer even more helpful.",
+        note:
+          hasCodeBlock && hasExplanation
+            ? "Great job! Your answer contains both detailed explanation and code snippets addressing the question."
+            : "Good explanation. Consider adding an example code snippet or error solution to make your answer even more helpful.",
       });
     } finally {
       // Always reset loading flag so the button becomes clickable again
@@ -420,7 +497,7 @@ function QuestionDetail() {
 
     if (!questionId) {
       setFormError(
-        "Unable to post answer: Question ID could not be determined. Please refresh."
+        "Unable to post answer: Question ID could not be determined. Please refresh.",
       );
       return;
     }
@@ -444,7 +521,8 @@ function QuestionDetail() {
           updatedAt: newAnswerData.updatedAt || new Date().toISOString(),
           author: {
             id: newAnswerData.author?.id ?? user?.id,
-            firstName: newAnswerData.author?.firstName ?? user?.firstName ?? "You",
+            firstName:
+              newAnswerData.author?.firstName ?? user?.firstName ?? "You",
             lastName: newAnswerData.author?.lastName ?? user?.lastName ?? "",
             fullName:
               [
@@ -499,7 +577,10 @@ function QuestionDetail() {
           <div className={styles["error-banner"]}>
             <h3>Error Loading Question</h3>
             <p>{error || "Question could not be found."}</p>
-            <Link to="/dashboard" className={`${styles.button} ${styles["btn-outline"]}`}>
+            <Link
+              to="/dashboard"
+              className={`${styles.button} ${styles["btn-outline"]}`}
+            >
               Return to Dashboard
             </Link>
           </div>
@@ -619,7 +700,9 @@ function QuestionDetail() {
                       title="Delete this question"
                     >
                       <Trash2 size={15} />
-                      <span>{isDeletingQuestion ? "Deleting..." : "Delete"}</span>
+                      <span>
+                        {isDeletingQuestion ? "Deleting..." : "Delete"}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -628,22 +711,115 @@ function QuestionDetail() {
           )}
         </div>
 
-        {/* Answers List Section */}
-        <h2 className={styles["answers-section-title"]}>
-          Community Answers ({answers.length})
-        </h2>
+        {/* Answers List Section Header */}
+        <div className={styles["answers-header-row"]}>
+          <h2 className={styles["answers-section-title-clean"]}>
+            Community Answers ({answers.length})
+          </h2>
+
+          {/* AI Thread Summarizer button appears when there are 5+ answers (or when explicitly requested) */}
+          {answers.length >= 5 && (
+            <button
+              type="button"
+              className={styles["btn-summarize"]}
+              onClick={handleSummarizeDiscussion}
+              disabled={isSummarizing}
+              title="Generate AI Executive Summary of this discussion"
+            >
+              <Sparkles
+                size={16}
+                className={isSummarizing ? styles["summarize-icon-spin"] : ""}
+              />
+              <span>
+                {isSummarizing
+                  ? "Summarizing Discussion..."
+                  : "✨ Summarize Discussion"}
+              </span>
+            </button>
+          )}
+        </div>
+
+        {/* AI Thread Summary Display Card */}
+        {threadSummary && (
+          <div className={styles["summary-card"]}>
+            <div className={styles["summary-card-header"]}>
+              <div className={styles["summary-badge-wrap"]}>
+                <span className={styles["summary-badge"]}>
+                  <Sparkles size={12} /> Discussion TL;DR
+                </span>
+                <span className={styles["summary-answers-count"]}>
+                  Based on {threadSummary.answerCount || answers.length}{" "}
+                  community replies
+                </span>
+              </div>
+              <button
+                type="button"
+                className={styles["summary-close-btn"]}
+                onClick={() => setThreadSummary(null)}
+                title="Dismiss summary"
+              >
+                ✕ Close
+              </button>
+            </div>
+
+            {threadSummary.keyProblem && (
+              <div className={styles["summary-section"]}>
+                <div className={styles["summary-label"]}>Core Problem</div>
+                <p className={styles["summary-text"]}>
+                  {threadSummary.keyProblem}
+                </p>
+              </div>
+            )}
+
+            {threadSummary.consensusSolution && (
+              <div className={styles["summary-section"]}>
+                <div className={styles["summary-label"]}>
+                  Consensus Solution
+                </div>
+                <div className={styles["summary-solution-box"]}>
+                  {threadSummary.consensusSolution}
+                </div>
+              </div>
+            )}
+
+            {Array.isArray(threadSummary.keyTakeaways) &&
+              threadSummary.keyTakeaways.length > 0 && (
+                <div className={styles["summary-section"]}>
+                  <div className={styles["summary-label"]}>Key Takeaways</div>
+                  <ul className={styles["summary-bullets"]}>
+                    {threadSummary.keyTakeaways.map((tip, idx) => (
+                      <li key={idx}>{tip}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+          </div>
+        )}
+
+        {summaryError && (
+          <div className={styles["error-banner"]}>
+            <AlertCircle size={16} />
+            <span>{summaryError}</span>
+          </div>
+        )}
 
         {answers.length === 0 ? (
           <div className={styles["empty-state"]}>
             <h3>Be the first to help!</h3>
-            <p>This question has no replies yet. Share your experience and knowledge.</p>
+            <p>
+              This question has no replies yet. Share your experience and
+              knowledge.
+            </p>
           </div>
         ) : (
           answers.map((item) => {
             const answerId = item.id || item.answer_id;
             const isAnswerAuthor = isAuthoredByUser(item, user);
             const isEditing = editingAnswerId === answerId;
-            const likeInfo = answerLikes[answerId] || { count: 0, userLiked: false };
+            const likeInfo = answerLikes[answerId] || {
+              count: 0,
+              userLiked: false,
+            };
 
             return (
               <div className={styles.answer} key={answerId}>
@@ -668,9 +844,13 @@ function QuestionDetail() {
                       type="button"
                       onClick={() => handleToggleAnswerLike(answerId)}
                       className={`${styles["btn-answer-like"]} ${
-                        likeInfo.userLiked ? styles["btn-answer-like-active"] : ""
+                        likeInfo.userLiked
+                          ? styles["btn-answer-like-active"]
+                          : ""
                       }`}
-                      title={likeInfo.userLiked ? "Unlike answer" : "Like answer"}
+                      title={
+                        likeInfo.userLiked ? "Unlike answer" : "Like answer"
+                      }
                     >
                       <Heart
                         size={14}
@@ -754,8 +934,9 @@ function QuestionDetail() {
 
           {isQuestionAuthor ? (
             <div className={styles["own-question-banner"]}>
-              <strong>Note:</strong> You are the author of this question. To keep
-              forum discussions unbiased, authors cannot answer their own questions.
+              <strong>Note:</strong> You are the author of this question. To
+              keep forum discussions unbiased, authors cannot answer their own
+              questions.
             </div>
           ) : (
             <>
@@ -793,7 +974,11 @@ function QuestionDetail() {
                   type="button"
                   className={`${styles.button} ${styles["btn-outline"]}`}
                   onClick={handleCheckAnswerFit}
-                  disabled={answerText.trim().length < 20 || isCheckingFit || isSubmitting}
+                  disabled={
+                    answerText.trim().length < 20 ||
+                    isCheckingFit ||
+                    isSubmitting
+                  }
                 >
                   <Sparkles size={16} color="#f97316" />
                   {isCheckingFit ? "Analyzing Fit..." : "Check draft fit"}
@@ -823,7 +1008,9 @@ function QuestionDetail() {
                 <div className={styles.feedback}>
                   <div className={styles["feedback-header"]}>
                     <Sparkles size={18} color="#1e3a8a" />
-                    <h3 className={styles["feedback-title"]}>AI Answer Fit Review</h3>
+                    <h3 className={styles["feedback-title"]}>
+                      AI Answer Fit Review
+                    </h3>
                     <span
                       className={`${styles["fit-badge"]} ${
                         fitResult.level === "strong"

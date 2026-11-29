@@ -535,3 +535,59 @@
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
+
+/* Forgot Password Link below password input */
+.auth__forgotRow {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.25rem;
+}
+
+.auth__forgotLink {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: var(--text-sm);
+  color: var(--primary);
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: var(--font-medium);
+  transition: color var(--transition-fast);
+}
+
+.auth__forgotLink:hover {
+  color: var(--primary-container);
+  text-decoration: underline;
+}
+
+.auth__forgotLink:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Reset Password Success Card (matching UI Image 2) */
+.auth__resetSuccessContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  margin: 1.5rem 0;
+}
+
+.auth__resetSuccessCard {
+  padding: 1.5rem;
+  background-color: #f0fdf4;
+  border: 1px solid #86efac;
+  border-radius: var(--radius-lg);
+  color: #065f46;
+  font-size: var(--text-base);
+  line-height: 1.6;
+  text-align: left;
+}
+
+.auth__resetFooterLinks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  width: 100%;
+}

@@ -15,6 +15,7 @@ import {
 import {
   assessAnswerAgainstQuestionService,
   generateQuestionDraftCoachService,
+  summarizeThreadService,
 } from "../service/geminiTextCoach.service.js";
 
 /**
@@ -344,6 +345,27 @@ export const getQuestionLikeStatusController = async (req, res, next) => {
     res.status(StatusCodes.OK).json({
       success: true,
       data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * ============================================================================
+ * AI Thread Summarizer / TL;DR Controller
+ * Endpoint: POST /api/questions/:questionHash/summarize
+ * ============================================================================
+ */
+export const summarizeThreadController = async (req, res, next) => {
+  try {
+    const { questionHash } = req.params;
+    const summary = await summarizeThreadService({ questionHash });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Discussion thread summarized successfully.",
+      data: summary,
     });
   } catch (error) {
     next(error);

@@ -312,3 +312,105 @@ Evaluation Criteria:
     };
   }
 };
+
+/**
+ * ============================================================================
+ * AI Thread Summarizer / TL;DR Service
+ * ============================================================================
+ * Takes the question title/content and all community replies, prompts Gemini
+ * to produce a structured, high-signal summary:
+ * - keyProblem: 1 concise sentence of the core blocker
+ * - consensusSolution: The primary agreed-upon fix or solution
+ * - keyTakeaways: 2-3 bullet takeaways for quick reading
+ * - answerCount: number of answers summarized
+ */
+export const summarizeThreadService = async ({ questionHash }) => {
+  // 1. Fetch question from DB
+  const [questionRow] = await safeExecute(
+    `SELECT question_id, title, content FROM questions WHERE question_hash = ? LIMIT 1`,
+    [questionHash]
+  );
+
+  if (!questionRow) {
+    throw new NotFoundError("Question not found");
+  }
+
+  // 2. Fetch all community answers for this question
+  const answers = await safeExecute(
+    `SELECT a.answer_id, a.content, u.first_name, u.last_name, a.created_at
+     FROM answers a
+     LEFT JOIN users u ON a.user_id = u.user_id
+     WHERE a.question_id = ?
+     ORDER BY a.created_at ASC`,
+    [questionRow.question_id]
+  );
+
+  if (!answers || answers.length === 0) {
+    return {
+      questionTitle: questionRow.title,
+      answerCount: 0,
+      summary: "This discussion has no community answers yet to summarize.",
+      keyTakeaways: [],
+      consensusSolution: null,
+    };
+  }
+
+  // Format question and answers with boundary delimiters
+  const formattedAnswers = answers
+    .map((ans, idx) => {
+      const author = [ans.first_name, ans.last_name].filter(Boolean).join(" ") || `Contributor #${idx + 1}`;
+      return `Answer [${idx + 1}] by ${author}:\n${ans.content}`;
+    })
+    .join("\n\n---\n\n");
+
+  const prompt = `You are an expert technical forum assistant summarizing a programming discussion thread for learners.
+Read the QUESTION and all community ANSWERS below, then generate a high-signal valuble executive summary (TL;DR) in valid JSON format.
+
+<<<QUESTION
+Title: ${questionRow.title}
+Problem Details: ${questionRow.content}
+QUESTION>>>
+
+<<<COMMUNITY_ANSWERS (${answers.length} replies)
+${formattedAnswers}
+COMMUNITY_ANSWERS>>>
+
+Respond with ONLY a raw JSON object (no markdown fences, no backticks, no comments) matching this schema:
+{
+  "keyProblem": "1 concise sentence stating the core technical problem.",
+  "consensusSolution": "The primary consensus fix or recommended solution from the answers.",
+  "keyTakeaways": [
+    "Key actionable takeaway 1",
+    "Key actionable takeaway 2",
+    "Key actionable takeaway 3"
+  ]
+}`;
+
+  try {
+    const rawText = await askGemini(prompt);
+    const parsed = parseJsonObjectFromGeminiText(rawText);
+
+    if (parsed) {
+      return {
+        questionTitle: questionRow.title,
+        answerCount: answers.length,
+        keyProblem: parsed.keyProblem || questionRow.title,
+        consensusSolution: parsed.consensusSolution || "Check the community replies below for various suggestions.",
+        keyTakeaways: Array.isArray(parsed.keyTakeaways) ? parsed.keyTakeaways : [],
+      };
+    }
+
+    return {
+      questionTitle: questionRow.title,
+      answerCount: answers.length,
+      keyProblem: questionRow.title,
+      consensusSolution: "Review top answers for technical guidance.",
+      keyTakeaways: ["Multiple approaches suggested by community members."],
+    };
+  } catch (error) {
+    console.error("summarizeThreadService error:", error);
+    throw new ServiceUnavailableError(
+      "AI Summarizer is temporarily unavailable. Please try again shortly."
+    );
+  }
+};

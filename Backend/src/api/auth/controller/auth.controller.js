@@ -1,5 +1,10 @@
 import { StatusCodes } from 'http-status-codes';
-import { registerService, loginService } from '../service/auth.service.js';
+import {
+  registerService,
+  loginService,
+  forgotPasswordService,
+  resetPasswordService,
+} from '../service/auth.service.js';
 
 /**
  * Handles user registration requests.
@@ -49,6 +54,49 @@ export const loginController = async (req, res, next) => {
       message: 'Login successful.',
       user: authResult.user,
       token: authResult.token,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Handles password reset requests.
+ *
+ * @param {import('express').Request} req - The Express request object.
+ * @param {import('express').Response} res - The Express response object.
+ * @param {import('express').NextFunction} next - The Express next function.
+ * @returns {Promise<void>}
+ */
+export const forgotPasswordController = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+    const result = await forgotPasswordService({ email });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: result.message,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Handles completing password reset with new password.
+ *
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ */
+export const resetPasswordController = async (req, res, next) => {
+  try {
+    const { token, newPassword } = req.body;
+    const result = await resetPasswordService({ token, newPassword });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: result.message,
     });
   } catch (error) {
     next(error);
