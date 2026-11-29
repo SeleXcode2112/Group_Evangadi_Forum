@@ -19,8 +19,11 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import {
+  Heart,
+  Pencil,
+  Trash2,
   Sparkles,
   MessageSquare,
   Send,
@@ -38,6 +41,7 @@ import styles from "./QuestionDetail.module.css";
 function QuestionDetail() {
   const { questionHash: paramHash, id: paramId } = useParams();
   const currentHash = paramHash || paramId;
+  const navigate = useNavigate();
 
   const { user } = useAuth();
 
@@ -47,6 +51,19 @@ function QuestionDetail() {
   const [similarQuestions, setSimilarQuestions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [isDeletingQuestion, setIsDeletingQuestion] = useState(false);
+
+  // Likes & Edit States (Tasks: Like & Author Edit)
+  const [questionLiked, setQuestionLiked] = useState(false);
+  const [questionLikesCount, setQuestionLikesCount] = useState(0);
+  const [isEditingQuestion, setIsEditingQuestion] = useState(false);
+  const [isSavingQuestion, setIsSavingQuestion] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editContent, setEditContent] = useState("");
+  const [editingAnswerId, setEditingAnswerId] = useState(null);
+  const [isSavingAnswer, setIsSavingAnswer] = useState(false);
+  const [editAnswerText, setEditAnswerText] = useState("");
+  const [answerLikes, setAnswerLikes] = useState({});
 
   // Answer Form State
   const [answerText, setAnswerText] = useState("");
@@ -81,6 +98,39 @@ function QuestionDetail() {
       setQuestion(data.question);
       setAnswers(data.answers || []);
 
+      // TASK: Fetch question like count & user like status
+      try {
+        const likesData = await questionService.getQuestionLikes(currentHash);
+        const qData = likesData?.data || likesData || {};
+        const lCount = typeof qData.likesCount === "number" ? qData.likesCount : 0;
+        const uLiked = Boolean(qData.liked ?? qData.userLiked);
+        setQuestionLikesCount(lCount);
+        setQuestionLiked(uLiked);
+      } catch (likesErr) {
+        console.warn("Could not load question likes:", likesErr);
+      }
+
+      // TASK: Fetch answer likes for each answer
+      if (data.answers && data.answers.length > 0) {
+        const likesMap = {};
+        await Promise.all(
+          data.answers.map(async (ans) => {
+            const ansId = ans.id || ans.answer_id;
+            try {
+              const res = await questionService.getAnswerLikes(ansId);
+              const aData = res?.data || res || {};
+              likesMap[ansId] = {
+                count: typeof aData.likesCount === "number" ? aData.likesCount : 0,
+                userLiked: Boolean(aData.liked ?? aData.userLiked),
+              };
+            } catch {
+              likesMap[ansId] = { count: 0, userLiked: false };
+            }
+          })
+        );
+        setAnswerLikes(likesMap);
+      }
+
       // TASK T-11: Fetch similar questions for the sidebar
       try {
         const similar = await questionService.getSimilarQuestions(currentHash, 5);
@@ -112,6 +162,185 @@ function QuestionDetail() {
         (String(user.id) === String(question.author?.id) ||
           String(user.id) === String(question.userId)))
   );
+
+  /**
+   * Question Like Toggle Handler (Any authenticated user)
+   */
+  const handleToggleQuestionLike = async () => {
+    if (!user) {
+      alert("Please log in to like this question.");
+      return;
+    }
+
+    try {
+      const res = await questionService.likeQuestion(question?.question_hash || currentHash);
+      const data = res.data || res;
+      if (typeof data.liked === "boolean") {
+        setQuestionLiked(data.liked);
+        setQuestionLikesCount(
+          data.likesCount ?? (data.liked ? questionLikesCount + 1 : Math.max(0, questionLikesCount - 1))
+        );
+      } else {
+        setQuestionLiked((prev) => !prev);
+        setQuestionLikesCount((prev) => (questionLiked ? Math.max(0, prev - 1) : prev + 1));
+      }
+    } catch (err) {
+      console.error("Failed to toggle question like:", err);
+      alert(err?.response?.data?.message || err?.response?.data?.msg || "Failed to update like.");
+    }
+  };
+
+  /**
+   * Question Edit Handlers (Question author only)
+   */
+  const handleStartEditQuestion = () => {
+    setEditTitle(question.title || "");
+    setEditContent(question.content || "");
+    setIsEditingQuestion(true);
+  };
+
+  const handleCancelEditQuestion = () => {
+    setIsEditingQuestion(false);
+  };
+
+  const handleSaveQuestionEdit = async () => {
+    const trimmedTitle = editTitle.trim();
+    const trimmedContent = editContent.trim();
+    if (trimmedTitle.length < 5) {
+      alert("Title must be at least 5 characters.");
+      return;
+    }
+    if (trimmedContent.length < 10) {
+      alert("Description must be at least 10 characters.");
+      return;
+    }
+
+    try {
+      setIsSavingQuestion(true);
+      await questionService.updateQuestion(question?.question_hash || currentHash, {
+        title: trimmedTitle,
+        content: trimmedContent,
+      });
+      setQuestion((prev) => ({
+        ...prev,
+        title: trimmedTitle,
+        content: trimmedContent,
+      }));
+      setIsEditingQuestion(false);
+    } catch (err) {
+      alert(err?.response?.data?.message || err?.response?.data?.msg || "Failed to update question.");
+    } finally {
+      setIsSavingQuestion(false);
+    }
+  };
+
+  /**
+   * Delete Question Handler (Author only)
+   */
+  const handleDeleteQuestion = async () => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this question? All answers and data associated with it will be permanently deleted."
+    );
+    if (!confirmed) return;
+
+    try {
+      setIsDeletingQuestion(true);
+      await questionService.deleteQuestion(question?.question_hash || currentHash);
+      navigate("/dashboard");
+    } catch (err) {
+      alert(err?.response?.data?.message || err?.response?.data?.msg || "Failed to delete question.");
+    } finally {
+      setIsDeletingQuestion(false);
+    }
+  };
+
+  /**
+   * Answer Like Toggle Handler (Any authenticated user)
+   */
+  const handleToggleAnswerLike = async (answerId) => {
+    if (!user) {
+      alert("Please log in to like this answer.");
+      return;
+    }
+
+    try {
+      const res = await questionService.likeAnswer(answerId);
+      const data = res.data || res;
+      setAnswerLikes((prev) => {
+        const current = prev[answerId] || { count: 0, userLiked: false };
+        const newLiked = typeof data.liked === "boolean" ? data.liked : !current.userLiked;
+        const newCount =
+          typeof data.likesCount === "number"
+            ? data.likesCount
+            : newLiked
+            ? current.count + 1
+            : Math.max(0, current.count - 1);
+        return {
+          ...prev,
+          [answerId]: {
+            count: newCount,
+            userLiked: newLiked,
+          },
+        };
+      });
+    } catch (err) {
+      console.error("Failed to toggle answer like:", err);
+      alert(err?.response?.data?.message || err?.response?.data?.msg || "Failed to update like.");
+    }
+  };
+
+  /**
+   * Answer Edit Handlers (Answer author only)
+   */
+  const handleStartEditAnswer = (item) => {
+    const ansId = item.id || item.answer_id;
+    setEditingAnswerId(ansId);
+    setEditAnswerText(item.content || "");
+  };
+
+  const handleCancelEditAnswer = () => {
+    setEditingAnswerId(null);
+    setEditAnswerText("");
+  };
+
+  const handleSaveAnswerEdit = async (answerId) => {
+    const trimmed = editAnswerText.trim();
+    if (trimmed.length < 20) {
+      alert("Answer must be at least 20 characters long.");
+      return;
+    }
+
+    try {
+      setIsSavingAnswer(true);
+      await questionService.updateAnswer(answerId, { content: trimmed });
+      setAnswers((prev) =>
+        prev.map((a) =>
+          (a.id || a.answer_id) === answerId ? { ...a, content: trimmed } : a
+        )
+      );
+      setEditingAnswerId(null);
+      setEditAnswerText("");
+    } catch (err) {
+      alert(err?.response?.data?.message || err?.response?.data?.msg || "Failed to update answer.");
+    } finally {
+      setIsSavingAnswer(false);
+    }
+  };
+
+  /**
+   * Delete Answer Handler (Author only)
+   */
+  const handleDeleteAnswer = async (answerId) => {
+    const confirmed = window.confirm("Are you sure you want to delete your answer?");
+    if (!confirmed) return;
+
+    try {
+      await questionService.deleteAnswer(answerId);
+      setAnswers((prev) => prev.filter((a) => (a.id || a.answer_id) !== answerId));
+    } catch (err) {
+      alert(err?.response?.data?.message || err?.response?.data?.msg || "Failed to delete answer.");
+    }
+  };
 
   /**
    * ==========================================================================
@@ -287,27 +516,116 @@ function QuestionDetail() {
       <div className={styles["main-content"]}>
         {/* Question Header Card */}
         <div className={styles.question}>
-          <h1 className={styles.title}>{question.title}</h1>
-          <div className={styles.description}>
-            <MarkdownContent>{question.content}</MarkdownContent>
-          </div>
+          {isEditingQuestion ? (
+            <div className={styles["edit-question-box"]}>
+              <h3 className={styles["edit-title"]}>Edit Question</h3>
+              <input
+                type="text"
+                className={styles["edit-input"]}
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                placeholder="Question title (min 5 characters)"
+              />
+              <textarea
+                className={styles["edit-textarea"]}
+                value={editContent}
+                onChange={(e) => setEditContent(e.target.value)}
+                placeholder="Question description (min 10 characters)"
+                rows={6}
+              />
+              <div className={styles["edit-actions"]}>
+                <button
+                  type="button"
+                  onClick={handleCancelEditQuestion}
+                  disabled={isSavingQuestion}
+                  className={`${styles.button} ${styles["btn-outline"]}`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveQuestionEdit}
+                  disabled={isSavingQuestion}
+                  className={`${styles.button} ${styles["btn-orange"]}`}
+                >
+                  {isSavingQuestion ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <h1 className={styles.title}>{question.title}</h1>
+              <div className={styles.description}>
+                <MarkdownContent>{question.content}</MarkdownContent>
+              </div>
 
-          <div className={styles.author}>
-            <User size={15} />
-            <span>
-              Asked by{" "}
-              <strong>
-                {question.author?.fullName ||
-                  [question.author?.firstName, question.author?.lastName]
-                    .filter(Boolean)
-                    .join(" ") ||
-                  "Anonymous"}
-              </strong>
-            </span>
-            <span>•</span>
-            <Clock size={14} />
-            <span>{timeAgo(question.createdAt)}</span>
-          </div>
+              {/* Bottom Footer: Author info on left, Like & Edit/Delete on right */}
+              <div className={styles["question-footer"]}>
+                <div className={styles.author}>
+                  <User size={15} />
+                  <span>
+                    Asked by{" "}
+                    <strong>
+                      {question.author?.fullName ||
+                        [question.author?.firstName, question.author?.lastName]
+                          .filter(Boolean)
+                          .join(" ") ||
+                        "Anonymous"}
+                    </strong>
+                  </span>
+                  <span>•</span>
+                  <Clock size={14} />
+                  <span>{timeAgo(question.createdAt)}</span>
+                </div>
+
+                <div className={styles["question-actions"]}>
+                  {/* Like Button (Any user) */}
+                  <button
+                    type="button"
+                    onClick={handleToggleQuestionLike}
+                    className={`${styles["btn-like"]} ${
+                      questionLiked ? styles["btn-like-active"] : ""
+                    }`}
+                    title={questionLiked ? "Unlike question" : "Like question"}
+                  >
+                    <Heart
+                      size={16}
+                      fill={questionLiked ? "#ef4444" : "none"}
+                      color={questionLiked ? "#ef4444" : "currentColor"}
+                    />
+                    <span>{questionLikesCount}</span>
+                  </button>
+
+                  {/* Edit Button (Author only) */}
+                  {isQuestionAuthor && (
+                    <button
+                      type="button"
+                      onClick={handleStartEditQuestion}
+                      className={styles["btn-edit-question"]}
+                      title="Edit this question"
+                    >
+                      <Pencil size={15} />
+                      <span>Edit</span>
+                    </button>
+                  )}
+
+                  {/* Delete Button (Author only) */}
+                  {isQuestionAuthor && (
+                    <button
+                      type="button"
+                      onClick={handleDeleteQuestion}
+                      disabled={isDeletingQuestion}
+                      className={styles["btn-delete-question"]}
+                      title="Delete this question"
+                    >
+                      <Trash2 size={15} />
+                      <span>{isDeletingQuestion ? "Deleting..." : "Delete"}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Answers List Section */}
@@ -321,25 +639,111 @@ function QuestionDetail() {
             <p>This question has no replies yet. Share your experience and knowledge.</p>
           </div>
         ) : (
-          answers.map((item) => (
-            <div className={styles.answer} key={item.id}>
-              <div className={styles["answer-header"]}>
-                <span className={styles["answer-author"]}>
-                  {item.author?.fullName ||
-                    [item.author?.firstName, item.author?.lastName]
-                      .filter(Boolean)
-                      .join(" ") ||
-                    "Community Member"}
-                </span>
-                <span className={styles["answer-date"]}>
-                  {timeAgo(item.createdAt)}
-                </span>
+          answers.map((item) => {
+            const answerId = item.id || item.answer_id;
+            const isAnswerAuthor = isAuthoredByUser(item, user);
+            const isEditing = editingAnswerId === answerId;
+            const likeInfo = answerLikes[answerId] || { count: 0, userLiked: false };
+
+            return (
+              <div className={styles.answer} key={answerId}>
+                <div className={styles["answer-header"]}>
+                  <div className={styles["answer-author-info"]}>
+                    <span className={styles["answer-author"]}>
+                      {item.author?.fullName ||
+                        [item.author?.firstName, item.author?.lastName]
+                          .filter(Boolean)
+                          .join(" ") ||
+                        "Community Member"}
+                    </span>
+                    <span className={styles["answer-date"]}>
+                      {timeAgo(item.createdAt)}
+                    </span>
+                  </div>
+
+                  {/* Top Action Buttons: Like, Edit, Delete */}
+                  <div className={styles["answer-actions"]}>
+                    {/* Like Answer Button (Any authenticated user) */}
+                    <button
+                      type="button"
+                      onClick={() => handleToggleAnswerLike(answerId)}
+                      className={`${styles["btn-answer-like"]} ${
+                        likeInfo.userLiked ? styles["btn-answer-like-active"] : ""
+                      }`}
+                      title={likeInfo.userLiked ? "Unlike answer" : "Like answer"}
+                    >
+                      <Heart
+                        size={14}
+                        fill={likeInfo.userLiked ? "#ef4444" : "none"}
+                        color={likeInfo.userLiked ? "#ef4444" : "#6b7280"}
+                      />
+                      <span>{likeInfo.count}</span>
+                    </button>
+
+                    {/* Edit Answer Button (Author only) */}
+                    {isAnswerAuthor && !isEditing && (
+                      <button
+                        type="button"
+                        onClick={() => handleStartEditAnswer(item)}
+                        className={styles["btn-edit-answer"]}
+                        title="Edit your answer"
+                      >
+                        <Pencil size={14} />
+                        <span>Edit</span>
+                      </button>
+                    )}
+
+                    {/* Delete Answer Button (Author only) */}
+                    {isAnswerAuthor && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAnswer(answerId)}
+                        className={styles["btn-delete-answer"]}
+                        title="Delete your answer"
+                      >
+                        <Trash2 size={14} />
+                        <span>Delete</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {isEditing ? (
+                  <div className={styles["edit-answer-box"]}>
+                    <textarea
+                      className={styles["edit-textarea"]}
+                      value={editAnswerText}
+                      onChange={(e) => setEditAnswerText(e.target.value)}
+                      placeholder="Update your answer (minimum 20 characters)..."
+                      rows={4}
+                    />
+                    <div className={styles["edit-actions"]}>
+                      <button
+                        type="button"
+                        onClick={handleCancelEditAnswer}
+                        disabled={isSavingAnswer}
+                        className={`${styles.button} ${styles["btn-outline"]}`}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveAnswerEdit(answerId)}
+                        disabled={isSavingAnswer}
+                        className={`${styles.button} ${styles["btn-orange"]}`}
+                      >
+                        {isSavingAnswer ? "Saving..." : "Save Changes"}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={styles["answer-content"]}>
+                    <MarkdownContent>{item.content}</MarkdownContent>
+                  </div>
+                )}
               </div>
-              <div className={styles["answer-content"]}>
-                <MarkdownContent>{item.content}</MarkdownContent>
-              </div>
-            </div>
-          ))
+            );
+          })
         )}
 
         {/* ================================================================ */}
