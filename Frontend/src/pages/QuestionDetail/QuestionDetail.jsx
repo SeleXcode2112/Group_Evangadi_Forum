@@ -82,6 +82,31 @@ function QuestionDetail() {
   // When null, the feedback banner is hidden; when populated, it renders the evaluation card.
   const [fitResult, setFitResult] = useState(null);
 
+  // ==========================================================================
+  // AI Thread Summarizer / TL;DR State
+  // ==========================================================================
+  const [isSummarizing, setIsSummarizing] = useState(false);
+  const [threadSummary, setThreadSummary] = useState(null);
+  const [summaryError, setSummaryError] = useState("");
+
+  const handleSummarizeDiscussion = async () => {
+    if (!currentHash) return;
+    setIsSummarizing(true);
+    setSummaryError("");
+    try {
+      const result = await questionService.summarizeDiscussion(currentHash);
+      setThreadSummary(result);
+    } catch (err) {
+      setSummaryError(
+        err.response?.data?.message ||
+        err.message ||
+        "Could not generate summary at this time."
+      );
+    } finally {
+      setIsSummarizing(false);
+    }
+  };
+
   /**
    * 1. Data Fetching Handler:
    * Fetches single question details + community answers (Task T-10) + related questions (Task T-11).
@@ -628,10 +653,89 @@ function QuestionDetail() {
           )}
         </div>
 
-        {/* Answers List Section */}
-        <h2 className={styles["answers-section-title"]}>
-          Community Answers ({answers.length})
-        </h2>
+        {/* Answers List Section Header */}
+        <div className={styles["answers-header-row"]}>
+          <h2 className={styles["answers-section-title-clean"]}>
+            Community Answers ({answers.length})
+          </h2>
+
+          {/* AI Thread Summarizer button appears when there are 5+ answers (or when explicitly requested) */}
+          {answers.length >= 5 && (
+            <button
+              type="button"
+              className={styles["btn-summarize"]}
+              onClick={handleSummarizeDiscussion}
+              disabled={isSummarizing}
+              title="Generate AI Executive Summary of this discussion"
+            >
+              <Sparkles
+                size={16}
+                className={isSummarizing ? styles["summarize-icon-spin"] : ""}
+              />
+              <span>
+                {isSummarizing ? "Summarizing Discussion..." : "✨ Summarize Discussion"}
+              </span>
+            </button>
+          )}
+        </div>
+
+        {/* AI Thread Summary Display Card */}
+        {threadSummary && (
+          <div className={styles["summary-card"]}>
+            <div className={styles["summary-card-header"]}>
+              <div className={styles["summary-badge-wrap"]}>
+                <span className={styles["summary-badge"]}>
+                  <Sparkles size={12} /> Discussion TL;DR
+                </span>
+                <span className={styles["summary-answers-count"]}>
+                  Based on {threadSummary.answerCount || answers.length} community replies
+                </span>
+              </div>
+              <button
+                type="button"
+                className={styles["summary-close-btn"]}
+                onClick={() => setThreadSummary(null)}
+                title="Dismiss summary"
+              >
+                ✕ Close
+              </button>
+            </div>
+
+            {threadSummary.keyProblem && (
+              <div className={styles["summary-section"]}>
+                <div className={styles["summary-label"]}>Core Problem</div>
+                <p className={styles["summary-text"]}>{threadSummary.keyProblem}</p>
+              </div>
+            )}
+
+            {threadSummary.consensusSolution && (
+              <div className={styles["summary-section"]}>
+                <div className={styles["summary-label"]}>Consensus Solution</div>
+                <div className={styles["summary-solution-box"]}>
+                  {threadSummary.consensusSolution}
+                </div>
+              </div>
+            )}
+
+            {Array.isArray(threadSummary.keyTakeaways) && threadSummary.keyTakeaways.length > 0 && (
+              <div className={styles["summary-section"]}>
+                <div className={styles["summary-label"]}>Key Takeaways</div>
+                <ul className={styles["summary-bullets"]}>
+                  {threadSummary.keyTakeaways.map((tip, idx) => (
+                    <li key={idx}>{tip}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
+        {summaryError && (
+          <div className={styles["error-banner"]}>
+            <AlertCircle size={16} />
+            <span>{summaryError}</span>
+          </div>
+        )}
 
         {answers.length === 0 ? (
           <div className={styles["empty-state"]}>

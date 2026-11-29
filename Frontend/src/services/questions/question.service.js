@@ -1,4 +1,3 @@
-
 import { apiClient } from "../core/api.client.js";
 
 /**
@@ -19,33 +18,18 @@ import { apiClient } from "../core/api.client.js";
  */
 export function normalizeQuestion(raw = {}) {
   const firstName =
-    raw.author?.firstName ??
-    raw.firstName ??
-    raw.first_name ??
-    '';
-  const lastName =
-    raw.author?.lastName ??
-    raw.lastName ??
-    raw.last_name ??
-    '';
+    raw.author?.firstName ?? raw.firstName ?? raw.first_name ?? "";
+  const lastName = raw.author?.lastName ?? raw.lastName ?? raw.last_name ?? "";
   const fullName =
-    [firstName, lastName].filter(Boolean).join(' ').trim() ||
+    [firstName, lastName].filter(Boolean).join(" ").trim() ||
     raw.author?.name ||
     raw.username ||
-    'Anonymous';
+    "Anonymous";
 
-  const authorId =
-    raw.author?.id ??
-    raw.userId ??
-    raw.user_id ??
-    null;
+  const authorId = raw.author?.id ?? raw.userId ?? raw.user_id ?? null;
 
   const questionHash =
-    raw.questionHash ??
-    raw.question_hash ??
-    raw.id ??
-    raw.question_id ??
-    '';
+    raw.questionHash ?? raw.question_hash ?? raw.id ?? raw.question_id ?? "";
 
   return {
     id: questionHash,
@@ -54,13 +38,13 @@ export function normalizeQuestion(raw = {}) {
       raw.numericId ??
       raw.questionId ??
       raw.question_id ??
-      (typeof raw.id === 'number' ? raw.id : null),
-    title: raw.title ?? '',
-    content: raw.content ?? raw.contentPreview ?? raw.description ?? '',
+      (typeof raw.id === "number" ? raw.id : null),
+    title: raw.title ?? "",
+    content: raw.content ?? raw.contentPreview ?? raw.description ?? "",
     createdAt: raw.createdAt ?? raw.created_at ?? null,
     updatedAt: raw.updatedAt ?? raw.updated_at ?? null,
     answerCount: Number(
-      raw.answerCount ?? raw.answer_count ?? raw.repliesCount ?? 0
+      raw.answerCount ?? raw.answer_count ?? raw.repliesCount ?? 0,
     ),
     score: raw.score !== undefined ? Number(raw.score) : null,
     author: {
@@ -108,7 +92,7 @@ export const questionService = {
       params.page = page;
     }
 
-    const response = await apiClient.get('/api/questions', { params });
+    const response = await apiClient.get("/api/questions", { params });
     return extractQuestions(response.data);
   },
 
@@ -133,7 +117,7 @@ export const questionService = {
    * Endpoint: GET /api/questions/search
    */
   async searchQuestionsSemantic(query, k = 5, threshold = 0.6) {
-    const response = await apiClient.get('/api/questions/search', {
+    const response = await apiClient.get("/api/questions/search", {
       params: { query, k, threshold },
     });
     return extractQuestions(response.data);
@@ -166,16 +150,22 @@ export const questionService = {
         updatedAt: ans.updatedAt || ans.updated_at,
         author: {
           id: ans.author?.id ?? ans.author_id ?? ans.userId,
-          firstName: ans.author?.firstName ?? ans.first_name ?? '',
-          lastName: ans.author?.lastName ?? ans.last_name ?? '',
+          firstName: ans.author?.firstName ?? ans.first_name ?? "",
+          lastName: ans.author?.lastName ?? ans.last_name ?? "",
           fullName:
-            [ans.author?.firstName ?? ans.first_name, ans.author?.lastName ?? ans.last_name]
+            [
+              ans.author?.firstName ?? ans.first_name,
+              ans.author?.lastName ?? ans.last_name,
+            ]
               .filter(Boolean)
-              .join(' ')
-              .trim() || 'Community Member',
+              .join(" ")
+              .trim() || "Community Member",
         },
       })),
-      answersMeta: data.answersMeta || { limit: 100, total: (data.answers || []).length },
+      answersMeta: data.answersMeta || {
+        limit: 100,
+        total: (data.answers || []).length,
+      },
     };
   },
 
@@ -185,9 +175,12 @@ export const questionService = {
    * Endpoint: GET /api/questions/:questionHash/similar
    */
   async getSimilarQuestions(questionHash, k = 5, threshold = 0.75) {
-    const response = await apiClient.get(`/api/questions/${questionHash}/similar`, {
-      params: { k, threshold },
-    });
+    const response = await apiClient.get(
+      `/api/questions/${questionHash}/similar`,
+      {
+        params: { k, threshold },
+      },
+    );
     return extractQuestions(response.data);
   },
 
@@ -212,7 +205,7 @@ export const questionService = {
     // Perform HTTP POST request to backend with the draft answer text in JSON payload
     const response = await apiClient.post(
       `/api/questions/${questionHash}/answer-fit`,
-      { answerText }
+      { answerText },
     );
     // Return the inner 'data' property which contains { level, note }
     return response.data.data;
@@ -225,7 +218,7 @@ export const questionService = {
    * @param {Object} payload - { questionId, content }
    */
   async createAnswer({ questionId, content }) {
-    const response = await apiClient.post('/api/answers', {
+    const response = await apiClient.post("/api/answers", {
       questionId,
       content,
     });
@@ -257,7 +250,10 @@ export const questionService = {
    * Endpoint: PUT /api/questions/:questionHash
    */
   async updateQuestion(questionHash, { title, content }) {
-    const response = await apiClient.put(`/api/questions/${questionHash}`, { title, content });
+    const response = await apiClient.put(`/api/questions/${questionHash}`, {
+      title,
+      content,
+    });
     return response.data;
   },
 
@@ -266,7 +262,9 @@ export const questionService = {
    * Endpoint: POST /api/questions/:questionHash/like
    */
   async likeQuestion(questionHash) {
-    const response = await apiClient.post(`/api/questions/${questionHash}/like`);
+    const response = await apiClient.post(
+      `/api/questions/${questionHash}/like`,
+    );
     return response.data;
   },
 
@@ -275,7 +273,9 @@ export const questionService = {
    * Endpoint: GET /api/questions/:questionHash/likes
    */
   async getQuestionLikes(questionHash) {
-    const response = await apiClient.get(`/api/questions/${questionHash}/likes`);
+    const response = await apiClient.get(
+      `/api/questions/${questionHash}/likes`,
+    );
     return response.data;
   },
 
@@ -284,7 +284,9 @@ export const questionService = {
    * Endpoint: PUT /api/answers/:answerId
    */
   async updateAnswer(answerId, { content }) {
-    const response = await apiClient.put(`/api/answers/${answerId}`, { content });
+    const response = await apiClient.put(`/api/answers/${answerId}`, {
+      content,
+    });
     return response.data;
   },
 
@@ -304,6 +306,17 @@ export const questionService = {
   async getAnswerLikes(answerId) {
     const response = await apiClient.get(`/api/answers/${answerId}/likes`);
     return response.data;
+  },
+
+  /**
+   * Summarizes the entire discussion thread using Gemini AI (TL;DR)
+   * Endpoint: POST /api/questions/:questionHash/summarize
+   */
+  async summarizeDiscussion(questionHash) {
+    const response = await apiClient.post(
+      `/api/questions/${questionHash}/summarize`,
+    );
+    return response.data?.data || response.data;
   },
 };
 
@@ -376,7 +389,10 @@ export async function deleteAnswer(answerId) {
  * Endpoint: PUT /api/questions/:questionHash
  */
 export async function updateQuestion(questionHash, { title, content }) {
-  const response = await apiClient.put(`/api/questions/${questionHash}`, { title, content });
+  const response = await apiClient.put(`/api/questions/${questionHash}`, {
+    title,
+    content,
+  });
   return response.data;
 }
 
