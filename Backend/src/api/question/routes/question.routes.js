@@ -12,6 +12,7 @@ import {
   getSimilarQuestionsController,
   getSingleQuestionController,
   searchQuestionsSemanticController,
+  summarizeThreadController,
 } from "../controller/question.controller.js";
 import {
   createQuestionValidation,
@@ -149,6 +150,20 @@ router.post(
   "/:questionHash/answer-fit",
   assessAnswerAgainstQuestionValidation,
   assessAnswerAgainstQuestionController
+);
+
+/**
+ * ============================================================================
+ * AI Thread Summarizer / TL;DR
+ * @route  POST /api/questions/:questionHash/summarize
+ * @desc   Summarizes discussion with Gemini (core problem, solution & takeaways)
+ * @access Protected
+ * ============================================================================
+ */
+router.post(
+  "/:questionHash/summarize",
+  questionHashParamValidation,
+  summarizeThreadController
 );
 
 /**
