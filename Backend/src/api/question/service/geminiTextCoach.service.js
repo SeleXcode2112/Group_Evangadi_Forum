@@ -364,7 +364,7 @@ export const summarizeThreadService = async ({ questionHash }) => {
     .join("\n\n---\n\n");
 
   const prompt = `You are an expert technical forum assistant summarizing a programming discussion thread for learners.
-Read the QUESTION and all community ANSWERS below, then generate a high-signal executive summary (TL;DR) in valid JSON format.
+Read the QUESTION and all community ANSWERS below, then generate a high-signal valuble executive summary (TL;DR) in valid JSON format.
 
 <<<QUESTION
 Title: ${questionRow.title}

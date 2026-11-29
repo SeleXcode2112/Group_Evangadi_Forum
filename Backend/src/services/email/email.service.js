@@ -113,7 +113,7 @@ export const sendResetPasswordEmail = async ({ to, resetToken }) => {
   console.log(`Reset Link: ${resetLink}`);
   console.log("============================================================\n");
 
-  // If nodemailer is installed and credentials are configured in .env, attempt SMTP delivery
+  // SMTP delivery
   try {
     const nodemailerModule = await import("nodemailer").catch(() => null);
     const nodemailer = nodemailerModule?.default;
