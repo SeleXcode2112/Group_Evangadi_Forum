@@ -653,7 +653,8 @@
 }
 
 .summary-close-btn:hover {
-  color: #1e293b;
+  background-color: #FEF2F2;
+  color: #EF4444;
 }
 
 .summary-section {
