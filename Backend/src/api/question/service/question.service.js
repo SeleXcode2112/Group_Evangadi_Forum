@@ -4,6 +4,7 @@ import { safeExecute } from "../../../../db/config.js";
 import {
   BadRequestError,
   NotFoundError,
+  ForbiddenError,
   ServiceUnavailableError,
 } from "../../../utils/errors/index.js";
 import {
@@ -21,7 +22,7 @@ import { LIST_QUESTIONS_MAX_LIMIT } from "../validations/question.validation.js"
  * for the Question module.
  *
  * Implemented Tasks:
- * - T-09: Create Question & Auto-Embed (POST /api/questions) 
+ * - T-09: Create Question & Auto-Embed (POST /api/questions)
  * - T-10: List Questions (GET /api/questions) with filtering & pagination
  * - T-10: Get Single Question Details (GET /api/questions/:questionHash)
  * - T-11: Find Similar Questions (GET /api/questions/:questionHash/similar)
@@ -486,7 +487,7 @@ export const getSimilarQuestionsService = async ({
   const thresholdVal =
     threshold !== undefined && threshold !== null
       ? Number(threshold)
-      : Number(process.env.RECOMMEND_THRESHOLD) || 0.75;
+      : Number(process.env.RECOMMEND_THRESHOLD) || 0.7;
 
   // 1. Find source question and its vector embedding
   const sourceRows = await safeExecute(
@@ -494,7 +495,7 @@ export const getSimilarQuestionsService = async ({
      FROM questions q
      LEFT JOIN question_vectors qv ON q.question_id = qv.question_id
      WHERE q.question_hash = ? LIMIT 1`,
-    [questionHash]
+    [questionHash],
   );
 
   if (!sourceRows || sourceRows.length === 0) {
@@ -512,7 +513,7 @@ export const getSimilarQuestionsService = async ({
   const others = await safeExecute(
     `SELECT question_id, embedding FROM question_vectors
      WHERE question_id != ? AND (status = 'ready' OR status IS NULL)`,
-    [source.question_id]
+    [source.question_id],
   );
 
   // 3. Compute cosine similarity score for each candidate
@@ -521,7 +522,7 @@ export const getSimilarQuestionsService = async ({
       id: r.question_id,
       score: cosineSimilarity(srcVec, toVectorArray(r.embedding)),
     }))
-    .filter((r) => r.score >= thresholdVal)
+    .filter((r) => r.score >= thresholdVal)//0.75
     .sort((a, b) => b.score - a.score)
     .slice(0, kVal);
 
@@ -559,11 +560,11 @@ export const getSimilarQuestionsService = async ({
      LEFT JOIN answers a ON q.question_id = a.question_id
      WHERE q.question_id IN (${placeholders})
      GROUP BY q.question_id, u.user_id`,
-    ids
+    ids,
   );
 
   const lookup = Object.fromEntries(
-    hydratedRows.map((r) => [r.question_id, r])
+    hydratedRows.map((r) => [r.question_id, r]),
   );
 
   const data = scored
@@ -583,7 +584,7 @@ export const getSimilarQuestionsService = async ({
           firstName: r.first_name,
           lastName: r.last_name,
         },
-        score: Number(score.toFixed(3)),
+        score: Number(score.toFixed(2)),
       };
     })
     .filter(Boolean);
@@ -626,7 +627,7 @@ export const searchEmbedText = async (text) => {
   } catch (error) {
     console.error("Gemini embedding failed:", error.message);
     throw new ServiceUnavailableError(
-      "Could not understand the search text right now. Please try again."
+      "Could not understand the search text right now. Please try again.",
     );
   }
 };
@@ -647,7 +648,7 @@ export const searchCosineScore = (a, b) => cosineSimilarity(a, b);
 export const searchQuestionsSemanticService = async (
   queryText,
   k = 5,
-  threshold = 0.75
+  threshold = 0.75,
 ) => {
   // 1. Generate vector embedding for the input query
   const queryVector = await searchEmbedText(queryText);
@@ -655,7 +656,7 @@ export const searchQuestionsSemanticService = async (
   // 2. Retrieve all active question embeddings from the database
   const savedVectors = await safeExecute(
     `SELECT question_id, embedding FROM question_vectors WHERE status = 'ready'`,
-    []
+    [],
   );
 
   // 3. Score every saved question using cosine similarity
@@ -687,12 +688,10 @@ export const searchQuestionsSemanticService = async (
      FROM questions q
      JOIN users u ON u.user_id = q.user_id
      WHERE q.question_id IN (${marks})`,
-    questionIds
+    questionIds,
   );
 
-  const lookup = Object.fromEntries(
-    details.map((d) => [d.question_id, d])
-  );
+  const lookup = Object.fromEntries(details.map((d) => [d.question_id, d]));
 
   // 6. Format and assemble results
   return best
@@ -717,4 +716,194 @@ export const searchQuestionsSemanticService = async (
       };
     })
     .filter(Boolean);
+};
+
+/**
+ * ============================================================================
+ * TASK: Delete Question Service (Author Only)
+ * ============================================================================
+ * Deletes a question only if the authenticated user is the original author.
+ * Foreign keys with ON DELETE CASCADE automatically clean up associated
+ * answers and vector embeddings in MySQL.
+ *
+ * @param {Object} params
+ * @param {string} params.questionHash - 16-character hexadecimal hash
+ * @param {number} params.userId - Authenticated user ID
+ * @returns {Promise<{ deleted: boolean, questionHash: string }>}
+ */
+export const deleteQuestionService = async ({ questionHash, userId }) => {
+  // Step 1: Query question existence and author ID
+  const rows = await safeExecute(
+    `SELECT question_id, user_id FROM questions WHERE question_hash = ? LIMIT 1`,
+    [questionHash]
+  );
+
+  // Step 2: Handle non-existent question
+  if (!rows || rows.length === 0) {
+    throw new NotFoundError("Question not found.");
+  }
+
+  const question = rows[0];
+
+  // Step 3: Enforce strict author permission
+  if (Number(question.user_id) !== Number(userId)) {
+    throw new ForbiddenError("You do not have permission to delete this question.");
+  }
+
+  // Step 4: Perform deletion. MySQL ON DELETE CASCADE cleans up:
+  // - All associated records in `answers`
+  // - All associated records in `question_vectors`
+  await safeExecute(
+    `DELETE FROM questions WHERE question_id = ? AND user_id = ?`,
+    [question.question_id, userId]
+  );
+
+  return {
+    deleted: true,
+    questionHash,
+  };
+};
+
+/**
+ * ============================================================================
+ * TASK: Update Question Service (Author Only)
+ * ============================================================================
+ * Updates question title and content only if the authenticated user is the author.
+ */
+export const updateQuestionService = async ({ questionHash, userId, title, content }) => {
+  const rows = await safeExecute(
+    `SELECT question_id, user_id FROM questions WHERE question_hash = ? LIMIT 1`,
+    [questionHash]
+  );
+
+  if (!rows || rows.length === 0) {
+    throw new NotFoundError("Question not found.");
+  }
+
+  const question = rows[0];
+
+  // Enforce strict author permission
+  if (Number(question.user_id) !== Number(userId)) {
+    throw new ForbiddenError("You cannot modify another user's content");
+  }
+
+  await safeExecute(
+    `UPDATE questions SET title = ?, content = ? WHERE question_id = ? AND user_id = ?`,
+    [title, content, question.question_id, userId]
+  );
+
+  return {
+    questionHash,
+    title,
+    content,
+    updatedAt: new Date().toISOString(),
+  };
+};
+
+/**
+ * Helper to ensure question_likes table exists
+ */
+const ensureQuestionLikesTable = async () => {
+  await safeExecute(
+    `CREATE TABLE IF NOT EXISTS question_likes (
+      user_id INT NOT NULL,
+      question_id INT NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, question_id)
+    )`,
+    []
+  );
+};
+
+/**
+ * ============================================================================
+ * TASK: Toggle Question Like Service (Anyone can like)
+ * ============================================================================
+ * Toggles like for any authenticated user. If already liked, removes the like.
+ * If not liked, inserts the like. Returns updated like status and total count.
+ */
+export const toggleQuestionLikeService = async ({ questionHash, userId }) => {
+  await ensureQuestionLikesTable();
+
+  const qRows = await safeExecute(
+    `SELECT question_id FROM questions WHERE question_hash = ? LIMIT 1`,
+    [questionHash]
+  );
+
+  if (!qRows || qRows.length === 0) {
+    throw new NotFoundError("Question not found.");
+  }
+
+  const questionId = qRows[0].question_id;
+
+  const existing = await safeExecute(
+    `SELECT 1 FROM question_likes WHERE user_id = ? AND question_id = ? LIMIT 1`,
+    [userId, questionId]
+  );
+
+  let liked = false;
+  if (existing && existing.length > 0) {
+    await safeExecute(
+      `DELETE FROM question_likes WHERE user_id = ? AND question_id = ?`,
+      [userId, questionId]
+    );
+    liked = false;
+  } else {
+    await safeExecute(
+      `INSERT INTO question_likes (user_id, question_id) VALUES (?, ?)`,
+      [userId, questionId]
+    );
+    liked = true;
+  }
+
+  const countRows = await safeExecute(
+    `SELECT COUNT(*) as total FROM question_likes WHERE question_id = ?`,
+    [questionId]
+  );
+
+  return {
+    liked,
+    userLiked: liked,
+    likesCount: Number(countRows[0]?.total || 0),
+  };
+};
+
+/**
+ * ============================================================================
+ * TASK: Get Question Like Status Service
+ * ============================================================================
+ */
+export const getQuestionLikeStatusService = async ({ questionHash, userId }) => {
+  await ensureQuestionLikesTable();
+
+  const qRows = await safeExecute(
+    `SELECT question_id FROM questions WHERE question_hash = ? LIMIT 1`,
+    [questionHash]
+  );
+
+  if (!qRows || qRows.length === 0) {
+    throw new NotFoundError("Question not found.");
+  }
+
+  const questionId = qRows[0].question_id;
+
+  const countRows = await safeExecute(
+    `SELECT COUNT(*) as total FROM question_likes WHERE question_id = ?`,
+    [questionId]
+  );
+
+  let liked = false;
+  if (userId) {
+    const existing = await safeExecute(
+      `SELECT 1 FROM question_likes WHERE user_id = ? AND question_id = ? LIMIT 1`,
+      [userId, questionId]
+    );
+    liked = Boolean(existing && existing.length > 0);
+  }
+
+  return {
+    liked,
+    userLiked: liked,
+    likesCount: Number(countRows[0]?.total || 0),
+  };
 };

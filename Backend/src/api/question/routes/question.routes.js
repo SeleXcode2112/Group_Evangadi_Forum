@@ -2,15 +2,23 @@ import express from "express";
 import { authenticateUser } from "../../../middleware/authentication.js";
 import {
   createQuestionController,
+  deleteQuestionController,
+  updateQuestionController,
+  toggleQuestionLikeController,
+  getQuestionLikeStatusController,
   assessAnswerAgainstQuestionController,
   generateQuestionDraftCoachController,
   getQuestionsController,
   getSimilarQuestionsController,
   getSingleQuestionController,
   searchQuestionsSemanticController,
+  summarizeThreadController,
 } from "../controller/question.controller.js";
 import {
   createQuestionValidation,
+  deleteQuestionValidation,
+  updateQuestionValidation,
+  questionHashParamValidation,
   assessAnswerAgainstQuestionValidation,
   generateQuestionDraftCoachValidation,
   getQuestionsValidation,
@@ -142,6 +150,70 @@ router.post(
   "/:questionHash/answer-fit",
   assessAnswerAgainstQuestionValidation,
   assessAnswerAgainstQuestionController
+);
+
+/**
+ * ============================================================================
+ * AI Thread Summarizer / TL;DR
+ * @route  POST /api/questions/:questionHash/summarize
+ * @desc   Summarizes discussion with Gemini (core problem, solution & takeaways)
+ * @access Protected
+ * ============================================================================
+ */
+router.post(
+  "/:questionHash/summarize",
+  questionHashParamValidation,
+  summarizeThreadController
+);
+
+/**
+ * ============================================================================
+ * TASK: Delete Question
+ * @route  DELETE /api/questions/:questionHash
+ * @desc   Deletes question and cascade-deletes all community answers & embeddings
+ * @access Protected (Question author only)
+ * ============================================================================
+ */
+router.delete(
+  "/:questionHash",
+  deleteQuestionValidation,
+  deleteQuestionController
+);
+
+/**
+ * ============================================================================
+ * TASK: Update Question (Author Only)
+ * @route  PUT /api/questions/:questionHash
+ * ============================================================================
+ */
+router.put(
+  "/:questionHash",
+  updateQuestionValidation,
+  updateQuestionController
+);
+
+/**
+ * ============================================================================
+ * TASK: Toggle Question Like (Anyone can like)
+ * @route  POST /api/questions/:questionHash/like
+ * ============================================================================
+ */
+router.post(
+  "/:questionHash/like",
+  questionHashParamValidation,
+  toggleQuestionLikeController
+);
+
+/**
+ * ============================================================================
+ * TASK: Get Question Like Status & Count
+ * @route  GET /api/questions/:questionHash/likes
+ * ============================================================================
+ */
+router.get(
+  "/:questionHash/likes",
+  questionHashParamValidation,
+  getQuestionLikeStatusController
 );
 
 export default router;

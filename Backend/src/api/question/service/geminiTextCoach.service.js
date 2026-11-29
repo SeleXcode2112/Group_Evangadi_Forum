@@ -44,10 +44,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const withTimeout = (promise, ms) => {
   let timer;
   const timeout = new Promise((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error("Gemini request timed out")),
-      ms
-    );
+    timer = setTimeout(() => reject(new Error("Gemini request timed out")), ms);
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 };
@@ -65,7 +62,7 @@ const askGemini = async (prompt) => {
     try {
       const response = await withTimeout(
         ai.models.generateContent({ model: MODEL, contents: prompt }),
-        TIMEOUT_MS
+        TIMEOUT_MS,
       );
       return response.text;
     } catch (error) {
@@ -73,7 +70,7 @@ const askGemini = async (prompt) => {
       console.error(
         `Gemini ${MODEL} attempt ${attempt} failed:`,
         error.status,
-        error.message
+        error.message,
       );
       if (attempt < MAX_ATTEMPTS) await sleep(1000);
     }
@@ -142,6 +139,27 @@ const parseTips = (text) => {
 };
 
 /**
+ * Utility parser to safely extract and parse a JSON object from Gemini response text.
+ * Strips code fences and isolates curly braces.
+ *
+ * @param {string} text - Raw Gemini output text
+ * @returns {Object|null} - Parsed JSON object or null if invalid
+ */
+export const parseJsonObjectFromGeminiText = (text) => {
+  const cleaned = String(text ?? "")
+    .replace(/```json|```/gi, "")
+    .trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1) return null;
+  try {
+    return JSON.parse(cleaned.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+};
+
+/**
  * Asks Gemini to review a question draft and returns { tips: string[] }.
  *
  * @param {Object} draft - { title, content }
@@ -156,7 +174,7 @@ export const generateQuestionDraftCoachService = async ({ title, content }) => {
   } catch (error) {
     console.error("generateQuestionDraftCoachService:", error);
     throw new ServiceUnavailableError(
-      "AI draft suggestions are temporarily unavailable. Please try again later"
+      "AI draft suggestions are temporarily unavailable. Please try again later",
     );
   }
 };
@@ -199,7 +217,7 @@ export const assessAnswerAgainstQuestionService = async ({
   // We only fetch question_id, title, and content to keep data transfer lightweight.
   const rows = await safeExecute(
     `SELECT question_id, title, content FROM questions WHERE question_hash = ? LIMIT 1`,
-    [questionHash]
+    [questionHash],
   );
 
   // If no matching question row is returned from MySQL, the question does not exist.
@@ -253,21 +271,9 @@ Evaluation Criteria:
   try {
     // Invoke Gemini model with timeout (30s) and automatic retry (2 attempts)
     const rawText = await askGemini(prompt);
+    const parsed = parseJsonObjectFromGeminiText(rawText);
 
-    // Sanitize the raw AI output: strip any markdown code block wrappers (e.g., ```json ... ```)
-    const cleaned = String(rawText ?? "")
-      .replace(/```json|```/gi, "")
-      .trim();
-
-    // Locate the first opening curly brace '{' and last closing curly brace '}'
-    // to extract the valid JSON object substring even if the model outputs extraneous prose
-    const start = cleaned.indexOf("{");
-    const end = cleaned.lastIndexOf("}");
-
-    if (start !== -1 && end !== -1) {
-      // Parse the JSON string into a JavaScript object
-      const parsed = JSON.parse(cleaned.slice(start, end + 1));
-
+    if (parsed) {
       // Allowed fit levels defined by task specification
       const validLevels = ["strong", "partial", "weak"];
 
@@ -276,10 +282,11 @@ Evaluation Criteria:
         ? parsed.level.toLowerCase()
         : "partial";
 
-      // Extract the feedback note, falling back to a friendly default message if empty
+      // Extract the feedback note, framed as fit/relevance under 200 chars
       const note =
-        parsed.note?.trim() ||
-        "The answer appears relevant to the discussion topic.";
+        typeof parsed.note === "string" && parsed.note.trim()
+          ? parsed.note.trim().slice(0, 200)
+          : "The answer appears relevant to the discussion topic.";
 
       // Return the standardized assessment object to the controller
       return { level, note };
@@ -303,5 +310,107 @@ Evaluation Criteria:
       level: "partial",
       note: "AI evaluation temporarily unavailable. Review your answer carefully before posting.",
     };
+  }
+};
+
+/**
+ * ============================================================================
+ * AI Thread Summarizer / TL;DR Service
+ * ============================================================================
+ * Takes the question title/content and all community replies, prompts Gemini
+ * to produce a structured, high-signal summary:
+ * - keyProblem: 1 concise sentence of the core blocker
+ * - consensusSolution: The primary agreed-upon fix or solution
+ * - keyTakeaways: 2-3 bullet takeaways for quick reading
+ * - answerCount: number of answers summarized
+ */
+export const summarizeThreadService = async ({ questionHash }) => {
+  // 1. Fetch question from DB
+  const [questionRow] = await safeExecute(
+    `SELECT question_id, title, content FROM questions WHERE question_hash = ? LIMIT 1`,
+    [questionHash]
+  );
+
+  if (!questionRow) {
+    throw new NotFoundError("Question not found");
+  }
+
+  // 2. Fetch all community answers for this question
+  const answers = await safeExecute(
+    `SELECT a.answer_id, a.content, u.first_name, u.last_name, a.created_at
+     FROM answers a
+     LEFT JOIN users u ON a.user_id = u.user_id
+     WHERE a.question_id = ?
+     ORDER BY a.created_at ASC`,
+    [questionRow.question_id]
+  );
+
+  if (!answers || answers.length === 0) {
+    return {
+      questionTitle: questionRow.title,
+      answerCount: 0,
+      summary: "This discussion has no community answers yet to summarize.",
+      keyTakeaways: [],
+      consensusSolution: null,
+    };
+  }
+
+  // Format question and answers with boundary delimiters
+  const formattedAnswers = answers
+    .map((ans, idx) => {
+      const author = [ans.first_name, ans.last_name].filter(Boolean).join(" ") || `Contributor #${idx + 1}`;
+      return `Answer [${idx + 1}] by ${author}:\n${ans.content}`;
+    })
+    .join("\n\n---\n\n");
+
+  const prompt = `You are an expert technical forum assistant summarizing a programming discussion thread for learners.
+Read the QUESTION and all community ANSWERS below, then generate a high-signal valuble executive summary (TL;DR) in valid JSON format.
+
+<<<QUESTION
+Title: ${questionRow.title}
+Problem Details: ${questionRow.content}
+QUESTION>>>
+
+<<<COMMUNITY_ANSWERS (${answers.length} replies)
+${formattedAnswers}
+COMMUNITY_ANSWERS>>>
+
+Respond with ONLY a raw JSON object (no markdown fences, no backticks, no comments) matching this schema:
+{
+  "keyProblem": "1 concise sentence stating the core technical problem.",
+  "consensusSolution": "The primary consensus fix or recommended solution from the answers.",
+  "keyTakeaways": [
+    "Key actionable takeaway 1",
+    "Key actionable takeaway 2",
+    "Key actionable takeaway 3"
+  ]
+}`;
+
+  try {
+    const rawText = await askGemini(prompt);
+    const parsed = parseJsonObjectFromGeminiText(rawText);
+
+    if (parsed) {
+      return {
+        questionTitle: questionRow.title,
+        answerCount: answers.length,
+        keyProblem: parsed.keyProblem || questionRow.title,
+        consensusSolution: parsed.consensusSolution || "Check the community replies below for various suggestions.",
+        keyTakeaways: Array.isArray(parsed.keyTakeaways) ? parsed.keyTakeaways : [],
+      };
+    }
+
+    return {
+      questionTitle: questionRow.title,
+      answerCount: answers.length,
+      keyProblem: questionRow.title,
+      consensusSolution: "Review top answers for technical guidance.",
+      keyTakeaways: ["Multiple approaches suggested by community members."],
+    };
+  } catch (error) {
+    console.error("summarizeThreadService error:", error);
+    throw new ServiceUnavailableError(
+      "AI Summarizer is temporarily unavailable. Please try again shortly."
+    );
   }
 };

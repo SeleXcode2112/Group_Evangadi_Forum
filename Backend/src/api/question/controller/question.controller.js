@@ -1,6 +1,10 @@
 import { StatusCodes } from "http-status-codes";
 import {
   createQuestionWithVectorService,
+  deleteQuestionService,
+  updateQuestionService,
+  toggleQuestionLikeService,
+  getQuestionLikeStatusService,
   getQuestionsService,
   getSimilarQuestionsService,
   getSingleQuestionService,
@@ -11,6 +15,7 @@ import {
 import {
   assessAnswerAgainstQuestionService,
   generateQuestionDraftCoachService,
+  summarizeThreadService,
 } from "../service/geminiTextCoach.service.js";
 
 /**
@@ -224,8 +229,8 @@ export const assessAnswerAgainstQuestionController = async (req, res, next) => {
     // 1. Retrieve the 16-character hexadecimal hash from the route parameters (e.g. /:questionHash/answer-fit)
     const { questionHash } = req.params;
 
-    // 2. Extract the draft answer text from the request body (supports both answerText and answerContent keys)
-    const answerText = req.body.answerText || req.body.answerContent;
+    // 2. Extract answerText from the request body as specified in task documentation
+    const { answerText } = req.body;
 
     // 3. Invoke the AI evaluation service layer with the question hash and the draft answer text
     const data = await assessAnswerAgainstQuestionService({
@@ -247,3 +252,122 @@ export const assessAnswerAgainstQuestionController = async (req, res, next) => {
 
 // Export alias for convenient referencing across the application
 export const assessAnswerFitController = assessAnswerAgainstQuestionController;
+
+/**
+ * ============================================================================
+ * TASK: Delete Question Controller
+ * Endpoint: DELETE /api/questions/:questionHash
+ * Access: Protected (Author only)
+ * ============================================================================
+ */
+export const deleteQuestionController = async (req, res, next) => {
+  try {
+    const { questionHash } = req.params;
+    const userId = req.user.id;
+
+    const result = await deleteQuestionService({ questionHash, userId });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Question deleted successfully.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * ============================================================================
+ * TASK: Update Question Controller (Author Only)
+ * Endpoint: PUT /api/questions/:questionHash
+ * ============================================================================
+ */
+export const updateQuestionController = async (req, res, next) => {
+  try {
+    const { questionHash } = req.params;
+    const { title, content } = req.body;
+    const userId = req.user.id;
+
+    const result = await updateQuestionService({
+      questionHash,
+      userId,
+      title,
+      content,
+    });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Question updated successfully.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * ============================================================================
+ * TASK: Toggle Question Like Controller (Anyone can like)
+ * Endpoint: POST /api/questions/:questionHash/like
+ * ============================================================================
+ */
+export const toggleQuestionLikeController = async (req, res, next) => {
+  try {
+    const { questionHash } = req.params;
+    const userId = req.user.id;
+
+    const result = await toggleQuestionLikeService({ questionHash, userId });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: result.liked ? "Question liked." : "Question unliked.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * ============================================================================
+ * TASK: Get Question Like Status Controller
+ * Endpoint: GET /api/questions/:questionHash/likes
+ * ============================================================================
+ */
+export const getQuestionLikeStatusController = async (req, res, next) => {
+  try {
+    const { questionHash } = req.params;
+    const userId = req.user?.id;
+
+    const result = await getQuestionLikeStatusService({ questionHash, userId });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * ============================================================================
+ * AI Thread Summarizer / TL;DR Controller
+ * Endpoint: POST /api/questions/:questionHash/summarize
+ * ============================================================================
+ */
+export const summarizeThreadController = async (req, res, next) => {
+  try {
+    const { questionHash } = req.params;
+    const summary = await summarizeThreadService({ questionHash });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Discussion thread summarized successfully.",
+      data: summary,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

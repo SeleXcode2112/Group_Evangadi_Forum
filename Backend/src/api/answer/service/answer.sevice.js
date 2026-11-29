@@ -12,7 +12,11 @@
  */
 
 import { safeExecute } from "../../../../db/config.js"; // Adjust configuration paths
-import { BadRequestError, NotFoundError } from "../../../utils/errors/index.js";
+import {
+  BadRequestError,
+  NotFoundError,
+  ForbiddenError,
+} from "../../../utils/errors/index.js";
 
 const getQuestionOwner = async (questionId) => {
   const rows = await safeExecute(
@@ -77,5 +81,171 @@ export const getSingleAnswerService = async (answerId) => {
       firstName: answer.firstName,
       lastName: answer.lastName,
     },
+  };
+};
+
+/**
+ * Deletes an answer only if the authenticated user wrote it.
+ *
+ * @param {Object} params
+ * @param {number} params.answerId - Primary key of the answer
+ * @param {number} params.userId - Authenticated user's ID
+ * @returns {Promise<{ deleted: boolean, answerId: number }>}
+ */
+export const deleteAnswerService = async ({ answerId, userId }) => {
+  // Step 1: Query answer existence and author ID
+  const rows = await safeExecute(
+    `SELECT answer_id, user_id, question_id FROM answers WHERE answer_id = ? LIMIT 1`,
+    [Number(answerId)]
+  );
+
+  // Step 2: Handle non-existent answer
+  if (!rows || rows.length === 0) {
+    throw new NotFoundError("Answer not found.");
+  }
+
+  const answer = rows[0];
+
+  // Step 3: Enforce strict author permission
+  if (Number(answer.user_id) !== Number(userId)) {
+    throw new ForbiddenError("You do not have permission to delete this answer.");
+  }
+
+  // Step 4: Delete the answer record
+  await safeExecute(
+    `DELETE FROM answers WHERE answer_id = ? AND user_id = ?`,
+    [Number(answerId), userId]
+  );
+
+  return {
+    deleted: true,
+    answerId: Number(answerId),
+  };
+};
+
+/**
+ * ============================================================================
+ * TASK: Update Answer Service (Author Only)
+ * ============================================================================
+ */
+export const updateAnswerService = async ({ answerId, userId, content }) => {
+  const rows = await safeExecute(
+    `SELECT answer_id, user_id FROM answers WHERE answer_id = ? LIMIT 1`,
+    [Number(answerId)]
+  );
+
+  if (!rows || rows.length === 0) {
+    throw new NotFoundError("Answer not found.");
+  }
+
+  const answer = rows[0];
+
+  // Enforce strict author permission
+  if (Number(answer.user_id) !== Number(userId)) {
+    throw new ForbiddenError("You cannot modify another user's content");
+  }
+
+  await safeExecute(
+    `UPDATE answers SET content = ? WHERE answer_id = ? AND user_id = ?`,
+    [content, Number(answerId), userId]
+  );
+
+  return {
+    answerId: Number(answerId),
+    content,
+    updatedAt: new Date().toISOString(),
+  };
+};
+
+/**
+ * Helper to ensure answer_likes table exists
+ */
+const ensureAnswerLikesTable = async () => {
+  await safeExecute(
+    `CREATE TABLE IF NOT EXISTS answer_likes (
+      user_id INT NOT NULL,
+      answer_id INT NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, answer_id)
+    )`,
+    []
+  );
+};
+
+/**
+ * ============================================================================
+ * TASK: Toggle Answer Like Service (Anyone can like)
+ * ============================================================================
+ */
+export const toggleAnswerLikeService = async ({ answerId, userId }) => {
+  await ensureAnswerLikesTable();
+
+  const aRows = await safeExecute(
+    `SELECT answer_id FROM answers WHERE answer_id = ? LIMIT 1`,
+    [Number(answerId)]
+  );
+
+  if (!aRows || aRows.length === 0) {
+    throw new NotFoundError("Answer not found.");
+  }
+
+  const existing = await safeExecute(
+    `SELECT 1 FROM answer_likes WHERE user_id = ? AND answer_id = ? LIMIT 1`,
+    [userId, Number(answerId)]
+  );
+
+  let liked = false;
+  if (existing && existing.length > 0) {
+    await safeExecute(
+      `DELETE FROM answer_likes WHERE user_id = ? AND answer_id = ?`,
+      [userId, Number(answerId)]
+    );
+    liked = false;
+  } else {
+    await safeExecute(
+      `INSERT INTO answer_likes (user_id, answer_id) VALUES (?, ?)`,
+      [userId, Number(answerId)]
+    );
+    liked = true;
+  }
+
+  const countRows = await safeExecute(
+    `SELECT COUNT(*) as total FROM answer_likes WHERE answer_id = ?`,
+    [Number(answerId)]
+  );
+
+  return {
+    liked,
+    userLiked: liked,
+    likesCount: Number(countRows[0]?.total || 0),
+  };
+};
+
+/**
+ * ============================================================================
+ * TASK: Get Answer Like Status Service
+ * ============================================================================
+ */
+export const getAnswerLikeStatusService = async ({ answerId, userId }) => {
+  await ensureAnswerLikesTable();
+
+  const countRows = await safeExecute(
+    `SELECT COUNT(*) as total FROM answer_likes WHERE answer_id = ?`,
+    [Number(answerId)]
+  );
+
+  let liked = false;
+  if (userId) {
+    const existing = await safeExecute(
+      `SELECT 1 FROM answer_likes WHERE user_id = ? AND answer_id = ? LIMIT 1`,
+      [userId, Number(answerId)]
+    );
+    liked = Boolean(existing && existing.length > 0);
+  }
+
+  return {
+    liked,
+    userLiked: liked,
+    likesCount: Number(countRows[0]?.total || 0),
   };
 };

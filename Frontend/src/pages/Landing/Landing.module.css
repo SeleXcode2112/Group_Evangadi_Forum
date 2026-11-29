@@ -35,8 +35,7 @@
 
 .landing__brand {
   display: flex;
-  align-items: flex-start;
-  gap: var(--spacing-md);
+  align-items: center;
   background: none;
   border: none;
   cursor: pointer;
@@ -54,6 +53,21 @@
 .landing__brand:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+.landing__brandWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.landing__logoImg {
+  height: 1.6rem;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  align-self: flex-start;
+  display: block;
 }
 
 .landing__brandMark {

@@ -222,44 +222,93 @@ export const searchQuestionsSemanticValidation = [
 // 3. Catch validation violations and format into clean HTTP 400 Bad Request error.
 // ============================================================================
 export const assessAnswerAgainstQuestionValidation = [
-  // 1. Validate route path parameter :questionHash
+  // 1. Validate route path parameter :questionHash (16-char hex)
   param("questionHash")
     .notEmpty()
     .withMessage("Question hash is required")
-    .bail() // Stop running subsequent validation rules for this field if empty
+    .bail()
     .isString()
     .withMessage("Question hash must be a string")
     .bail()
-    .matches(/^[0-9a-fA-F]{16}$/) // Enforce exact 16-character hexadecimal string
+    .matches(/^[0-9a-fA-F]{16}$/)
     .withMessage("Question hash must be a 16-character hexadecimal string"),
 
-  // 2. Validate request body: accept optional string for 'answerText'
+  // 2. Validate request body: answerText (required, string, min 20 chars)
   body("answerText")
-    .optional()
+    .notEmpty()
+    .withMessage("Answer text is required")
+    .bail()
     .isString()
-    .withMessage("Answer text must be a string"),
+    .withMessage("Answer text must be a string")
+    .bail()
+    .trim()
+    .isLength({ min: 20 })
+    .withMessage("Answer text must be at least 20 characters long"),
 
-  // 3. Validate request body: accept optional string for 'answerContent'
-  body("answerContent")
-    .optional()
-    .isString()
-    .withMessage("Answer content must be a string"),
-
-  // 4. Custom validator to ensure at least one valid text property is supplied with min length of 20 chars
-  body().custom((value, { req }) => {
-    // Read whichever property the client sent (answerText or answerContent)
-    const text = req.body?.answerText ?? req.body?.answerContent;
-
-    // Check that text is defined, is a string, and contains at least 20 non-whitespace characters
-    if (!text || typeof text !== "string" || text.trim().length < 20) {
-      throw new Error("Answer content is required and must be at least 20 characters long");
-    }
-    return true; // Return true if validation passes
-  }),
-
-  // 5. Intercept validation results; if any errors exist, respond with 400 Bad Request
   validationErrorHandler,
 ];
 
 // Export alias for flexible naming conventions across routes
 export const assessAnswerFitValidation = assessAnswerAgainstQuestionValidation;
+
+// ============================================================================
+// TASK: Delete Question Validation
+// Endpoint: DELETE /api/questions/:questionHash
+// Description: Validates that questionHash is a valid 16-character hex string
+// ============================================================================
+export const deleteQuestionValidation = [
+  param("questionHash")
+    .notEmpty()
+    .withMessage("Question hash is required")
+    .bail()
+    .isString()
+    .withMessage("Question hash must be a string")
+    .bail()
+    .matches(/^[0-9a-fA-F]{16}$/)
+    .withMessage("Question hash must be a 16-character hexadecimal string"),
+
+  validationErrorHandler,
+];
+
+// ============================================================================
+// TASK: Update Question Validation
+// Endpoint: PUT /api/questions/:questionHash
+// ============================================================================
+export const updateQuestionValidation = [
+  param("questionHash")
+    .notEmpty()
+    .withMessage("Question hash is required")
+    .bail()
+    .isString()
+    .withMessage("Question hash must be a string")
+    .bail()
+    .matches(/^[0-9a-fA-F]{16}$/)
+    .withMessage("Question hash must be a 16-character hexadecimal string"),
+
+  body("title")
+    .notEmpty()
+    .withMessage("Title is required")
+    .bail()
+    .isString()
+    .withMessage("Title must be a string")
+    .bail()
+    .trim()
+    .isLength({ min: 5, max: 255 })
+    .withMessage("Title must be between 5 and 255 characters"),
+
+  body("content")
+    .notEmpty()
+    .withMessage("Content is required")
+    .bail()
+    .isString()
+    .withMessage("Content must be a string")
+    .bail()
+    .trim()
+    .isLength({ min: 10 })
+    .withMessage("Content must be at least 10 characters long"),
+
+  validationErrorHandler,
+];
+
+// Alias for like/status parameter validation
+export const questionHashParamValidation = deleteQuestionValidation;
