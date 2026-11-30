@@ -30,3 +30,32 @@ export const safeExecute = async (sql, params) => {
   const [result] = await db.execute(sql, params);
   return result;
 };
+
+// Auto-migration helper for schema upgrades
+export const runSchemaMigrations = async () => {
+  try {
+    // 1. Ensure `is_accepted` column exists on answers table
+    const [answerCols] = await db.execute(
+      `SHOW COLUMNS FROM answers LIKE 'is_accepted'`
+    );
+    if (!answerCols || answerCols.length === 0) {
+      await db.execute(
+        `ALTER TABLE answers ADD COLUMN is_accepted BOOLEAN DEFAULT FALSE AFTER content`
+      );
+      console.log('Added is_accepted column to answers table.');
+    }
+
+    // 2. Ensure `reputation` column exists on users table
+    const [userCols] = await db.execute(
+      `SHOW COLUMNS FROM users LIKE 'reputation'`
+    );
+    if (!userCols || userCols.length === 0) {
+      await db.execute(
+        `ALTER TABLE users ADD COLUMN reputation INT DEFAULT 0 AFTER password_hash`
+      );
+      console.log('Added reputation column to users table.');
+    }
+  } catch (err) {
+    console.error('Schema migration check error:', err.message);
+  }
+};

@@ -1,5 +1,5 @@
 import express from 'express';
-import { db } from './db/config.js';
+import { db, runSchemaMigrations } from './db/config.js';
 import { mainRouter } from './src/api/routes.js';
 import { errorHandler } from './src/middleware/error-handler.js';
 import cors from 'cors';
@@ -39,6 +39,9 @@ const startServer = async () => {
 
     console.log('Database connection established successfully.');
     connection.release();
+
+    // Run safe schema migrations
+    await runSchemaMigrations();
 
     app.listen(port, err => {
       if (err) {

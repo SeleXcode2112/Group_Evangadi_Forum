@@ -344,17 +344,19 @@ export const getSingleQuestionService = async (paramInput) => {
     _answerReactionsTableReady = true;
   }
 
-  // 2. Fetch associated community answers ordered by newest with like/dislike counts
+  // 2. Fetch associated community answers ordered by accepted solution first, then newest, with like/dislike counts
   const answersSql = `
     SELECT
       a.answer_id AS id,
       a.content,
+      COALESCE(a.is_accepted, 0) AS isAccepted,
       a.created_at AS createdAt,
       a.updated_at AS updatedAt,
       au.user_id AS userId,
       au.first_name AS firstName,
       au.last_name AS lastName,
       au.avatar AS avatar,
+      COALESCE(au.reputation, 0) AS reputation,
       COALESCE(SUM(CASE WHEN ar.reaction = 'like' THEN 1 ELSE 0 END), 0) AS likesCount,
       COALESCE(SUM(CASE WHEN ar.reaction = 'dislike' THEN 1 ELSE 0 END), 0) AS dislikesCount,
       MAX(CASE WHEN ar.user_id = ? AND ar.reaction = 'like' THEN 1 ELSE 0 END) AS userLiked,
@@ -364,7 +366,7 @@ export const getSingleQuestionService = async (paramInput) => {
     LEFT JOIN answer_reactions ar ON ar.answer_id = a.answer_id
     WHERE a.question_id = ?
     GROUP BY a.answer_id, au.user_id
-    ORDER BY a.created_at DESC
+    ORDER BY a.is_accepted DESC, a.created_at DESC
     LIMIT ${normalizedAnswerLimit}
   `;
 
@@ -389,6 +391,7 @@ export const getSingleQuestionService = async (paramInput) => {
     answers: answers.map((answer) => ({
       id: answer.id,
       content: answer.content,
+      isAccepted: Boolean(answer.isAccepted),
       createdAt: answer.createdAt,
       updatedAt: answer.updatedAt,
       likesCount: Number(answer.likesCount || 0),
@@ -400,6 +403,7 @@ export const getSingleQuestionService = async (paramInput) => {
         firstName: answer.firstName,
         lastName: answer.lastName,
         avatar: answer.avatar,
+        reputation: Number(answer.reputation || 0),
       },
     })),
     answersMeta: {

@@ -103,6 +103,7 @@ function normalizeAnswer(ans = {}) {
     return {
         id: ans.id,
         content: ans.content,
+        isAccepted: Boolean(ans.isAccepted ?? ans.is_accepted),
         createdAt: ans.createdAt ?? ans.created_at ?? null,
         updatedAt: ans.updatedAt ?? ans.updated_at ?? null,
         likesCount: Number(ans.likesCount ?? 0),
@@ -120,6 +121,7 @@ function normalizeAnswer(ans = {}) {
 
             firstName,
             lastName,
+            reputation: Number(ans.author?.reputation ?? ans.reputation ?? 0),
 
             fullName:
                 [firstName, lastName].filter(Boolean).join(" ").trim() ||
@@ -362,6 +364,15 @@ export const questionService = {
         );
 
         return response.data?.data || response.data;
+    },
+
+    /**
+     * Toggle mark as accepted solution for an answer (Question Author only).
+     * Endpoint: POST /api/answers/:answerId/accept
+     */
+    async toggleAcceptedAnswer(answerId) {
+        const response = await apiClient.post(`/api/answers/${answerId}/accept`);
+        return response.data;
     },
 };
 

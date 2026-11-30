@@ -16,6 +16,9 @@ import {
   Share2,
   Heart,
   MessageCircle,
+  CheckCircle2,
+  Check,
+  Award,
 } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
@@ -799,6 +802,64 @@ export default function QuestionDetail() {
   };
 
   // =========================================================================
+  // 15b. ACCEPTED SOLUTION FUNCTIONALITY (QUESTION AUTHOR ONLY)
+  // =========================================================================
+
+  const [togglingAcceptId, setTogglingAcceptId] = useState(null);
+
+  const handleToggleAcceptSolution = async (answerId) => {
+    try {
+      setTogglingAcceptId(answerId);
+      const res = await questionService.toggleAcceptedAnswer(answerId);
+      const isAcceptedNow = res?.data?.isAccepted;
+
+      setAnswers((prev) => {
+        const updated = prev.map((a) => {
+          const aId = getAnswerId(a);
+          if (aId === answerId) {
+            return {
+              ...a,
+              isAccepted: isAcceptedNow,
+              author: {
+                ...a.author,
+                reputation:
+                  (a.author?.reputation || 0) + (isAcceptedNow ? 15 : -15),
+              },
+            };
+          }
+          // If another answer was accepted and we just accepted a new one, unmark it
+          if (isAcceptedNow && a.isAccepted) {
+            return {
+              ...a,
+              isAccepted: false,
+              author: {
+                ...a.author,
+                reputation: Math.max(0, (a.author?.reputation || 0) - 15),
+              },
+            };
+          }
+          return a;
+        });
+
+        // Keep accepted solution pinned to the very top
+        return [...updated].sort((x, y) => {
+          if (x.isAccepted && !y.isAccepted) return -1;
+          if (!x.isAccepted && y.isAccepted) return 1;
+          return new Date(y.createdAt || 0) - new Date(x.createdAt || 0);
+        });
+      });
+    } catch (err) {
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to toggle accepted solution.",
+      );
+    } finally {
+      setTogglingAcceptId(null);
+    }
+  };
+
+  // =========================================================================
   // 16. AI ANSWER FIT ASSESSMENT (T-18)
   // =========================================================================
 
@@ -1412,13 +1473,37 @@ export default function QuestionDetail() {
 
             const isEditing = editingAnswerId === answerId;
 
+            const isAccepted = Boolean(item.isAccepted);
+            const isTogglingThis = togglingAcceptId === answerId;
+
             const reactionInfo =
               answerReactions[answerId] || normalizeReaction(item);
 
             const isReacting = Boolean(reactingAnswerIds[answerId]);
 
             return (
-              <div className={styles.answer} key={answerId}>
+              <div
+                className={`${styles.answer} ${
+                  isAccepted ? styles["answer-accepted"] : ""
+                }`}
+                key={answerId}
+              >
+                {/* ACCEPTED SOLUTION BADGE */}
+                {isAccepted && (
+                  <div className={styles["accepted-solution-banner"]}>
+                    <CheckCircle2
+                      size={16}
+                      className={styles["accepted-banner-icon"]}
+                    />
+                    <span className={styles["accepted-banner-text"]}>
+                      Accepted Solution
+                    </span>
+                    <span className={styles["accepted-banner-sub"]}>
+                      Pinned by question author
+                    </span>
+                  </div>
+                )}
+
                 {/* ANSWER HEADER */}
 
                 <div className={styles["answer-header"]}>
@@ -1443,6 +1528,15 @@ export default function QuestionDetail() {
                     <div className={styles["author-meta"]}>
                       <span className={styles["answer-author"]}>
                         {getAuthorName(item.author)}
+                        {item.author?.reputation > 0 && (
+                          <span
+                            className={styles["author-reputation-badge"]}
+                            title={`Reputation: ${item.author.reputation} points`}
+                          >
+                            <Award size={12} />
+                            {item.author.reputation}
+                          </span>
+                        )}
                       </span>
 
                       <span className={styles["answer-date"]}>
@@ -1454,6 +1548,32 @@ export default function QuestionDetail() {
                   {/* ANSWER ACTIONS */}
 
                   <div className={styles["answer-actions"]}>
+                    {/* MARK AS ACCEPTED SOLUTION (QUESTION AUTHOR ONLY) */}
+                    {isQuestionAuthor && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleAcceptSolution(answerId)}
+                        disabled={isTogglingThis}
+                        className={`${styles["btn-accept-solution"]} ${
+                          isAccepted ? styles["btn-accepted-active"] : ""
+                        }`}
+                        title={
+                          isAccepted
+                            ? "Click to unmark as accepted solution"
+                            : "Mark as accepted solution"
+                        }
+                      >
+                        <Check size={14} />
+                        <span>
+                          {isTogglingThis
+                            ? "Updating..."
+                            : isAccepted
+                              ? "Accepted Solution"
+                              : "Mark as Solution"}
+                        </span>
+                      </button>
+                    )}
+
                     {/* LIKE ANSWER */}
 
                     <button

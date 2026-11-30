@@ -6,6 +6,7 @@ import {
   toggleAnswerLikeService,
   toggleAnswerDislikeService,
   getAnswerLikeStatusService,
+  toggleAcceptedAnswerService,
 } from "../service/answer.sevice.js";
 
 /**
@@ -136,6 +137,27 @@ export const getAnswerLikeStatusController = async (req, res, next) => {
 
     res.status(StatusCodes.OK).json({
       success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Handles toggling mark as accepted solution for an answer (Question Author Only)
+ * Endpoint: POST /api/answers/:answerId/accept
+ */
+export const toggleAcceptedAnswerController = async (req, res, next) => {
+  try {
+    const { answerId } = req.params;
+    const userId = req.user.id;
+
+    const result = await toggleAcceptedAnswerService({ answerId, userId });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: result.message,
       data: result,
     });
   } catch (error) {

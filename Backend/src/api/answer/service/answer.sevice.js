@@ -345,3 +345,109 @@ export const getAnswerLikeStatusService = async ({ answerId, userId }) => {
     userDisliked: summary.disliked,
   };
 };
+
+/**
+ * ============================================================================
+ * TASK: Toggle Mark as Accepted Solution (Question Author Only)
+ * ============================================================================
+ * - Verifies the question author is the caller.
+ * - Toggles is_accepted on the target answer.
+ * - If marking: clears any previously accepted answers for this question,
+ *   sets is_accepted = 1, and awards solver +15 reputation.
+ * - If unmarking: sets is_accepted = 0 and deducts 15 reputation from solver.
+ */
+export const toggleAcceptedAnswerService = async ({ answerId, userId }) => {
+  // 1. Fetch answer along with the parent question's author
+  const answerRows = await safeExecute(
+    `SELECT
+       a.answer_id,
+       a.question_id,
+       a.user_id AS solver_id,
+       COALESCE(a.is_accepted, 0) AS is_accepted,
+       q.user_id AS question_author_id
+     FROM answers a
+     JOIN questions q ON q.question_id = a.question_id
+     WHERE a.answer_id = ?
+     LIMIT 1`,
+    [Number(answerId)]
+  );
+
+  if (!answerRows || answerRows.length === 0) {
+    throw new NotFoundError("Answer not found.");
+  }
+
+  const answer = answerRows[0];
+  const questionAuthorId = Number(answer.question_author_id);
+  const solverId = Number(answer.solver_id);
+  const questionId = Number(answer.question_id);
+  const isCurrentlyAccepted = Boolean(answer.is_accepted);
+
+  // 2. Strict permission: Only the question author can accept/unaccept solutions
+  if (questionAuthorId !== Number(userId)) {
+    throw new ForbiddenError(
+      "Only the author of this question can mark an answer as accepted solution."
+    );
+  }
+
+  // 3. Toggle logic
+  if (isCurrentlyAccepted) {
+    // Unmark answer as accepted
+    await safeExecute(
+      `UPDATE answers SET is_accepted = FALSE WHERE answer_id = ?`,
+      [Number(answerId)]
+    );
+
+    // Deduct reputation (ensure reputation does not drop below 0)
+    await safeExecute(
+      `UPDATE users SET reputation = GREATEST(0, reputation - 15) WHERE user_id = ?`,
+      [solverId]
+    );
+
+    return {
+      answerId: Number(answerId),
+      questionId,
+      isAccepted: false,
+      message: "Solution unaccepted.",
+    };
+  } else {
+    // Check if another answer was previously accepted on this question to adjust reputation
+    const prevAccepted = await safeExecute(
+      `SELECT answer_id, user_id FROM answers WHERE question_id = ? AND is_accepted = TRUE`,
+      [questionId]
+    );
+
+    for (const prev of prevAccepted) {
+      if (Number(prev.user_id) !== solverId) {
+        await safeExecute(
+          `UPDATE users SET reputation = GREATEST(0, reputation - 15) WHERE user_id = ?`,
+          [Number(prev.user_id)]
+        );
+      }
+    }
+
+    // Reset all answers for this question to not accepted
+    await safeExecute(
+      `UPDATE answers SET is_accepted = FALSE WHERE question_id = ?`,
+      [questionId]
+    );
+
+    // Mark target answer as accepted
+    await safeExecute(
+      `UPDATE answers SET is_accepted = TRUE WHERE answer_id = ?`,
+      [Number(answerId)]
+    );
+
+    // Award +15 reputation to solver
+    await safeExecute(
+      `UPDATE users SET reputation = reputation + 15 WHERE user_id = ?`,
+      [solverId]
+    );
+
+    return {
+      answerId: Number(answerId),
+      questionId,
+      isAccepted: true,
+      message: "Marked as accepted solution! Solver awarded +15 reputation.",
+    };
+  }
+};

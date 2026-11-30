@@ -6,6 +6,7 @@ import {
   toggleAnswerLikeController,
   toggleAnswerDislikeController,
   getAnswerLikeStatusController,
+  toggleAcceptedAnswerController,
 } from "../controller/answer.controller.js";
 import {
   createAnswerValidation,
@@ -87,6 +88,18 @@ router.get(
   authenticateUser,
   answerIdParamValidation,
   getAnswerLikeStatusController,
+);
+
+/**
+ * @route POST /api/answers/:answerId/accept
+ * @desc Toggle mark as accepted solution (Question author only)
+ * @access Protected
+ */
+router.post(
+  "/:answerId/accept",
+  authenticateUser,
+  answerIdParamValidation,
+  toggleAcceptedAnswerController,
 );
 
 export default router;
