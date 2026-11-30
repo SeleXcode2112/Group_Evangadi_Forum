@@ -307,6 +307,20 @@ This section documents the forum engagement and content lifecycle features imple
   2. **Ownership Guard**: Backend compares `question.user_id` / `answer.user_id` against authenticated `req.user.id`.
   3. **Inline Editor UI**: Clicking `<Pencil /> Edit` toggles an inline input/textarea form directly within the post card, with **Save Changes** and **Cancel** buttons.
 
+#### 🗑️ Feature C: Delete System (Author Only)
+
+* **Endpoints**:
+  * `DELETE /api/questions/:questionHash`
+  * `DELETE /api/answers/:answerId`
+* **Access**: Protected (Original Author Only)
+* **What it does**:
+  1. **Ownership Guard**: Strictly restricted to the author who created the content. Non-authors are blocked with `HTTP 403 Forbidden`.
+  2. **Cascade Clean-up**: Deleting a question utilizes MySQL `ON DELETE CASCADE` to automatically and safely clean up all child answers, vector embeddings in `question_vectors`, and records in `question_likes`.
+  3. **User Confirmation**: Triggers a confirmation dialog to guard against accidental deletion.
+  4. **UI Integration**: Accessible via the `<Trash2 />` icon on Question Detail and as a quick action on My Questions.
+
+---
+
 ## 📚 Milestone 3: Knowledge Base (RAG - Retrieval-Augmented Generation)
 
 Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowledge Base**. Students and cohort members can upload technical documentation, lecture slide decks, syllabus PDFs, or official guides, which are automatically parsed, sliced into overlapping semantic chunks, embedded into vector representations, and indexed for semantic search and AI-grounded question answering.
