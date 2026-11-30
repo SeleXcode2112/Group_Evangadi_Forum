@@ -1,25 +1,6 @@
-/**
- * ============================================================================
- * TASK: T-16 & T-20 - Question Detail Page
- * TASK: T-18 - AI Answer Fit Integration
- * ============================================================================
- * File: Frontend/src/pages/QuestionDetail/QuestionDetail.jsx
- * Route: /questions/:questionHash
- *
- * Description:
- * Displays the full content of a community question along with all its community
- * answers and related questions in the sidebar. Provides an interactive answer
- * submission form:
- * 1. Community answers listing with author information and timestamps.
- * 2. Prevention of self-answering by the question author.
- * 3. Real-time sidebar recommendations using cosine similarity of vector embeddings (T-11).
- * 4. Answer contribution form with validation and character counter.
- * 5. AI Answer Fit evaluation via POST /api/questions/:questionHash/answer-fit (T-18).
- * ============================================================================
- */
-
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
+
 import {
   ThumbsUp,
   ThumbsDown,
@@ -29,143 +10,415 @@ import {
   MessageSquare,
   Send,
   AlertCircle,
-  CheckCircle2,
   Clock,
   User,
+  ArrowLeft,
+  Share2,
+  Heart,
   MessageCircle,
 } from "lucide-react";
+
 import { useAuth } from "../../contexts/AuthContext";
 import { questionService } from "../../services/questions/question.service";
-// import MarkdownContent from "../../components/MarkdownContent/MarkdownContent.jsx";
+import { timeAgo, isAuthoredByUser } from "../../lib/utils";
+
 import RichTextContent from "../../components/RichTextContent/RichTextContent.jsx";
 import RichTextEditor from "../../components/RichTextEditor/RichTextEditor.jsx";
-import { timeAgo, isAuthoredByUser } from "../../lib/utils";
+
 import styles from "./QuestionDetail.module.css";
 
-/**
- * Converts rich-text HTML to plain text for validation and AI assessment.
- * This prevents HTML tags from being counted as answer characters.
- */
-const htmlToPlainText = (html = "") => {
-  return html
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<\/p>/gi, " ")
-    .replace(/<\/li>/gi, " ")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/\s+/g, " ")
-    .trim();
-};
+// ============================================================================
+// CONSTANTS
+// ============================================================================
 
-function QuestionDetail() {
+const MIN_ANSWER_LENGTH = 20;
+const MAX_ANSWER_LENGTH = 5000;
+const SIMILAR_QUESTIONS_LIMIT = 5;
+
+// ============================================================================
+// HELPER FUNCTIONS
+// ============================================================================
+
+/**
+ * Converts rich-text HTML into plain text.
+ * Used for validation, character counting and AI assessment.
+ */
+function htmlToPlainText(html = "") {
+  if (typeof html !== "string") return "";
+
+  const doc = new DOMParser().parseFromString(html, "text/html");
+
+  return (doc.body.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Extracts author initials for avatar fallback.
+ */
+function getInitials(author) {
+  if (!author) return "U";
+
+  const first = author.firstName?.trim()?.[0] || "";
+  const last = author.lastName?.trim()?.[0] || "";
+
+  if (first || last) {
+    return `${first}${last}`.toUpperCase();
+  }
+
+  return (author.fullName?.trim()?.[0] || "U").toUpperCase();
+}
+
+/**
+ * Gets a consistent question identifier.
+ */
+function getQuestionHash(question) {
+  return question?.questionHash || question?.question_hash || question?.id;
+}
+
+/**
+ * Gets a consistent answer identifier.
+ */
+function getAnswerId(answer) {
+  return answer?.id || answer?.answer_id;
+}
+
+/**
+ * Gets a normalized author name.
+ */
+function getAuthorName(author, fallback = "Community Member") {
+  if (!author) return fallback;
+
+  return (
+    author.fullName ||
+    [author.firstName, author.lastName].filter(Boolean).join(" ") ||
+    fallback
+  );
+}
+
+/**
+ * Normalizes question details from the API.
+ */
+function normalizeQuestionResponse(response) {
+  const data = response?.data || response;
+
+  return {
+    question: data?.question || null,
+    answers: Array.isArray(data?.answers) ? data.answers : [],
+  };
+}
+
+/**
+ * Normalizes reaction data.
+ */
+function normalizeReaction(answer) {
+  return {
+    likesCount: Number(answer?.likesCount ?? 0),
+    dislikesCount: Number(answer?.dislikesCount ?? 0),
+    userLiked: Boolean(answer?.userLiked),
+    userDisliked: Boolean(answer?.userDisliked),
+  };
+}
+
+// ============================================================================
+// MAIN COMPONENT
+// ============================================================================
+
+export default function QuestionDetail() {
+  // ------------------------------------------------------------------------
+  // 1. ROUTING AND AUTHENTICATION
+  // ------------------------------------------------------------------------
+
   const { questionHash: paramHash, id: paramId } = useParams();
+
   const currentHash = paramHash || paramId;
+
   const navigate = useNavigate();
 
   const { user } = useAuth();
 
-  // State Management as per Task Specifications
+  // Prevent outdated requests from overwriting newer page data.
+  const requestIdRef = useRef(0);
+
+  // ------------------------------------------------------------------------
+  // 2. QUESTION AND ANSWER STATES
+  // ------------------------------------------------------------------------
+
   const [question, setQuestion] = useState(null);
+
   const [answers, setAnswers] = useState([]);
+
   const [similarQuestions, setSimilarQuestions] = useState([]);
+
   const [isLoading, setIsLoading] = useState(true);
+
   const [error, setError] = useState("");
+
+  // ------------------------------------------------------------------------
+  // 3. QUESTION LIKE AND EDIT STATES
+  // ------------------------------------------------------------------------
+
+  const [questionLiked, setQuestionLiked] = useState(false);
+
+  const [questionLikesCount, setQuestionLikesCount] = useState(0);
+
+  const [isEditingQuestion, setIsEditingQuestion] = useState(false);
+
+  const [isSavingQuestion, setIsSavingQuestion] = useState(false);
+
   const [isDeletingQuestion, setIsDeletingQuestion] = useState(false);
 
-  // Likes & Edit States (Tasks: Like & Author Edit)
-  const [questionLiked, setQuestionLiked] = useState(false);
-  const [questionLikesCount, setQuestionLikesCount] = useState(0);
-  const [isEditingQuestion, setIsEditingQuestion] = useState(false);
-  const [isSavingQuestion, setIsSavingQuestion] = useState(false);
   const [editTitle, setEditTitle] = useState("");
+
   const [editContent, setEditContent] = useState("");
+
+  // ------------------------------------------------------------------------
+  // 4. ANSWER EDIT AND REACTION STATES
+  // ------------------------------------------------------------------------
+
   const [editingAnswerId, setEditingAnswerId] = useState(null);
+
   const [isSavingAnswer, setIsSavingAnswer] = useState(false);
+
   const [editAnswerText, setEditAnswerText] = useState("");
+
+  // Single source of truth for answer likes and dislikes.
   const [answerReactions, setAnswerReactions] = useState({});
+
+  // Prevent duplicate reaction requests for the same answer.
   const [reactingAnswerIds, setReactingAnswerIds] = useState({});
 
-  // Answer Form State
+  // ------------------------------------------------------------------------
+  // 5. ANSWER FORM STATES
+  // ------------------------------------------------------------------------
+
   const [answerText, setAnswerText] = useState("");
+
   const [formError, setFormError] = useState("");
+
   const [formSuccess, setFormSuccess] = useState("");
+
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // ==========================================================================
-  // TASK: T-18 - AI Answer Fit Evaluation States
-  // ==========================================================================
-  // isCheckingFit: boolean flag indicating that an AI fit assessment API call is currently in-flight.
-  // Used to show "Analyzing Fit..." and disable the button to prevent duplicate clicks.
+  // ------------------------------------------------------------------------
+  // 6. AI ANSWER FIT STATES (T-18)
+  // ------------------------------------------------------------------------
+
   const [isCheckingFit, setIsCheckingFit] = useState(false);
 
-  // fitResult: stores the AI assessment object returned from the backend ({ level: string, note: string }).
-  // When null, the feedback banner is hidden; when populated, it renders the evaluation card.
   const [fitResult, setFitResult] = useState(null);
 
+  // ------------------------------------------------------------------------
+  // 7. AI DISCUSSION SUMMARIZER STATES
+  // ------------------------------------------------------------------------
+
+  const [isSummarizing, setIsSummarizing] = useState(false);
+
+  const [threadSummary, setThreadSummary] = useState(null);
+
+  const [summaryError, setSummaryError] = useState("");
+
+  // =========================================================================
+  // 8. DATA FETCHING (T-10 AND T-11)
+  // =========================================================================
+
   /**
-   * 1. Data Fetching Handler:
-   * Fetches single question details + community answers (Task T-10) + related questions (Task T-11).
+   * Fetches:
+   * - Question details.
+   * - Community answers.
+   * - Question like information.
+   * - Answer like/dislike information.
+   * - Similar questions.
    */
   const loadQuestionData = useCallback(async () => {
-    if (!currentHash) return;
+    if (!currentHash) {
+      setError("Question ID is missing.");
+      setIsLoading(false);
+      return;
+    }
+
+    const requestId = ++requestIdRef.current;
+
+    const isCurrentRequest = () => requestId === requestIdRef.current;
 
     setIsLoading(true);
     setError("");
 
     try {
-      // TASK T-10: Fetch single question and its answers
-      const data = await questionService.getSingleQuestion(currentHash);
-      console.log("QUESTION FROM API:", data.question.content);
-      setQuestion(data.question);
-      const loadedAnswers = data.answers || [];
+      // -------------------------------------------------------------
+      // FETCH QUESTION AND ANSWERS
+      // -------------------------------------------------------------
+
+      const response = await questionService.getSingleQuestion(currentHash);
+
+      const { question: loadedQuestion, answers: loadedAnswers } =
+        normalizeQuestionResponse(response);
+
+      if (!loadedQuestion) {
+        throw new Error("Question could not be found.");
+      }
+
+      if (!isCurrentRequest()) return;
+
+      setQuestion(loadedQuestion);
       setAnswers(loadedAnswers);
 
+      // -------------------------------------------------------------
+      // INITIALIZE ANSWER REACTIONS
+      // -------------------------------------------------------------
+
       const initialReactions = {};
-      loadedAnswers.forEach((ans) => {
-        const id = ans.id || ans.answer_id;
-        if (id) {
-          initialReactions[id] = {
-            likesCount: Number(ans.likesCount ?? 0),
-            dislikesCount: Number(ans.dislikesCount ?? 0),
-            userLiked: Boolean(ans.userLiked),
-            userDisliked: Boolean(ans.userDisliked),
-          };
+
+      loadedAnswers.forEach((answer) => {
+        const answerId = getAnswerId(answer);
+
+        if (answerId) {
+          initialReactions[answerId] = normalizeReaction(answer);
         }
       });
+
       setAnswerReactions(initialReactions);
 
-      // TASK T-11: Fetch similar questions for the sidebar
+      // -------------------------------------------------------------
+      // FETCH QUESTION LIKES
+      // -------------------------------------------------------------
+
+      try {
+        const likesResponse =
+          await questionService.getQuestionLikes(currentHash);
+
+        if (!isCurrentRequest()) return;
+
+        const likesData = likesResponse?.data || likesResponse || {};
+
+        setQuestionLikesCount(Number(likesData.likesCount ?? 0));
+
+        setQuestionLiked(Boolean(likesData.liked ?? likesData.userLiked));
+      } catch (likesErr) {
+        console.warn("Could not load question likes:", likesErr);
+      }
+
+      if (!isCurrentRequest()) return;
+
+      // -------------------------------------------------------------
+      // FETCH INDIVIDUAL ANSWER REACTIONS
+      // -------------------------------------------------------------
+
+      const reactionResults = await Promise.all(
+        loadedAnswers.map(async (answer) => {
+          const answerId = getAnswerId(answer);
+
+          if (!answerId) return null;
+
+          try {
+            const result = await questionService.getAnswerLikes(answerId);
+
+            const reactionData = result?.data || result || {};
+
+            return {
+              answerId,
+              reaction: {
+                ...initialReactions[answerId],
+                likesCount: Number(
+                  reactionData.likesCount ??
+                    initialReactions[answerId].likesCount,
+                ),
+                userLiked: Boolean(
+                  reactionData.liked ??
+                  reactionData.userLiked ??
+                  initialReactions[answerId].userLiked,
+                ),
+                dislikesCount: Number(
+                  reactionData.dislikesCount ??
+                    initialReactions[answerId].dislikesCount,
+                ),
+                userDisliked: Boolean(
+                  reactionData.disliked ??
+                  reactionData.userDisliked ??
+                  initialReactions[answerId].userDisliked,
+                ),
+              },
+            };
+          } catch (reactionErr) {
+            console.warn(
+              `Could not load reactions for answer ${answerId}:`,
+              reactionErr,
+            );
+
+            return null;
+          }
+        }),
+      );
+
+      if (!isCurrentRequest()) return;
+
+      setAnswerReactions((prev) => {
+        const updated = { ...prev };
+
+        reactionResults.forEach((result) => {
+          if (result) {
+            updated[result.answerId] = result.reaction;
+          }
+        });
+
+        return updated;
+      });
+
+      // -------------------------------------------------------------
+      // FETCH SIMILAR QUESTIONS (T-11)
+      // -------------------------------------------------------------
+
       try {
         const similar = await questionService.getSimilarQuestions(
           currentHash,
-          5,
+          SIMILAR_QUESTIONS_LIMIT,
         );
-        setSimilarQuestions(similar || []);
+
+        if (!isCurrentRequest()) return;
+
+        setSimilarQuestions(
+          Array.isArray(similar) ? similar : similar?.data || [],
+        );
       } catch (similarErr) {
         console.warn("Could not load similar questions:", similarErr);
+
+        if (isCurrentRequest()) {
+          setSimilarQuestions([]);
+        }
       }
     } catch (err) {
       console.error("Failed to load question details:", err);
-      setError(
-        err.response?.data?.msg ||
-          err.message ||
-          "Failed to load question details. Please try again.",
-      );
+
+      if (isCurrentRequest()) {
+        setError(
+          err.response?.data?.msg ||
+            err.response?.data?.message ||
+            err.message ||
+            "Failed to load question details. Please try again.",
+        );
+      }
     } finally {
-      setIsLoading(false);
+      if (isCurrentRequest()) {
+        setIsLoading(false);
+      }
     }
   }, [currentHash]);
 
+  // ------------------------------------------------------------------------
+  // LOAD DATA WHEN QUESTION HASH CHANGES
+  // ------------------------------------------------------------------------
+
   useEffect(() => {
     loadQuestionData();
+
+    return () => {
+      // Invalidate outstanding requests on route change/unmount.
+      requestIdRef.current += 1;
+    };
   }, [loadQuestionData]);
 
-  // Check if current authenticated user is the question author
+  // =========================================================================
+  // 9. OWNERSHIP CHECKS
+  // =========================================================================
+
   const isQuestionAuthor = Boolean(
     isAuthoredByUser(question, user) ||
     (user &&
@@ -174,79 +427,175 @@ function QuestionDetail() {
         String(user.id) === String(question.userId))),
   );
 
-  /**
-   * ==========================================================================
-   * TASK: T-18 - AI Answer Fit Assessment Handler
-   * ==========================================================================
-   * Triggered when the user clicks the "Check draft fit" button.
-   * Sends the current draft text to the backend endpoint:
-   *   POST /api/questions/:questionHash/answer-fit
-   *
-   * Step-by-Step Flow:
-   * 1. Validates that the draft answer has at least 20 characters.
-   * 2. Sets loading state (isCheckingFit = true) to disable button and show status.
-   * 3. Calls questionService.assessAnswerFit(currentHash, trimmed).
-   * 4. Updates fitResult with { level: "strong"|"partial"|"weak", note: "..." }.
-   * 5. If the backend/AI is offline or busy, gracefully falls back to local heuristic checks.
-   * 6. Clears loading state in finally block so the user can continue editing.
-   */
-  const handleCheckAnswerFit = async () => {
-    // Trim extraneous whitespace around the answer content
-    const trimmed = htmlToPlainText(answerText);
+  // =========================================================================
+  // 10. QUESTION LIKE / UNLIKE
+  // =========================================================================
 
-    // Client-side guard: Prevent API calls if the draft is too short (< 20 characters)
-    if (trimmed.length < 20) {
-      setFormError(
-        "Please write at least 20 characters before checking AI fit.",
-      );
+  const handleToggleQuestionLike = async () => {
+    if (!user) {
+      alert("Please log in to like this question.");
       return;
     }
 
-    if (trimmed.length > 5000) {
-      setFormError("Your answer cannot exceed 5000 characters.");
-      return;
-    }
+    const previousLiked = questionLiked;
+    const previousCount = questionLikesCount;
 
-    // Reset previous error and feedback states before sending new request
-    setFormError("");
-    setIsCheckingFit(true);
-    setFitResult(null);
+    // Optimistic update.
+    setQuestionLiked(!previousLiked);
+
+    setQuestionLikesCount((prev) =>
+      previousLiked ? Math.max(0, prev - 1) : prev + 1,
+    );
 
     try {
-      // Calls the T-18 AI Answer Fit endpoint via questionService
-      const result = await questionService.assessAnswerFit(
-        currentHash,
-        trimmed,
+      const response = await questionService.likeQuestion(
+        question?.question_hash || currentHash,
       );
 
-      // Store the returned AI assessment object into component state
-      setFitResult(result);
+      const data = response?.data || response || {};
+
+      setQuestionLiked(
+        typeof data.liked === "boolean" ? data.liked : !previousLiked,
+      );
+
+      setQuestionLikesCount(
+        typeof data.likesCount === "number"
+          ? data.likesCount
+          : previousLiked
+            ? previousCount - 1
+            : previousCount + 1,
+      );
     } catch (err) {
-      console.warn("Answer fit API fallback:", err);
+      // Roll back optimistic update.
+      setQuestionLiked(previousLiked);
+      setQuestionLikesCount(previousCount);
 
-      // Graceful local heuristic fallback: check if the answer contains code blocks or detailed explanation
-      const hasCodeBlock = trimmed.includes("```") || trimmed.includes("`");
-      const hasExplanation = trimmed.length >= 60;
+      console.error("Failed to toggle question like:", err);
 
-      // Provide immediate constructive feedback even if backend AI service is unreachable
-      setFitResult({
-        level: hasCodeBlock && hasExplanation ? "strong" : "partial",
-        note:
-          hasCodeBlock && hasExplanation
-            ? "Great job! Your answer contains both detailed explanation and code snippets addressing the question."
-            : "Good explanation. Consider adding an example code snippet or error solution to make your answer even more helpful.",
-      });
-    } finally {
-      // Always reset loading flag so the button becomes clickable again
-      setIsCheckingFit(false);
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to update like.",
+      );
     }
   };
 
+  // =========================================================================
+  // 11. QUESTION EDIT FUNCTIONALITY
+  // =========================================================================
+
+  const handleStartEditQuestion = () => {
+    setEditTitle(question.title || "");
+    setEditContent(question.content || "");
+
+    setIsEditingQuestion(true);
+  };
+
+  const handleCancelEditQuestion = () => {
+    setIsEditingQuestion(false);
+
+    setEditTitle("");
+    setEditContent("");
+  };
+
+  const handleSaveQuestionEdit = async () => {
+    const trimmedTitle = editTitle.trim();
+    const trimmedContent = editContent.trim();
+
+    if (trimmedTitle.length < 5) {
+      alert("Title must be at least 5 characters.");
+      return;
+    }
+
+    if (htmlToPlainText(trimmedContent).length < 10) {
+      alert("Description must be at least 10 characters.");
+      return;
+    }
+
+    try {
+      setIsSavingQuestion(true);
+
+      await questionService.updateQuestion(
+        question?.question_hash || currentHash,
+        {
+          title: trimmedTitle,
+          content: trimmedContent,
+        },
+      );
+
+      setQuestion((prev) => ({
+        ...prev,
+        title: trimmedTitle,
+        content: trimmedContent,
+      }));
+
+      setIsEditingQuestion(false);
+    } catch (err) {
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to update question.",
+      );
+    } finally {
+      setIsSavingQuestion(false);
+    }
+  };
+
+  // =========================================================================
+  // 12. DELETE QUESTION FUNCTIONALITY
+  // =========================================================================
+
+  const handleDeleteQuestion = async () => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this question? " +
+        "All answers and associated data will be permanently removed.",
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setIsDeletingQuestion(true);
+
+      await questionService.deleteQuestion(
+        question?.question_hash || currentHash,
+      );
+
+      navigate("/dashboard");
+    } catch (err) {
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to delete question.",
+      );
+    } finally {
+      setIsDeletingQuestion(false);
+    }
+  };
+
+  // =========================================================================
+  // 13. ANSWER LIKE / DISLIKE FUNCTIONALITY
+  // =========================================================================
+
   /**
-   * Toggle like or dislike on an answer with optimistic update and rollback.
+   * Supports:
+   * - Like answer.
+   * - Unlike answer.
+   * - Dislike answer.
+   * - Remove dislike.
+   * - Switching from like to dislike.
+   * - Switching from dislike to like.
+   *
+   * Uses optimistic updates and rollback on failure.
    */
   const handleToggleAnswerReaction = async (answerId, reactionType) => {
-    if (!answerId || reactingAnswerIds[answerId]) return;
+    if (!user) {
+      alert("Please log in to react to this answer.");
+      return;
+    }
+
+    if (!answerId || reactingAnswerIds[answerId]) {
+      return;
+    }
 
     const current = answerReactions[answerId] || {
       likesCount: 0,
@@ -255,46 +604,52 @@ function QuestionDetail() {
       userDisliked: false,
     };
 
-    let nextLiked = current.userLiked;
-    let nextDisliked = current.userDisliked;
-    let nextLikesCount = current.likesCount;
-    let nextDislikesCount = current.dislikesCount;
+    let next = { ...current };
+
+    // -------------------------------------------------------------
+    // CALCULATE OPTIMISTIC REACTION
+    // -------------------------------------------------------------
 
     if (reactionType === "like") {
       if (current.userLiked) {
-        nextLiked = false;
-        nextLikesCount = Math.max(0, nextLikesCount - 1);
+        next.userLiked = false;
+        next.likesCount = Math.max(0, current.likesCount - 1);
       } else {
-        nextLiked = true;
-        nextLikesCount += 1;
+        next.userLiked = true;
+        next.likesCount = current.likesCount + 1;
+
         if (current.userDisliked) {
-          nextDisliked = false;
-          nextDislikesCount = Math.max(0, nextDislikesCount - 1);
+          next.userDisliked = false;
+          next.dislikesCount = Math.max(0, current.dislikesCount - 1);
         }
       }
-    } else {
+    } else if (reactionType === "dislike") {
       if (current.userDisliked) {
-        nextDisliked = false;
-        nextDislikesCount = Math.max(0, nextDislikesCount - 1);
+        next.userDisliked = false;
+        next.dislikesCount = Math.max(0, current.dislikesCount - 1);
       } else {
-        nextDisliked = true;
-        nextDislikesCount += 1;
+        next.userDisliked = true;
+        next.dislikesCount = current.dislikesCount + 1;
+
         if (current.userLiked) {
-          nextLiked = false;
-          nextLikesCount = Math.max(0, nextLikesCount - 1);
+          next.userLiked = false;
+          next.likesCount = Math.max(0, current.likesCount - 1);
         }
       }
     }
 
-    setReactingAnswerIds((prev) => ({ ...prev, [answerId]: true }));
+    // -------------------------------------------------------------
+    // APPLY OPTIMISTIC UPDATE
+    // -------------------------------------------------------------
+
+    setReactingAnswerIds((prev) => ({
+      ...prev,
+      [answerId]: true,
+    }));
+
     setAnswerReactions((prev) => ({
       ...prev,
-      [answerId]: {
-        likesCount: nextLikesCount,
-        dislikesCount: nextDislikesCount,
-        userLiked: nextLiked,
-        userDisliked: nextDisliked,
-      },
+      [answerId]: next,
     }));
 
     try {
@@ -303,50 +658,218 @@ function QuestionDetail() {
           ? await questionService.likeAnswer(answerId)
           : await questionService.dislikeAnswer(answerId);
 
-      const data = response?.data;
-      if (data) {
-        setAnswerReactions((prev) => ({
-          ...prev,
-          [answerId]: {
-            likesCount: Number(data.likesCount ?? nextLikesCount),
-            dislikesCount: Number(data.dislikesCount ?? nextDislikesCount),
-            userLiked: Boolean(data.liked),
-            userDisliked: Boolean(data.disliked),
-          },
-        }));
-      }
+      const data = response?.data || response || {};
+
+      // Use backend values when supplied.
+      setAnswerReactions((prev) => ({
+        ...prev,
+        [answerId]: {
+          likesCount: Number(data.likesCount ?? next.likesCount),
+          dislikesCount: Number(data.dislikesCount ?? next.dislikesCount),
+          userLiked:
+            typeof data.liked === "boolean" ? data.liked : next.userLiked,
+          userDisliked:
+            typeof data.disliked === "boolean"
+              ? data.disliked
+              : next.userDisliked,
+        },
+      }));
     } catch (err) {
       console.error(`Failed to ${reactionType} answer:`, err);
+
+      // Roll back to the previous state.
       setAnswerReactions((prev) => ({
         ...prev,
         [answerId]: current,
       }));
+
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          `Failed to ${reactionType} answer.`,
+      );
     } finally {
       setReactingAnswerIds((prev) => {
         const updated = { ...prev };
+
         delete updated[answerId];
+
         return updated;
       });
     }
   };
 
-  /**
-   * 3. Post Community Answer Handler:
-   * Calls POST /api/answers with questionId and content.
-   *
-   * Tiptap content is submitted as HTML. Validation is performed against
-   * plain-text content to avoid counting HTML tags.
-   */
+  // =========================================================================
+  // 14. ANSWER EDIT FUNCTIONALITY
+  // =========================================================================
+
+  const handleStartEditAnswer = (answer) => {
+    const answerId = getAnswerId(answer);
+
+    setEditingAnswerId(answerId);
+
+    setEditAnswerText(answer.content || "");
+  };
+
+  const handleCancelEditAnswer = () => {
+    setEditingAnswerId(null);
+
+    setEditAnswerText("");
+  };
+
+  const handleSaveAnswerEdit = async (answerId) => {
+    const trimmed = editAnswerText.trim();
+
+    const plainText = htmlToPlainText(trimmed);
+
+    if (plainText.length < MIN_ANSWER_LENGTH) {
+      alert("Answer must be at least 20 characters long.");
+      return;
+    }
+
+    if (plainText.length > MAX_ANSWER_LENGTH) {
+      alert("Answer cannot exceed 5000 characters.");
+      return;
+    }
+
+    try {
+      setIsSavingAnswer(true);
+
+      await questionService.updateAnswer(answerId, {
+        content: trimmed,
+      });
+
+      setAnswers((prev) =>
+        prev.map((answer) =>
+          getAnswerId(answer) === answerId
+            ? {
+                ...answer,
+                content: trimmed,
+                updatedAt: new Date().toISOString(),
+              }
+            : answer,
+        ),
+      );
+
+      setEditingAnswerId(null);
+      setEditAnswerText("");
+    } catch (err) {
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to update answer.",
+      );
+    } finally {
+      setIsSavingAnswer(false);
+    }
+  };
+
+  // =========================================================================
+  // 15. DELETE ANSWER FUNCTIONALITY
+  // =========================================================================
+
+  const handleDeleteAnswer = async (answerId) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete your answer?",
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await questionService.deleteAnswer(answerId);
+
+      setAnswers((prev) =>
+        prev.filter((answer) => getAnswerId(answer) !== answerId),
+      );
+
+      setAnswerReactions((prev) => {
+        const updated = { ...prev };
+
+        delete updated[answerId];
+
+        return updated;
+      });
+    } catch (err) {
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to delete answer.",
+      );
+    }
+  };
+
+  // =========================================================================
+  // 16. AI ANSWER FIT ASSESSMENT (T-18)
+  // =========================================================================
+
+  const handleCheckAnswerFit = async () => {
+    const trimmed = answerText.trim();
+
+    const plainText = htmlToPlainText(trimmed);
+
+    if (plainText.length < MIN_ANSWER_LENGTH) {
+      setFormError(
+        "Please write at least 20 characters before checking AI fit.",
+      );
+      return;
+    }
+
+    if (plainText.length > MAX_ANSWER_LENGTH) {
+      setFormError("Your answer cannot exceed 5000 characters.");
+      return;
+    }
+
+    setFormError("");
+    setIsCheckingFit(true);
+    setFitResult(null);
+
+    try {
+      const result = await questionService.assessAnswerFit(
+        currentHash,
+        trimmed,
+      );
+
+      setFitResult(result);
+    } catch (err) {
+      console.warn("Answer fit API fallback:", err);
+
+      // Local fallback if AI service is unavailable.
+      const hasCodeBlock = trimmed.includes("```") || trimmed.includes("`");
+
+      const hasExplanation = plainText.length >= 60;
+
+      setFitResult({
+        level: hasCodeBlock && hasExplanation ? "strong" : "partial",
+
+        note:
+          hasCodeBlock && hasExplanation
+            ? "Great job! Your answer contains both detailed explanation and code snippets addressing the question."
+            : "Good explanation. Consider adding an example code snippet or error solution to make your answer even more helpful.",
+      });
+    } finally {
+      setIsCheckingFit(false);
+    }
+  };
+
+  // =========================================================================
+  // 17. SUBMIT COMMUNITY ANSWER (T-16 AND T-20)
+  // =========================================================================
+
   const handleSubmitAnswer = async () => {
     const trimmed = answerText.trim();
-    const plainTextAnswer = htmlToPlainText(trimmed);
 
-    if (plainTextAnswer.length < 20) {
+    const plainText = htmlToPlainText(trimmed);
+
+    // -------------------------------------------------------------
+    // VALIDATION
+    // -------------------------------------------------------------
+
+    if (plainText.length < MIN_ANSWER_LENGTH) {
       setFormError("Answer content must be at least 20 characters long.");
       return;
     }
 
-    if (plainTextAnswer.length > 5000) {
+    if (plainText.length > MAX_ANSWER_LENGTH) {
       setFormError("Answer content cannot exceed 5000 characters.");
       return;
     }
@@ -372,75 +895,142 @@ function QuestionDetail() {
     setIsSubmitting(true);
 
     try {
-      // Submit Tiptap HTML as answer content
+      // Submit rich-text HTML to backend.
       const response = await questionService.createAnswer({
         questionId,
         content: trimmed,
       });
 
-      const newAnswerData = response?.data;
+      const newAnswerData =
+        response?.data?.answer || response?.data || response?.answer || null;
 
       if (newAnswerData) {
+        const author = newAnswerData.author || {};
+
         const formattedAnswer = {
-          id: newAnswerData.id,
-          content: newAnswerData.content,
+          ...newAnswerData,
+
+          id: newAnswerData.id || newAnswerData.answer_id,
+
+          content: newAnswerData.content || trimmed,
+
           createdAt: newAnswerData.createdAt || new Date().toISOString(),
+
           updatedAt: newAnswerData.updatedAt || new Date().toISOString(),
+
           author: {
-            id: newAnswerData.author?.id ?? user?.id,
-            firstName:
-              newAnswerData.author?.firstName ?? user?.firstName ?? "You",
-            lastName: newAnswerData.author?.lastName ?? user?.lastName ?? "",
-            fullName:
-              [
-                newAnswerData.author?.firstName ?? user?.firstName,
-                newAnswerData.author?.lastName ?? user?.lastName,
-              ]
-                .filter(Boolean)
-                .join(" ")
-                .trim() || "You",
+            ...author,
+
+            id: author.id ?? user?.id,
+
+            firstName: author.firstName ?? user?.firstName ?? "You",
+
+            lastName: author.lastName ?? user?.lastName ?? "",
+
+            avatar: author.avatar ?? user?.avatar ?? null,
+
+            fullName: getAuthorName(
+              author,
+              [user?.firstName, user?.lastName].filter(Boolean).join(" ") ||
+                "You",
+            ),
           },
         };
 
         setAnswers((prev) => [formattedAnswer, ...prev]);
-        setAnswerReactions((prev) => ({
-          ...prev,
-          [formattedAnswer.id]: {
-            likesCount: 0,
-            dislikesCount: 0,
-            userLiked: false,
-            userDisliked: false,
-          },
-        }));
+
+        const newAnswerId = getAnswerId(formattedAnswer);
+
+        if (newAnswerId) {
+          setAnswerReactions((prev) => ({
+            ...prev,
+            [newAnswerId]: normalizeReaction(null),
+          }));
+        }
       } else {
+        // Reload if API does not return the created answer.
         await loadQuestionData();
       }
 
       setAnswerText("");
       setFitResult(null);
+
       setFormSuccess("Your answer has been posted successfully!");
     } catch (err) {
       console.error("Failed to post answer:", err);
 
-      const serverMsg =
+      setFormError(
         err.response?.data?.msg ||
-        err.response?.data?.message ||
-        err.message ||
-        "Failed to post your answer. Please try again.";
-
-      setFormError(serverMsg);
+          err.response?.data?.message ||
+          err.message ||
+          "Failed to post your answer. Please try again.",
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Plain-text answer length for the character counter and validation.
-  const answerPlainText = htmlToPlainText(answerText);
-  const answerLength = answerPlainText.length;
-  const isAnswerTooShort = answerLength < 20;
-  const isAnswerTooLong = answerLength > 5000;
+  // =========================================================================
+  // 18. AI DISCUSSION SUMMARIZER
+  // =========================================================================
 
-  // State: Loading Skeleton
+  const handleSummarizeDiscussion = async () => {
+    if (!currentHash) return;
+
+    setIsSummarizing(true);
+    setSummaryError("");
+
+    try {
+      const result = await questionService.summarizeDiscussion(currentHash);
+
+      setThreadSummary(result?.data || result);
+    } catch (err) {
+      setSummaryError(
+        err.response?.data?.message ||
+          err.message ||
+          "Could not generate summary at this time.",
+      );
+    } finally {
+      setIsSummarizing(false);
+    }
+  };
+
+  // =========================================================================
+  // 19. SHARE QUESTION
+  // =========================================================================
+
+  const handleShareQuestion = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(window.location.href);
+
+        alert("Question link copied to clipboard!");
+      } else {
+        alert("Clipboard access is unavailable in this browser.");
+      }
+    } catch (err) {
+      console.error("Failed to copy question link:", err);
+
+      alert("Could not copy the question link.");
+    }
+  };
+
+  // =========================================================================
+  // 20. DERIVED ANSWER FORM VALUES
+  // =========================================================================
+
+  const answerPlainText = htmlToPlainText(answerText);
+
+  const answerLength = answerPlainText.length;
+
+  const isAnswerTooShort = answerLength < MIN_ANSWER_LENGTH;
+
+  const isAnswerTooLong = answerLength > MAX_ANSWER_LENGTH;
+
+  // =========================================================================
+  // 21. LOADING STATE
+  // =========================================================================
+
   if (isLoading) {
     return (
       <div className={styles.container}>
@@ -453,14 +1043,19 @@ function QuestionDetail() {
     );
   }
 
-  // State: Error Banner
+  // =========================================================================
+  // 22. ERROR STATE
+  // =========================================================================
+
   if (error || !question) {
     return (
       <div className={styles.container}>
         <div className={styles["main-content"]}>
           <div className={styles["error-banner"]}>
             <h3>Error Loading Question</h3>
+
             <p>{error || "Question could not be found."}</p>
+
             <Link
               to="/dashboard"
               className={`${styles.button} ${styles["btn-outline"]}`}
@@ -473,45 +1068,337 @@ function QuestionDetail() {
     );
   }
 
+  // =========================================================================
+  // 23. MAIN PAGE RENDERING
+  // =========================================================================
+
   return (
     <div className={styles.container}>
-      {/* Main Content Column: Question Header, Content & Answers */}
+      {/* ================================================================ */}
+      {/* MAIN CONTENT COLUMN                                              */}
+      {/* ================================================================ */}
+
       <div className={styles["main-content"]}>
-        {/* Question Header Card */}
+        {/* BACK TO FEED */}
+
+        <Link to="/dashboard" className={styles["back-link"]}>
+          <ArrowLeft size={16} />
+          <span>Back to feed</span>
+        </Link>
+
+        {/* ============================================================ */}
+        {/* QUESTION HEADER CARD                                        */}
+        {/* ============================================================ */}
+
         <div className={styles.question}>
-          <h1 className={styles.title}>{question.title}</h1>
+          {isEditingQuestion ? (
+            // -----------------------------------------------------
+            // QUESTION EDIT FORM
+            // -----------------------------------------------------
 
-          {/* Question body - renders Tiptap rich-text HTML */}
-          <div className={styles.description}>
-            <RichTextContent content={question.content} />
-          </div>
+            <div className={styles["edit-question-box"]}>
+              <h3 className={styles["edit-title"]}>Edit Question</h3>
 
-          <div className={styles.author}>
-            <User size={15} />
-            <span>
-              Asked by{" "}
-              <strong>
-                {question.author?.fullName ||
-                  [question.author?.firstName, question.author?.lastName]
-                    .filter(Boolean)
-                    .join(" ") ||
-                  "Anonymous"}
-              </strong>
-            </span>
-            <span>•</span>
-            <Clock size={14} />
-            <span>{timeAgo(question.createdAt)}</span>
-          </div>
+              <input
+                type="text"
+                className={styles["edit-input"]}
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                placeholder="Question title (min 5 characters)"
+              />
+
+              <textarea
+                className={styles["edit-textarea"]}
+                value={editContent}
+                onChange={(e) => setEditContent(e.target.value)}
+                placeholder="Question description (min 10 characters)"
+                rows={6}
+              />
+
+              <div className={styles["edit-actions"]}>
+                <button
+                  type="button"
+                  onClick={handleCancelEditQuestion}
+                  disabled={isSavingQuestion}
+                  className={`${styles.button} ${styles["btn-outline"]}`}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSaveQuestionEdit}
+                  disabled={isSavingQuestion}
+                  className={`${styles.button} ${styles["btn-orange"]}`}
+                >
+                  {isSavingQuestion ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            // -----------------------------------------------------
+            // QUESTION DISPLAY
+            // -----------------------------------------------------
+
+            <>
+              {/* QUESTION AUTHOR */}
+
+              <div className={styles["question-header-top"]}>
+                <div className={styles["avatar-badge"]}>
+                  {question.author?.avatar && (
+                    <img
+                      src={question.author.avatar}
+                      alt={`${question.author.firstName || "User"} profile`}
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+
+                        if (e.currentTarget.nextElementSibling) {
+                          e.currentTarget.nextElementSibling.style.display =
+                            "flex";
+                        }
+                      }}
+                    />
+                  )}
+
+                  <span
+                    className={styles["avatar-fallback"]}
+                    style={{
+                      display: question.author?.avatar ? "none" : "flex",
+                    }}
+                  >
+                    {getInitials(question.author)}
+                  </span>
+                </div>
+
+                <div className={styles["author-meta"]}>
+                  <strong className={styles["author-name"]}>
+                    {getAuthorName(question.author, "Community Member")}
+                  </strong>
+
+                  <span className={styles["posted-date"]}>
+                    Posted {timeAgo(question.createdAt)}
+                  </span>
+                </div>
+              </div>
+
+              {/* QUESTION TITLE */}
+
+              <h1 className={styles.title}>{question.title}</h1>
+
+              {/* QUESTION RICH-TEXT CONTENT */}
+
+              <div className={styles.description}>
+                <RichTextContent content={question.content} />
+              </div>
+
+              {/* QUESTION FOOTER */}
+
+              <div className={styles["question-footer"]}>
+                {/* LEFT SIDE: SHARE AND ANSWER COUNT */}
+
+                <div className={styles["pills-group"]}>
+                  <button
+                    type="button"
+                    className={styles["pill-btn"]}
+                    onClick={handleShareQuestion}
+                    title="Share this question"
+                  >
+                    <Share2 size={14} />
+                    <span>Share</span>
+                  </button>
+
+                  <div className={styles["pill-count"]}>
+                    <MessageSquare size={14} />
+
+                    <span>
+                      {answers.length}{" "}
+                      {answers.length === 1 ? "Answer" : "Answers"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* RIGHT SIDE: LIKE, EDIT AND DELETE */}
+
+                <div className={styles["question-actions"]}>
+                  {/* QUESTION LIKE */}
+
+                  <button
+                    type="button"
+                    onClick={handleToggleQuestionLike}
+                    className={`${styles["btn-like"]} ${
+                      questionLiked ? styles["btn-like-active"] : ""
+                    }`}
+                    aria-pressed={questionLiked}
+                    title={questionLiked ? "Unlike question" : "Like question"}
+                  >
+                    <Heart
+                      size={16}
+                      fill={questionLiked ? "#ef4444" : "none"}
+                      color={questionLiked ? "#ef4444" : "currentColor"}
+                    />
+
+                    <span>{questionLikesCount}</span>
+                  </button>
+
+                  {/* QUESTION EDIT: AUTHOR ONLY */}
+
+                  {isQuestionAuthor && (
+                    <button
+                      type="button"
+                      onClick={handleStartEditQuestion}
+                      className={styles["btn-edit-question"]}
+                      title="Edit this question"
+                    >
+                      <Pencil size={15} />
+                      <span>Edit</span>
+                    </button>
+                  )}
+
+                  {/* QUESTION DELETE: AUTHOR ONLY */}
+
+                  {isQuestionAuthor && (
+                    <button
+                      type="button"
+                      onClick={handleDeleteQuestion}
+                      disabled={isDeletingQuestion}
+                      className={styles["btn-delete-question"]}
+                      title="Delete this question"
+                    >
+                      <Trash2 size={15} />
+
+                      <span>
+                        {isDeletingQuestion ? "Deleting..." : "Delete"}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
-        {/* Answers List Section */}
-        <h2 className={styles["answers-section-title"]}>
-          Community Answers ({answers.length})
-        </h2>
+        {/* ============================================================ */}
+        {/* COMMUNITY ANSWERS SECTION HEADER                            */}
+        {/* ============================================================ */}
+
+        <div className={styles["answers-header-row"]}>
+          <h2 className={styles["answers-section-title-clean"]}>
+            Community Answers ({answers.length})
+          </h2>
+
+          {/* AI SUMMARIZER: SHOW WHEN 5 OR MORE ANSWERS */}
+
+          {answers.length >= 5 && (
+            <button
+              type="button"
+              className={styles["btn-summarize"]}
+              onClick={handleSummarizeDiscussion}
+              disabled={isSummarizing}
+              title="Generate AI summary of this discussion"
+            >
+              <Sparkles
+                size={16}
+                className={isSummarizing ? styles["summarize-icon-spin"] : ""}
+              />
+
+              <span>
+                {isSummarizing
+                  ? "Summarizing Discussion..."
+                  : "Summarize Discussion"}
+              </span>
+            </button>
+          )}
+        </div>
+
+        {/* ============================================================ */}
+        {/* AI THREAD SUMMARY DISPLAY                                    */}
+        {/* ============================================================ */}
+
+        {threadSummary && (
+          <div className={styles["summary-card"]}>
+            <div className={styles["summary-card-header"]}>
+              <div className={styles["summary-badge-wrap"]}>
+                <span className={styles["summary-badge"]}>
+                  <Sparkles size={12} />
+                  Discussion TL;DR
+                </span>
+
+                <span className={styles["summary-answers-count"]}>
+                  Based on {threadSummary.answerCount || answers.length}{" "}
+                  community replies
+                </span>
+              </div>
+
+              <button
+                type="button"
+                className={styles["summary-close-btn"]}
+                onClick={() => setThreadSummary(null)}
+                title="Dismiss summary"
+              >
+                ✕ Close
+              </button>
+            </div>
+
+            {/* CORE PROBLEM */}
+
+            {threadSummary.keyProblem && (
+              <div className={styles["summary-section"]}>
+                <div className={styles["summary-label"]}>Core Problem</div>
+
+                <p className={styles["summary-text"]}>
+                  {threadSummary.keyProblem}
+                </p>
+              </div>
+            )}
+
+            {/* CONSENSUS SOLUTION */}
+
+            {threadSummary.consensusSolution && (
+              <div className={styles["summary-section"]}>
+                <div className={styles["summary-label"]}>
+                  Consensus Solution
+                </div>
+
+                <div className={styles["summary-solution-box"]}>
+                  {threadSummary.consensusSolution}
+                </div>
+              </div>
+            )}
+
+            {/* KEY TAKEAWAYS */}
+
+            {Array.isArray(threadSummary.keyTakeaways) &&
+              threadSummary.keyTakeaways.length > 0 && (
+                <div className={styles["summary-section"]}>
+                  <div className={styles["summary-label"]}>Key Takeaways</div>
+
+                  <ul className={styles["summary-bullets"]}>
+                    {threadSummary.keyTakeaways.map((tip, index) => (
+                      <li key={index}>{tip}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+          </div>
+        )}
+
+        {/* SUMMARY ERROR */}
+
+        {summaryError && (
+          <div className={styles["error-banner"]}>
+            <AlertCircle size={16} />
+            <span>{summaryError}</span>
+          </div>
+        )}
+
+        {/* ============================================================ */}
+        {/* ANSWERS LIST                                                 */}
+        {/* ============================================================ */}
 
         {answers.length === 0 ? (
           <div className={styles["empty-state"]}>
             <h3>Be the first to help!</h3>
+
             <p>
               This question has no replies yet. Share your experience and
               knowledge.
@@ -519,34 +1406,106 @@ function QuestionDetail() {
           </div>
         ) : (
           answers.map((item) => {
-            const answerId = item.id || item.answer_id;
+            const answerId = getAnswerId(item);
+
             const isAnswerAuthor = isAuthoredByUser(item, user);
+
             const isEditing = editingAnswerId === answerId;
-            const reactionInfo = answerReactions[answerId] || {
-              likesCount: Number(item.likesCount ?? 0),
-              dislikesCount: Number(item.dislikesCount ?? 0),
-              userLiked: Boolean(item.userLiked),
-              userDisliked: Boolean(item.userDisliked),
-            };
+
+            const reactionInfo =
+              answerReactions[answerId] || normalizeReaction(item);
+
             const isReacting = Boolean(reactingAnswerIds[answerId]);
 
             return (
               <div className={styles.answer} key={answerId}>
+                {/* ANSWER HEADER */}
+
                 <div className={styles["answer-header"]}>
-                  <span className={styles["answer-author"]}>
-                    {item.author?.fullName ||
-                      [item.author?.firstName, item.author?.lastName]
-                        .filter(Boolean)
-                        .join(" ") ||
-                      "Community Member"}
-                  </span>
+                  {/* AUTHOR INFORMATION */}
+
+                  <div className={styles["answer-author-info"]}>
+                    <div className={styles["avatar-badge-answer"]}>
+                      {item.author?.avatar && (
+                        <img
+                          src={item.author.avatar}
+                          alt={`${getAuthorName(item.author)} profile`}
+                          className={styles["answer-avatar-image"]}
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
+                        />
+                      )}
+
+                      <span>{getInitials(item.author)}</span>
+                    </div>
+
+                    <div className={styles["author-meta"]}>
+                      <span className={styles["answer-author"]}>
+                        {getAuthorName(item.author)}
+                      </span>
+
+                      <span className={styles["answer-date"]}>
+                        {timeAgo(item.createdAt)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* ANSWER ACTIONS */}
 
                   <div className={styles["answer-actions"]}>
-                    <span className={styles["answer-date"]}>
-                      {timeAgo(item.createdAt)}
-                    </span>
+                    {/* LIKE ANSWER */}
 
-                    {/* Edit Answer Button (Author only) */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleToggleAnswerReaction(answerId, "like")
+                      }
+                      disabled={isReacting}
+                      aria-pressed={reactionInfo.userLiked}
+                      className={`${styles["btn-answer-like"]} ${
+                        reactionInfo.userLiked
+                          ? styles["btn-answer-like-active"]
+                          : ""
+                      }`}
+                      title="Like answer"
+                    >
+                      <ThumbsUp
+                        size={14}
+                        fill={reactionInfo.userLiked ? "currentColor" : "none"}
+                      />
+
+                      <span>{reactionInfo.likesCount}</span>
+                    </button>
+
+                    {/* DISLIKE ANSWER */}
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleToggleAnswerReaction(answerId, "dislike")
+                      }
+                      disabled={isReacting}
+                      aria-pressed={reactionInfo.userDisliked}
+                      className={`${styles["btn-answer-dislike"]} ${
+                        reactionInfo.userDisliked
+                          ? styles["btn-answer-dislike-active"]
+                          : ""
+                      }`}
+                      title="Dislike answer"
+                    >
+                      <ThumbsDown
+                        size={14}
+                        fill={
+                          reactionInfo.userDisliked ? "currentColor" : "none"
+                        }
+                      />
+
+                      <span>{reactionInfo.dislikesCount}</span>
+                    </button>
+
+                    {/* EDIT ANSWER: AUTHOR ONLY */}
+
                     {isAnswerAuthor && !isEditing && (
                       <button
                         type="button"
@@ -559,7 +1518,8 @@ function QuestionDetail() {
                       </button>
                     )}
 
-                    {/* Delete Answer Button (Author only) */}
+                    {/* DELETE ANSWER: AUTHOR ONLY */}
+
                     {isAnswerAuthor && (
                       <button
                         type="button"
@@ -574,7 +1534,13 @@ function QuestionDetail() {
                   </div>
                 </div>
 
+                {/* ANSWER BODY */}
+
                 {isEditing ? (
+                  // ------------------------------------------------
+                  // ANSWER EDIT FORM
+                  // ------------------------------------------------
+
                   <div className={styles["edit-answer-box"]}>
                     <textarea
                       className={styles["edit-textarea"]}
@@ -605,68 +1571,27 @@ function QuestionDetail() {
                     </div>
                   </div>
                 ) : (
+                  // ------------------------------------------------
+                  // ANSWER RICH-TEXT CONTENT
+                  // ------------------------------------------------
+
                   <div className={styles["answer-content"]}>
                     <RichTextContent content={item.content} />
                   </div>
                 )}
-
-                <div className={styles["answer-footer"]}>
-                  {/* Like Answer Button (Any authenticated user) */}
-                  <button
-                    type="button"
-                    onClick={() => handleToggleAnswerReaction(answerId, "like")}
-                    disabled={isReacting}
-                    aria-pressed={reactionInfo.userLiked}
-                    className={`${styles["btn-answer-like"]} ${
-                      reactionInfo.userLiked
-                        ? styles["btn-answer-like-active"]
-                        : ""
-                    }`}
-                    title={
-                      reactionInfo.userLiked ? "Remove like" : "Like answer"
-                    }
-                  >
-                    <ThumbsUp
-                      size={14}
-                      fill={reactionInfo.userLiked ? "currentColor" : "none"}
-                    />
-                    <span>{reactionInfo.likesCount}</span>
-                  </button>
-
-                  {/* Dislike Answer Button (Any authenticated user) */}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleToggleAnswerReaction(answerId, "dislike")
-                    }
-                    disabled={isReacting}
-                    aria-pressed={reactionInfo.userDisliked}
-                    className={`${styles["btn-answer-dislike"]} ${
-                      reactionInfo.userDisliked
-                        ? styles["btn-answer-dislike-active"]
-                        : ""
-                    }`}
-                    title={
-                      reactionInfo.userDisliked
-                        ? "Remove dislike"
-                        : "Dislike answer"
-                    }
-                  >
-                    <ThumbsDown
-                      size={14}
-                      fill={reactionInfo.userDisliked ? "currentColor" : "none"}
-                    />
-                    <span>{reactionInfo.dislikesCount}</span>
-                  </button>
-                </div>
               </div>
             );
           })
         )}
 
-        {/* Post Answer Form & AI Answer Fit (Task T-16, T-18 & T-20) */}
+        {/* ============================================================ */}
+        {/* ANSWER SUBMISSION FORM                                       */}
+        {/* ============================================================ */}
+
         <div className={styles["answer-form"]}>
           <h2 className={styles["answer-form-title"]}>Contribute an answer</h2>
+
+          {/* PREVENT QUESTION AUTHOR FROM ANSWERING */}
 
           {isQuestionAuthor ? (
             <div className={styles["own-question-banner"]}>
@@ -676,28 +1601,35 @@ function QuestionDetail() {
             </div>
           ) : (
             <>
-              {/* Tiptap Rich Text Editor and Character Counter */}
+              {/* EDITOR TOOLBAR */}
+
               <div className={styles["editor-toolbar"]}>
                 <span>Rich-text formatting supported</span>
+
                 <span className={styles["char-count"]}>
-                  {answerLength}/5000 characters (min 20)
+                  {answerLength}/{MAX_ANSWER_LENGTH} characters (min{" "}
+                  {MIN_ANSWER_LENGTH})
                 </span>
               </div>
 
-              {/* Answer Rich Text Editor */}
+              {/* RICH TEXT EDITOR */}
+
               <RichTextEditor
                 id="answer-editor"
                 value={answerText}
                 onChange={(newContent) => {
                   setAnswerText(newContent);
+
                   setFormError("");
                   setFormSuccess("");
                   setFitResult(null);
                 }}
-                minLength={20}
+                minLength={MIN_ANSWER_LENGTH}
                 ariaLabel="Your answer"
                 placeholder="Write your detailed answer here (minimum 20 characters)..."
               />
+
+              {/* CHARACTER VALIDATION */}
 
               {isAnswerTooLong && (
                 <p className={styles.error}>
@@ -705,11 +1637,21 @@ function QuestionDetail() {
                 </p>
               )}
 
+              {/* FORM ERROR */}
+
               {formError && <p className={styles.error}>{formError}</p>}
+
+              {/* FORM SUCCESS */}
+
               {formSuccess && <p className={styles.success}>{formSuccess}</p>}
 
-              {/* Action Buttons: Check Fit (T-18) + Post Answer */}
+              {/* ================================================= */}
+              {/* FORM ACTION BUTTONS                              */}
+              {/* ================================================= */}
+
               <div className={styles["form-footer"]}>
+                {/* AI ANSWER FIT BUTTON */}
+
                 <button
                   type="button"
                   className={`${styles.button} ${styles["btn-outline"]}`}
@@ -722,25 +1664,38 @@ function QuestionDetail() {
                   }
                 >
                   <Sparkles size={16} color="#f97316" />
+
                   {isCheckingFit ? "Analyzing Fit..." : "Check draft fit"}
                 </button>
+
+                {/* SUBMIT ANSWER BUTTON */}
 
                 <button
                   type="button"
                   className={`${styles.button} ${styles["btn-orange"]}`}
                   onClick={handleSubmitAnswer}
-                  disabled={answerText.trim().length < 20 || isSubmitting}
+                  disabled={
+                    isAnswerTooShort ||
+                    isAnswerTooLong ||
+                    isSubmitting ||
+                    isCheckingFit
+                  }
                 >
                   <Send size={16} />
+
                   {isSubmitting ? "Posting..." : "Post Your Answer"}
                 </button>
               </div>
 
-              {/* AI Answer Fit Review */}
+              {/* ================================================= */}
+              {/* AI ANSWER FIT REVIEW                             */}
+              {/* ================================================= */}
+
               {fitResult && (
                 <div className={styles.feedback}>
                   <div className={styles["feedback-header"]}>
                     <Sparkles size={18} color="#1e3a8a" />
+
                     <h3 className={styles["feedback-title"]}>
                       AI Answer Fit Review
                     </h3>
@@ -770,8 +1725,11 @@ function QuestionDetail() {
         </div>
       </div>
 
-      {/* Sidebar: Similar / Related Questions (Task T-11) */}
-      <div className={styles.sidebar}>
+      {/* ================================================================ */}
+      {/* SIDEBAR: RELATED QUESTIONS (T-11)                                */}
+      {/* ================================================================ */}
+
+      <aside className={styles.sidebar}>
         <h2>Related Questions</h2>
 
         {similarQuestions.length === 0 ? (
@@ -782,7 +1740,8 @@ function QuestionDetail() {
           </div>
         ) : (
           similarQuestions.map((sim) => {
-            const simHash = sim.questionHash || sim.id;
+            const simHash = getQuestionHash(sim);
+
             const answerCount = sim.answerCount ?? 0;
 
             return (
@@ -791,21 +1750,23 @@ function QuestionDetail() {
                 to={`/questions/${simHash}`}
                 className={styles["related-card"]}
               >
+                {/* RELATED QUESTION TITLE */}
+
                 <p className={styles["related-title"]}>{sim.title}</p>
 
+                {/* RELATED QUESTION METADATA */}
+
                 <div className={styles["related-meta"]}>
-                  <span>
-                    {sim.author?.fullName ||
-                      [sim.author?.firstName, sim.author?.lastName]
-                        .filter(Boolean)
-                        .join(" ") ||
-                      "Author"}
-                  </span>
-                  <span>{timeAgo(sim.createdAt)}</span>
+                  <span>{getAuthorName(sim.author, "Author")}</span>
+
+                  <span>{sim.createdAt ? timeAgo(sim.createdAt) : ""}</span>
                 </div>
+
+                {/* RELATED ANSWER COUNT */}
 
                 <div className={styles["related-answer-count"]}>
                   <MessageCircle size={12} />
+
                   <span>
                     {answerCount === 0
                       ? "No answers yet"
@@ -818,9 +1779,7 @@ function QuestionDetail() {
             );
           })
         )}
-      </div>
+      </aside>
     </div>
   );
 }
-
-export default QuestionDetail;

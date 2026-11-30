@@ -8,6 +8,7 @@ const MIN_TITLE_LENGTH = 5;
 const MAX_TITLE_LENGTH = 255;
 const MIN_CONTENT_LENGTH = 10;
 
+// Remove HTML tags and decode common HTML whitespace.
 function stripHtml(html) {
   return html
     .replace(/<[^>]*>/g, "")
@@ -28,8 +29,10 @@ export default function QuestionForm({
   const [content, setContent] = useState("");
   const [error, setError] = useState("");
 
+  // Validate question title and content.
   function validate() {
     const trimmedTitle = title.trim();
+
     if (
       trimmedTitle.length < MIN_TITLE_LENGTH ||
       trimmedTitle.length > MAX_TITLE_LENGTH
@@ -37,7 +40,7 @@ export default function QuestionForm({
       return `Title must be between ${MIN_TITLE_LENGTH} and ${MAX_TITLE_LENGTH} characters.`;
     }
 
-    // Tiptap stores HTML, so strip tags to prevent empty formatting from passing.
+    // Tiptap stores HTML, so strip tags before checking content length.
     if (stripHtml(content).length < MIN_CONTENT_LENGTH) {
       return `Question details must contain at least ${MIN_CONTENT_LENGTH} characters.`;
     }
@@ -45,6 +48,7 @@ export default function QuestionForm({
     return "";
   }
 
+  // Validate and prepare question payload.
   function getValidatedPayload() {
     const validationError = validate();
     setError(validationError);
@@ -57,16 +61,21 @@ export default function QuestionForm({
     };
   }
 
+  // Submit question.
   async function submit(event) {
     event.preventDefault();
+
     const payload = getValidatedPayload();
+
     if (!payload) return;
 
     await onSubmit?.(payload);
   }
 
+  // AI Draft Coach.
   async function coach() {
     const payload = getValidatedPayload();
+
     if (!payload) return;
 
     await onDraftCoach?.(payload);
@@ -88,13 +97,13 @@ export default function QuestionForm({
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           placeholder="e.g. How do I handle state management using Context API in React?"
-          minLength={5}
-          maxLength={255}
+          minLength={MIN_TITLE_LENGTH}
+          maxLength={MAX_TITLE_LENGTH}
           required
         />
       </div>
 
-      {/* Question Content */}
+      {/* Question Content - Tiptap Rich Text Editor */}
       <div className={styles.formField}>
         <label htmlFor="question-editor">
           What are the details of your problem?
@@ -105,12 +114,11 @@ export default function QuestionForm({
           10 characters.
         </small>
 
-        {/* Tiptap Rich Text Editor */}
         <RichTextEditor
           id="question-editor"
           value={content}
           onChange={setContent}
-          minLength={10}
+          minLength={MIN_CONTENT_LENGTH}
           ariaLabel="Question details"
           placeholder="Include all the information someone would need to answer your question..."
         />
@@ -123,7 +131,7 @@ export default function QuestionForm({
         </p>
       )}
 
-      {/* AI Feedback */}
+      {/* AI Draft Coach */}
       <div className={styles.aiSuggestionRow}>
         <button
           type="button"
@@ -132,14 +140,13 @@ export default function QuestionForm({
           disabled={coaching || submitting}
         >
           <Sparkles size={16} />
-
           {coaching ? "Checking..." : "AI suggestions"}
         </button>
 
         <span>Suggestions only. You still choose what to post.</span>
       </div>
 
-      {/* AI suggestions display message */}
+      {/* AI Suggestions Display */}
       {coachTips !== null && (
         <div className={styles.aiTipsBox} aria-live="polite">
           <h3>AI suggestions</h3>

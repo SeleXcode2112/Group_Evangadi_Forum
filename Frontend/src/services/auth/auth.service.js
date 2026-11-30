@@ -101,11 +101,42 @@ function handleAuthError(error) {
 }
 
 /**
+ * Requests a password reset link for the given email.
+ * @param {string} email - The user's email address.
+ */
+async function requestPasswordReset(email) {
+  try {
+    const response = await apiClient.post('/api/auth/forgot-password', { email });
+    return response.data;
+  } catch (error) {
+    throw handleAuthError(error);
+  }
+}
+
+/**
+ * Sets a new password using a verified reset token.
+ * @param {Object} payload - { token, newPassword }
+ */
+async function resetPassword({ token, newPassword }) {
+  try {
+    const response = await apiClient.post('/api/auth/reset-password', {
+      token,
+      newPassword,
+    });
+    return response.data;
+  } catch (error) {
+    throw handleAuthError(error);
+  }
+}
+
+/**
  * Service for handling auth-related requests.
  */
 export const authService = {
   register,
   login,
+  requestPasswordReset,
+  resetPassword,
   logout,
   getStoredToken,
   getStoredUser,

@@ -1,17 +1,10 @@
 /**
  * Dashboard page displaying the question feed, forum metrics, and search tools.
- * Supports dual-engine search:
- * - Keyword search: matches exact text against question titles and content.
- * - Semantic search: matches question meaning using vector embeddings and similarity.
- *
- * Search state is synchronized with URL parameters (?q= and ?semantic=) so search
- * views can be bookmarked and navigated with browser history.
- *
- * Future improvement: Add pagination or infinite scrolling for large question lists.
+ * Supports keyword and AI semantic search.
  */
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useState, useEffect, useMemo, useCallback } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   SquarePen,
   BarChart2,
@@ -19,37 +12,73 @@ import {
   MessageSquare,
   Search,
   Sparkles,
-} from 'lucide-react';
-import { useAuth } from '../../contexts/AuthContext';
-import { questionService } from '../../services/questions/question.service';
-import { timeAgo, isAuthoredByUser } from '../../lib/utils';
-import pageStates from '../../styles/pageStates.module.css';
-import styles from './Dashboard.module.css';
+} from "lucide-react";
+
+import { useAuth } from "../../contexts/AuthContext";
+import { questionService } from "../../services/questions/question.service";
+import { timeAgo, isAuthoredByUser } from "../../lib/utils";
+import pageStates from "../../styles/pageStates.module.css";
+import styles from "./Dashboard.module.css";
+
 import Pagination from "../../components/Pagination/Pagination";
 import RichTextContent from "../../components/RichTextContent/RichTextContent.jsx";
+
 /**
- * Extracts author initials for the avatar badge.
- *
- * @param {Object} author - Author object
- * @returns {string} 1-2 uppercase characters
+ * Extracts author initials for the avatar fallback.
  */
 function getInitials(author) {
-  if (!author) return 'U';
-  const first = author.firstName?.trim()?.[0] || '';
-  const last = author.lastName?.trim()?.[0] || '';
-  if (first || last) return `${first}${last}`.toUpperCase();
-  return (author.fullName?.trim()?.[0] || 'U').toUpperCase();
+  if (!author) return "U";
+
+  const first = author.firstName?.trim()?.[0] || "";
+  const last = author.lastName?.trim()?.[0] || "";
+
+  if (first || last) {
+    return `${first}${last}`.toUpperCase();
+  }
+
+  return (author.fullName?.trim()?.[0] || "U").toUpperCase();
+}
+
+/**
+ * Reusable circular author avatar.
+ * Displays initials when the image is missing or fails to load.
+ */
+function AuthorAvatar({ author, mine }) {
+  const avatarUrl = author?.avatar?.trim() || "";
+  const [imageFailed, setImageFailed] = useState(false);
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [avatarUrl]);
+
+  return (
+    <div
+      className={`${styles.avatar} ${mine ? styles.avatarMine : ""}`}
+      aria-label={`${author?.firstName || "User"} profile picture`}
+    >
+      {avatarUrl && !imageFailed ? (
+        <img
+          src={avatarUrl}
+          alt=""
+          className={styles.avatarImage}
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        getInitials(author)
+      )}
+    </div>
+  );
 }
 
 export default function Dashboard() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // URL search query parameters (from Navbar or direct link)
+  // URL search query parameters
   const urlKeyword = searchParams.get("q")?.trim() || "";
   const urlSemantic = searchParams.get("semantic")?.trim() || "";
 
-  // 1. State Management as per Task T-14 Specification
+  // State management
   const [questions, setQuestions] = useState([]);
   const [searchQuery, setSearchQuery] = useState(
     urlSemantic || urlKeyword || "",
@@ -64,11 +93,8 @@ export default function Dashboard() {
   const [currentPage, setCurrentPage] = useState(1);
   const questionsPerPage = 5;
 
-  // Pagination calculations
   const totalQuestions = questions.length;
-
   const totalPages = Math.ceil(totalQuestions / questionsPerPage);
-
   const startIndex = (currentPage - 1) * questionsPerPage;
 
   const paginatedQuestions = questions.slice(
@@ -76,13 +102,13 @@ export default function Dashboard() {
     startIndex + questionsPerPage,
   );
 
-  // Welcome greeting personalization
+  // Welcome greeting
   const firstName = user?.firstName?.trim();
   const welcomeLine = firstName
     ? `Good to see you, ${firstName}.`
     : "Welcome to the forum.";
 
-  // Synchronize local input state if URL query params change
+  // Synchronize search state with URL parameters
   useEffect(() => {
     if (urlSemantic) {
       setSearchQuery(urlSemantic);
@@ -95,7 +121,7 @@ export default function Dashboard() {
     }
   }, [urlKeyword, urlSemantic]);
 
-  // 2. Data Fetching Handler
+  // Fetch questions
   const fetchQuestions = useCallback(async (query, mode) => {
     setIsLoading(true);
     setError(null);
@@ -106,26 +132,24 @@ export default function Dashboard() {
 
       if (trimmedQuery) {
         if (mode === "semantic") {
-          // TASK T-11: Call AI Semantic search API
           if (typeof questionService.searchSemantic === "function") {
             data = await questionService.searchSemantic(trimmedQuery);
           } else {
             data = await questionService.searchQuestionsSemantic(trimmedQuery);
           }
         } else {
-          // TASK T-10: Call Keyword search API
           if (typeof questionService.searchByKeyword === "function") {
             data = await questionService.searchByKeyword(trimmedQuery);
           } else {
-            data = await questionService.getQuestions({ search: trimmedQuery });
+            data = await questionService.getQuestions({
+              search: trimmedQuery,
+            });
           }
         }
       } else {
-        // Default initial feed: fetch all newest questions (limit 100)
+        // Default feed: fetch newest questions
         data = await questionService.getAllQuestions(100);
       }
-
-      // setQuestions(Array.isArray(data) ? data : []);
 
       setQuestions(Array.isArray(data) ? data : []);
       setCurrentPage(1);
@@ -138,7 +162,7 @@ export default function Dashboard() {
     }
   }, []);
 
-  // Trigger data fetch on mount and whenever active URL query params change
+  // Fetch questions when URL search parameters change
   useEffect(() => {
     if (urlSemantic) {
       fetchQuestions(urlSemantic, "semantic");
@@ -149,9 +173,10 @@ export default function Dashboard() {
     }
   }, [urlKeyword, urlSemantic, fetchQuestions]);
 
-  // In-page search submission handler
+  // Search submission
   const handleSearchSubmit = (e) => {
     e?.preventDefault();
+
     const trimmed = searchQuery.trim();
 
     if (trimmed) {
@@ -165,10 +190,12 @@ export default function Dashboard() {
     }
   };
 
-  // Mode switcher handler
+  // Search mode switcher
   const handleModeToggle = (mode) => {
     setSearchMode(mode);
+
     const trimmed = searchQuery.trim();
+
     if (trimmed) {
       if (mode === "semantic") {
         setSearchParams({ semantic: trimmed });
@@ -178,25 +205,34 @@ export default function Dashboard() {
     }
   };
 
-  // Compute feed summary statistics
+  // Feed statistics
   const stats = useMemo(() => {
     const totalQuestions = questions.length;
+
     const totalReplies = questions.reduce(
       (sum, q) => sum + (Number(q.answerCount) || 0),
       0,
     );
+
     const unanswered = questions.filter(
       (q) => (Number(q.answerCount) || 0) === 0,
     ).length;
+
     const yours = questions.filter((q) => isAuthoredByUser(q, user)).length;
 
-    return { totalQuestions, totalReplies, unanswered, yours };
+    return {
+      totalQuestions,
+      totalReplies,
+      unanswered,
+      yours,
+    };
   }, [questions, user]);
 
-  // Dynamic feed badge & empty-state messaging
+  // Feed badge and empty-state messages
   const isSemanticActive = Boolean(
     urlSemantic || (searchQuery && searchMode === "semantic"),
   );
+
   const isKeywordActive = Boolean(
     urlKeyword || (searchQuery && searchMode === "keyword"),
   );
@@ -215,12 +251,12 @@ export default function Dashboard() {
 
   return (
     <div className={styles.dashboard}>
-      {/* ================================================================== */}
-      {/* Header Area: Hero Section & Quick Actions                          */}
-      {/* ================================================================== */}
+      {/* Header Area */}
       <section className={styles.heroCard}>
         <span className={styles.heroEyebrow}>FORUM HOME</span>
+
         <h1 className={styles.heroTitle}>{welcomeLine}</h1>
+
         <p className={styles.heroSubtitle}>
           Start a topic, revisit your own threads, or skim the live feed. Search
           questions by keywords or use our AI Semantic Search to discover
@@ -233,6 +269,7 @@ export default function Dashboard() {
             <div className={styles.actionIcon}>
               <SquarePen size={18} />
             </div>
+
             <div className={styles.actionBody}>
               <h3 className={styles.actionTitle}>New question</h3>
               <p className={styles.actionDesc}>
@@ -245,6 +282,7 @@ export default function Dashboard() {
             <div className={styles.actionIcon}>
               <BarChart2 size={18} />
             </div>
+
             <div className={styles.actionBody}>
               <h3 className={styles.actionTitle}>Your topics</h3>
               <p className={styles.actionDesc}>
@@ -257,6 +295,7 @@ export default function Dashboard() {
             <div className={styles.actionIcon}>
               <BookOpen size={18} />
             </div>
+
             <div className={styles.actionBody}>
               <h3 className={styles.actionTitle}>Knowledge base</h3>
               <p className={styles.actionDesc}>
@@ -266,7 +305,7 @@ export default function Dashboard() {
           </Link>
         </div>
 
-        {/* Real-time Snapshot Statistics */}
+        {/* Snapshot Statistics */}
         {isLoading ? (
           <p className={styles.statsCaption}>
             Loading snapshot for the list below...
@@ -277,19 +316,23 @@ export default function Dashboard() {
               Figures below describe the newest threads in this feed (up to 100
               from the API).
             </p>
+
             <div className={styles.statsGrid}>
               <div className={styles.statBox}>
                 <span className={styles.statLabel}>Questions</span>
                 <span className={styles.statValue}>{stats.totalQuestions}</span>
               </div>
+
               <div className={styles.statBox}>
                 <span className={styles.statLabel}>Replies</span>
                 <span className={styles.statValue}>{stats.totalReplies}</span>
               </div>
+
               <div className={styles.statBox}>
                 <span className={styles.statLabel}>Unanswered</span>
                 <span className={styles.statValue}>{stats.unanswered}</span>
               </div>
+
               <div className={styles.statBox}>
                 <span className={styles.statLabel}>Yours</span>
                 <span className={styles.statValue}>{stats.yours}</span>
@@ -299,9 +342,7 @@ export default function Dashboard() {
         ) : null}
       </section>
 
-      {/* ================================================================== */}
-      {/* Discussion Feed & Search Filter Section                            */}
-      {/* ================================================================== */}
+      {/* Discussion Feed */}
       <section className={styles.feedCard}>
         <div className={styles.feedHeader}>
           <div>
@@ -310,10 +351,11 @@ export default function Dashboard() {
               Your threads use a slim left accent in this list.
             </p>
           </div>
+
           <span className={styles.feedBadge}>{feedModeBadge}</span>
         </div>
 
-        {/* Interactive Search Bar & Mode Switcher */}
+        {/* Interactive Search Bar */}
         <form
           className={styles.searchBarContainer}
           onSubmit={handleSearchSubmit}
@@ -324,7 +366,13 @@ export default function Dashboard() {
             flexWrap: "wrap",
           }}
         >
-          <div style={{ position: "relative", flex: "1", minWidth: "220px" }}>
+          <div
+            style={{
+              position: "relative",
+              flex: "1",
+              minWidth: "220px",
+            }}
+          >
             <input
               type="text"
               className={styles.searchInput}
@@ -343,6 +391,7 @@ export default function Dashboard() {
                 fontSize: "14px",
               }}
             />
+
             <Search
               size={16}
               style={{
@@ -372,6 +421,7 @@ export default function Dashboard() {
             >
               Keyword
             </button>
+
             <button
               type="button"
               onClick={() => handleModeToggle("semantic")}
@@ -392,6 +442,7 @@ export default function Dashboard() {
               <Sparkles size={14} />
               AI Semantic
             </button>
+
             <button
               type="submit"
               style={{
@@ -410,7 +461,7 @@ export default function Dashboard() {
           </div>
         </form>
 
-        {/* State 1: Loading Skeleton / Spinner */}
+        {/* Loading, Error, Empty and Question List States */}
         {isLoading ? (
           <div
             className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--loading"]}`}
@@ -418,26 +469,27 @@ export default function Dashboard() {
             Loading recent questions...
           </div>
         ) : error ? (
-          /* State 2: Error Banner */
           <div
             className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--error"]}`}
           >
             {error}
           </div>
         ) : questions.length === 0 ? (
-          /* State 3: Empty State Message */
           <div
             className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--empty"]}`}
           >
             {emptyMessage}
           </div>
         ) : (
-          /* State 4: Question List with Question Cards */
           <div className={styles.questionList}>
-            {/* {questions.map((question) => { */}
             {paginatedQuestions.map((question) => {
               const mine = isAuthoredByUser(question, user);
-              const targetHash = question.questionHash || question.id;
+              // questionHash must be the 16-char hex string; never fall back to
+              // a numeric id — the backend validation would reject it with a 422.
+              const targetHash = question.questionHash;
+
+              // Skip rendering questions whose hash is missing to avoid broken links.
+              if (!targetHash) return null;
 
               return (
                 <Link
@@ -447,34 +499,31 @@ export default function Dashboard() {
                     mine ? styles.questionRowMine : ""
                   }`}
                 >
-                  {/* Author Avatar with Initials */}
-                  <div
-                    className={`${styles.avatar} ${
-                      mine ? styles.avatarMine : ""
-                    }`}
-                    aria-hidden="true"
-                  >
-                    {getInitials(question.author)}
-                  </div>
+                  {/* Author Avatar */}
+                  <AuthorAvatar author={question.author} mine={mine} />
 
-                  {/* Question Content & Meta Details */}
+                  {/* Question Content */}
                   <div className={styles.questionContent}>
                     <div className={styles.questionTop}>
                       <h3 className={styles.questionTitle}>{question.title}</h3>
+
                       {mine && <span className={styles.yoursBadge}>YOURS</span>}
                     </div>
 
-                    <p className={styles.questionExcerpt}>
+                    <div className={styles.questionExcerpt}>
                       <RichTextContent content={question.content} />
-                    </p>
+                    </div>
 
                     <div className={styles.questionMeta}>
                       <span className={styles.metaReplies}>
                         <MessageSquare size={13} />
                         {question.answerCount}
                       </span>
+
                       <span className={styles.metaDot}>•</span>
+
                       <span>{timeAgo(question.createdAt)}</span>
+
                       <span>by {question.author?.fullName || "Anonymous"}</span>
                     </div>
                   </div>
@@ -483,14 +532,17 @@ export default function Dashboard() {
             })}
           </div>
         )}
-        {/* ONE pagination control for the entire Home feed */}
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalItems={questions.length}
-          itemsPerPage={questionsPerPage}
-          onPageChange={setCurrentPage}
-        />
+
+        {/* Pagination */}
+        {!isLoading && !error && questions.length > 0 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={questions.length}
+            itemsPerPage={questionsPerPage}
+            onPageChange={setCurrentPage}
+          />
+        )}
       </section>
     </div>
   );

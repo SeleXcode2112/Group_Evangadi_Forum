@@ -59,7 +59,7 @@ router.get("/documents", listDocumentsController);
  * ============================================================================
  */
 router.post(
-  "/documents",
+  ["/documents", "/documents/upload"],
   uploadPdf.single("file"),
   ...[].concat(uploadDocumentValidation ?? []),
   uploadDocumentController

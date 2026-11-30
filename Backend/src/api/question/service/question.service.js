@@ -2,15 +2,15 @@ import { GoogleGenAI } from "@google/genai";
 import crypto from "crypto";
 import { safeExecute } from "../../../../db/config.js";
 import {
-  BadRequestError,
-  NotFoundError,
-  ForbiddenError,
-  ServiceUnavailableError,
+    BadRequestError,
+    NotFoundError,
+    ForbiddenError,
+    ServiceUnavailableError,
 } from "../../../utils/errors/index.js";
 import {
-  generateQuestionEmbedding,
-  normalizeQuestionText,
-  storeQuestionVector,
+    generateQuestionEmbedding,
+    normalizeQuestionText,
+    storeQuestionVector,
 } from "./vector.service.js";
 import { LIST_QUESTIONS_MAX_LIMIT } from "../validations/question.validation.js";
 import { ensureAnswerReactionsTable } from "../../answer/service/answer.sevice.js";
@@ -23,11 +23,12 @@ import { ensureAnswerReactionsTable } from "../../answer/service/answer.sevice.j
  * for the Question module.
  *
  * Implemented Tasks:
- * - T-09: Create Question & Auto-Embed (POST /api/questions) 
- * - T-10: List Questions (GET /api/questions) with filtering & pagination
- * - T-10: Get Single Question Details (GET /api/questions/:questionHash)
- * - T-11: Find Similar Questions (GET /api/questions/:questionHash/similar)
- * - T-11: Semantic Search Questions (GET /api/questions/search)
+ * - T-09: Create Question & Auto-Embed
+ * - T-10: List Questions
+ * - T-10: Get Single Question Details
+ * - T-11: Find Similar Questions
+ * - T-11: Semantic Search Questions
+ * - Question deletion, updating, and likes
  * ============================================================================
  */
 
@@ -36,332 +37,299 @@ export const CONTENT_PREVIEW_LENGTH = 200;
 
 // ============================================================================
 // TASK: T-09 - Create Question & Auto-Embed
-// Endpoint: POST /api/questions
 // ============================================================================
 
 const generateQuestionHash = () => {
-  return crypto.randomBytes(8).toString("hex");
+    return crypto.randomBytes(8).toString("hex");
 };
 
 export const createQuestionWithVectorService = async (payload) => {
-  const { userId, title, content } = payload;
+    const { userId, title, content } = payload;
 
-  const insertQuestionSql = `
-    INSERT INTO questions (question_hash, user_id, title, content)
-    VALUES (?, ?, ?, ?);
-  `;
+    const insertQuestionSql = `
+        INSERT INTO questions (question_hash, user_id, title, content)
+        VALUES (?, ?, ?, ?);
+    `;
 
-  const questionHash = generateQuestionHash();
+    const questionHash = generateQuestionHash();
 
-  let questionResult;
+    let questionResult;
 
-  try {
-    questionResult = await safeExecute(insertQuestionSql, [
-      questionHash,
-      userId,
-      title,
-      content,
-    ]);
-  } catch (error) {
-    if (error?.code === "ER_NO_REFERENCED_ENTRY") {
-      throw new BadRequestError("User does not exist.");
+    try {
+        questionResult = await safeExecute(insertQuestionSql, [
+            questionHash,
+            userId,
+            title,
+            content,
+        ]);
+    } catch (error) {
+        if (error?.code === "ER_NO_REFERENCED_ENTRY") {
+            throw new BadRequestError("User does not exist.");
+        }
+
+        throw error;
     }
 
-    throw error;
-  }
+    const questionId = questionResult.insertId;
 
-  const questionId = questionResult.insertId;
+    const creationResult = {
+        id: questionId,
+        questionHash,
+        title,
+        content,
+        userId,
+    };
 
-  const creationResult = {
-    id: questionId,
-    questionHash,
-    title,
-    content,
-    userId,
-  };
+    const sourceText = normalizeQuestionText({ title, content });
 
-  // Normalize question text
-  const sourceText = normalizeQuestionText({
-    title,
-    content,
-  });
+    try {
+        const embeddingResult = await generateQuestionEmbedding(sourceText, {
+            taskType: "RETRIEVAL_DOCUMENT",
+            questionId,
+        });
 
-  try {
-    // Generate Gemini embedding
-    const embeddingResult = await generateQuestionEmbedding(sourceText, {
-      taskType: "RETRIEVAL_DOCUMENT",
-      questionId,
-    });
+        const embedding = embeddingResult.embedding;
 
-    const embedding = embeddingResult.embedding;
+        if (
+            !Array.isArray(embedding) ||
+            embedding.length === 0 ||
+            !embedding.every(
+                (value) => typeof value === "number" && Number.isFinite(value),
+            )
+        ) {
+            throw new Error("Embedding must contain only valid numbers.");
+        }
 
-    // Validate embedding
-    if (
-      !Array.isArray(embedding) ||
-      embedding.length === 0 ||
-      !embedding.every(
-        (value) => typeof value === "number" && Number.isFinite(value),
-      )
-    ) {
-      throw new Error("Embedding must contain only valid numbers.");
+        await storeQuestionVector({
+            questionId,
+            sourceText,
+            embedding,
+            status: "ready",
+        });
+    } catch (error) {
+        console.error("FAILED TO STORE VECTOR FOR QUESTION");
+        console.error("Question ID:", questionId);
+        console.error("Operation: question creation");
+        console.error("Error:", error?.message || error);
+        console.error("=====================================");
+
+        await storeQuestionVector({
+            questionId,
+            sourceText,
+            embedding: [],
+            status: "failed",
+        }).catch((statusError) => {
+            console.error("Failed to store failed vector status:", statusError);
+        });
     }
 
-    // Store valid vector
-    await storeQuestionVector({
-      questionId,
-      sourceText,
-      embedding,
-      status: "ready",
-    });
-  } catch (error) {
-    console.error("FAILED TO STORE VECTOR FOR QUESTION");
-    console.error("Question ID:", questionId);
-    console.error("Operation: question creation");
-    console.error("Error:", error?.message || error);
-    console.error("=====================================");
-
-    // Store vector with 'failed' status if embedding generation fails
-    await storeQuestionVector({
-      questionId,
-      sourceText,
-      embedding: [],
-      status: "failed",
-    }).catch((statusError) => {
-      console.error("Failed to store failed vector status:", statusError);
-    });
-  }
-
-  return {
-    question: creationResult,
-  };
+    return {
+        question: creationResult,
+    };
 };
+
 // ============================================================================
 // TASK: T-10 - List Questions Query Helpers
 // ============================================================================
 
-/**
- * Normalizes query string values into typed options for listing questions.
- * Supports both `q` and `search` query parameters.
- *
- * @param {Object} rawQuery - req.query object
- * @returns {{ keyword: string, mine: boolean, page: number, limit: number }}
- */
 export const parseListQuestionsQuery = (rawQuery = {}) => {
-  const keywordParam = rawQuery.search ?? rawQuery.q;
-  const keyword = typeof keywordParam === "string" ? keywordParam.trim() : "";
-  const mine = rawQuery.mine === "true" || rawQuery.mine === true;
+    const keywordParam = rawQuery.search ?? rawQuery.q;
+    const keyword = typeof keywordParam === "string" ? keywordParam.trim() : "";
+    const mine = rawQuery.mine === "true" || rawQuery.mine === true;
 
-  const page = Number.parseInt(rawQuery.page, 10);
-  const limit = Number.parseInt(rawQuery.limit, 10);
+    const page = Number.parseInt(rawQuery.page, 10);
+    const limit = Number.parseInt(rawQuery.limit, 10);
 
-  return {
-    keyword,
-    mine,
-    page: Number.isInteger(page) && page > 0 ? page : 1,
-    limit:
-      Number.isInteger(limit) && limit > 0
-        ? Math.min(limit, LIST_QUESTIONS_MAX_LIMIT)
-        : LIST_QUESTIONS_DEFAULT_LIMIT,
-  };
+    return {
+        keyword,
+        mine,
+        page: Number.isInteger(page) && page > 0 ? page : 1,
+        limit:
+            Number.isInteger(limit) && limit > 0
+                ? Math.min(limit, LIST_QUESTIONS_MAX_LIMIT)
+                : LIST_QUESTIONS_DEFAULT_LIMIT,
+    };
 };
 
-/**
- * Escapes LIKE wildcards (%, _) and backslashes to prevent wildcard injection.
- *
- * @param {string} value
- * @returns {string} Escaped string
- */
 export const escapeLike = (value) =>
-  value.replace(/[\\%_]/g, (char) => `\\${char}`);
+    value.replace(/[\\%_]/g, (char) => `\\${char}`);
 
-/**
- * Constructs dynamic SQL for listing questions with filtering and pagination.
- *
- * @param {Object} params
- * @param {string} params.keyword - Filter by title or content
- * @param {boolean} params.mine - If true, filter by authenticated userId
- * @param {number} [params.userId] - Current user id
- * @param {number} params.page - 1-based page index
- * @param {number} params.limit - Max items per page
- * @returns {{ listSql: string, countSql: string, params: Array }}
- */
 export const buildListQuestionsQuery = ({
-  keyword = "",
-  mine = false,
-  userId,
-  page = 1,
-  limit = LIST_QUESTIONS_DEFAULT_LIMIT,
+    keyword = "",
+    mine = false,
+    userId,
+    page = 1,
+    limit = LIST_QUESTIONS_DEFAULT_LIMIT,
 }) => {
-  const conditions = [];
-  const params = [];
+    const conditions = [];
+    const params = [];
 
-  // Filter: mine=true -> match authenticated user_id
-  if (mine && userId) {
-    conditions.push("q.user_id = ?");
-    params.push(userId);
-  }
+    if (mine && userId) {
+        conditions.push("q.user_id = ?");
+        params.push(userId);
+    }
 
-  // Filter: keyword search across title OR content
-  if (keyword) {
-    const pattern = `%${escapeLike(keyword)}%`;
-    conditions.push("(q.title LIKE ? OR q.content LIKE ?)");
-    params.push(pattern, pattern);
-  }
+    if (keyword) {
+        const pattern = `%${escapeLike(keyword)}%`;
+        conditions.push("(q.title LIKE ? OR q.content LIKE ?)");
+        params.push(pattern, pattern);
+    }
 
-  const whereClause = conditions.length
-    ? `WHERE ${conditions.join(" AND ")}`
-    : "";
+    const whereClause = conditions.length
+        ? `WHERE ${conditions.join(" AND ")}`
+        : "";
 
-  const offset = (page - 1) * limit;
+    const offset = (page - 1) * limit;
 
-  // Query: Join users for author details and subquery for answer count
-  const listSql = `
-    SELECT
-      q.question_id AS id,
-      q.question_hash,
-      q.title,
-      q.content,
-      LEFT(q.content, ${CONTENT_PREVIEW_LENGTH}) AS content_preview,
-      q.created_at,
-      q.updated_at,
-      u.user_id,
-      u.first_name,
-      u.last_name,
-      (SELECT COUNT(*) FROM answers a WHERE a.question_id = q.question_id) AS answer_count
-    FROM questions q
-    INNER JOIN users u ON u.user_id = q.user_id
-    ${whereClause}
-    ORDER BY q.created_at DESC, q.question_id DESC
-    LIMIT ${limit} OFFSET ${offset}`;
+    const listSql = `
+        SELECT
+            q.question_id AS id,
+            q.question_hash,
+            q.title,
+            q.content,
+            LEFT(q.content, ${CONTENT_PREVIEW_LENGTH}) AS content_preview,
+            q.created_at,
+            q.updated_at,
+            u.user_id,
+            u.first_name,
+            u.last_name,
+            u.avatar,
+            (SELECT COUNT(*) FROM answers a
+             WHERE a.question_id = q.question_id) AS answer_count
+        FROM questions q
+        INNER JOIN users u ON u.user_id = q.user_id
+        ${whereClause}
+        ORDER BY q.created_at DESC, q.question_id DESC
+        LIMIT ${limit} OFFSET ${offset}
+    `;
 
-  const countSql = `
-    SELECT COUNT(*) AS total
-    FROM questions q
-    ${whereClause}`;
+    const countSql = `
+        SELECT COUNT(*) AS total
+        FROM questions q
+        ${whereClause}
+    `;
 
-  return { listSql, countSql, params };
+    return { listSql, countSql, params };
 };
 
 /**
- * Maps snake_case database row into camelCase API response shape.
- *
- * @param {Object} row - Flat database row
- * @returns {Object} Structured question object
+ * Maps database rows into the API response format.
  */
 export const mapQuestionRow = (row) => {
-  const result = {
-    questionHash: row.question_hash,
-    title: row.title,
-    answerCount: Number(row.answer_count || 0),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    author: {
-      id: row.user_id,
-      firstName: row.first_name,
-      lastName: row.last_name,
-    },
-  };
+    const result = {
+        questionHash: row.question_hash,
+        title: row.title,
+        answerCount: Number(row.answer_count || 0),
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        author: {
+            id: row.user_id,
+            firstName: row.first_name,
+            lastName: row.last_name,
+            avatar: row.avatar,
+        },
+    };
 
-  if (row.id !== undefined || row.question_id !== undefined) {
-    result.id = row.id ?? row.question_id;
-  }
-  if (row.content !== undefined) {
-    result.content = row.content;
-  }
-  if (row.content_preview !== undefined) {
-    result.contentPreview = row.content_preview;
-  }
+    if (row.id !== undefined || row.question_id !== undefined) {
+        result.id = row.id ?? row.question_id;
+    }
 
-  return result;
+    if (row.content !== undefined) {
+        result.content = row.content;
+    }
+
+    if (row.content_preview !== undefined) {
+        result.contentPreview = row.content_preview;
+    }
+
+    return result;
 };
 
-/**
- * TASK: T-10 - List Questions Service
- * Fetches newest questions with optional keyword filter and "mine" filter.
- *
- * @param {Object} options
- * @returns {Promise<{ questions: Object[], data: Object[], pagination: Object, meta: Object }>}
- */
+// ============================================================================
+// TASK: T-10 - List Questions Service
+// ============================================================================
+
 export const listQuestionsService = async ({
-  keyword = "",
-  mine = false,
-  userId,
-  page = 1,
-  limit = LIST_QUESTIONS_DEFAULT_LIMIT,
-}) => {
-  const { listSql, countSql, params } = buildListQuestionsQuery({
-    keyword,
-    mine,
+    keyword = "",
+    mine = false,
     userId,
-    page,
-    limit,
-  });
+    page = 1,
+    limit = LIST_QUESTIONS_DEFAULT_LIMIT,
+}) => {
+    const { listSql, countSql, params } = buildListQuestionsQuery({
+        keyword,
+        mine,
+        userId,
+        page,
+        limit,
+    });
 
-  const [rows, countRows] = await Promise.all([
-    safeExecute(listSql, params),
-    safeExecute(countSql, params),
-  ]);
+    const [rows, countRows] = await Promise.all([
+        safeExecute(listSql, params),
+        safeExecute(countSql, params),
+    ]);
 
-  const total = Number(countRows[0]?.total ?? 0);
-  const formatted = rows.map(mapQuestionRow);
+    const total = Number(countRows[0]?.total ?? 0);
+    const formatted = rows.map(mapQuestionRow);
 
-  return {
-    questions: formatted,
-    data: formatted,
-    pagination: {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit) || 1,
-    },
-    meta: {
-      limit,
-      total,
-      sortBy: "newest",
-      sortOrder: "desc",
-    },
-  };
+    return {
+        questions: formatted,
+        data: formatted,
+        pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.ceil(total / limit) || 1,
+        },
+        meta: {
+            limit,
+            total,
+            sortBy: "newest",
+            sortOrder: "desc",
+        },
+    };
 };
 
-// Alias getQuestionsService as specified in Task T-10 instructions
 export const getQuestionsService = listQuestionsService;
 
 // ============================================================================
 // TASK: T-10 - Get Single Question Details Service
-// Endpoint: GET /api/questions/:questionHash
-// Description: Fetches question details and all associated community answers
 // ============================================================================
+
+// Cache flag so ensureAnswerReactionsTable() runs only once per server
+// process, not on every request. If it fails every call it throws and shows
+// "Failed to load question" even when the question exists.
+let _answerReactionsTableReady = false;
+
 export const getSingleQuestionService = async (paramInput) => {
   const questionHash =
     typeof paramInput === "string" ? paramInput : paramInput?.questionHash;
   const userId =
     typeof paramInput === "object" ? (paramInput?.userId ?? null) : null;
 
-  const normalizedAnswerLimit = 100;
+    const normalizedAnswerLimit = 100;
 
-  await ensureAnswerReactionsTable();
+    const questionSql = `
+        SELECT
+            q.question_id AS id,
+            q.question_hash AS questionHash,
+            q.title,
+            q.content,
+            q.created_at AS createdAt,
+            q.updated_at AS updatedAt,
+            u.user_id AS userId,
+            u.first_name AS firstName,
+            u.last_name AS lastName,
+            u.avatar AS avatar,
+            COUNT(DISTINCT a.answer_id) AS answerCount
+        FROM questions q
+        JOIN users u ON u.user_id = q.user_id
+        LEFT JOIN answers a ON a.question_id = q.question_id
+        WHERE q.question_hash = ?
+        GROUP BY q.question_id, u.user_id
+    `;
 
-  // 1. Fetch Question + Author details + Total Answer Count
-  const questionSql = `
-    SELECT
-      q.question_id AS id,
-      q.question_hash AS questionHash,
-      q.title,
-      q.content,
-      q.created_at AS createdAt,
-      q.updated_at AS updatedAt,
-      u.user_id AS userId,
-      u.first_name AS firstName,
-      u.last_name AS lastName,
-      COUNT(DISTINCT a.answer_id) AS answerCount
-    FROM questions q
-    JOIN users u ON u.user_id = q.user_id
-    LEFT JOIN answers a ON a.question_id = q.question_id
-    WHERE q.question_hash = ?
-    GROUP BY q.question_id, u.user_id
-  `;
-
-  const questionRows = await safeExecute(questionSql, [questionHash]);
+    const questionRows = await safeExecute(questionSql, [questionHash]);
 
   if (!questionRows || questionRows.length === 0) {
     throw new NotFoundError("Question not found");
@@ -369,6 +337,12 @@ export const getSingleQuestionService = async (paramInput) => {
 
   const question = questionRows[0];
   const questionId = question.id;
+
+  // Ensure the reactions table exists — cached so this only hits the DB once.
+  if (!_answerReactionsTableReady) {
+    await ensureAnswerReactionsTable();
+    _answerReactionsTableReady = true;
+  }
 
   // 2. Fetch associated community answers ordered by newest with like/dislike counts
   const answersSql = `
@@ -380,6 +354,7 @@ export const getSingleQuestionService = async (paramInput) => {
       au.user_id AS userId,
       au.first_name AS firstName,
       au.last_name AS lastName,
+      au.avatar AS avatar,
       COALESCE(SUM(CASE WHEN ar.reaction = 'like' THEN 1 ELSE 0 END), 0) AS likesCount,
       COALESCE(SUM(CASE WHEN ar.reaction = 'dislike' THEN 1 ELSE 0 END), 0) AS dislikesCount,
       MAX(CASE WHEN ar.user_id = ? AND ar.reaction = 'like' THEN 1 ELSE 0 END) AS userLiked,
@@ -408,6 +383,7 @@ export const getSingleQuestionService = async (paramInput) => {
         id: question.userId,
         firstName: question.firstName,
         lastName: question.lastName,
+        avatar: question.avatar,
       },
     },
     answers: answers.map((answer) => ({
@@ -423,6 +399,7 @@ export const getSingleQuestionService = async (paramInput) => {
         id: answer.userId,
         firstName: answer.firstName,
         lastName: answer.lastName,
+        avatar: answer.avatar,
       },
     })),
     answersMeta: {
@@ -473,17 +450,24 @@ export const cosineSimilarity = (vecA, vecB) => {
  * Safely parses vector JSON string or returns array.
  */
 const toVectorArray = (value) => {
-  if (!value) return [];
-  if (Array.isArray(value)) return value;
-  if (typeof value === "string") {
-    try {
-      return JSON.parse(value);
-    } catch {
-      return [];
+    if (!value) return [];
+    if (Array.isArray(value)) return value;
+
+    if (typeof value === "string") {
+        try {
+            const parsed = JSON.parse(value);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
     }
-  }
-  return [];
+
+    return [];
 };
+
+// ============================================================================
+// TASK: T-11 - Find Similar Questions Service
+// ============================================================================
 
 /**
  * Recommends related questions based on an existing question's vector embedding.
@@ -494,394 +478,404 @@ const toVectorArray = (value) => {
  * @param {number} [params.threshold] - Minimum similarity score
  */
 export const getSimilarQuestionsService = async ({
-  questionHash,
-  k,
-  threshold,
+    questionHash,
+    k,
+    threshold,
 }) => {
-  const kVal = k ? Number(k) : Number(process.env.RECOMMEND_K) || 5;
-  const thresholdVal =
-    threshold !== undefined && threshold !== null
-      ? Number(threshold)
-      : Number(process.env.RECOMMEND_THRESHOLD) || 0.7;
+    const kVal = k ? Number(k) : Number(process.env.RECOMMEND_K) || 5;
 
-  // 1. Find source question and its vector embedding
-  const sourceRows = await safeExecute(
-    `SELECT q.question_id, qv.embedding
-     FROM questions q
-     LEFT JOIN question_vectors qv ON q.question_id = qv.question_id
-     WHERE q.question_hash = ? LIMIT 1`,
-    [questionHash]
-  );
+    const thresholdVal =
+        threshold !== undefined && threshold !== null
+            ? Number(threshold)
+            : Number(process.env.RECOMMEND_THRESHOLD) || 0.75;
 
-  if (!sourceRows || sourceRows.length === 0) {
-    throw new NotFoundError("Question not found");
-  }
+    // 1. Find source question and its vector embedding.
+    const sourceRows = await safeExecute(
+        `SELECT q.question_id, qv.embedding
+         FROM questions q
+         LEFT JOIN question_vectors qv ON q.question_id = qv.question_id
+         WHERE q.question_hash = ? LIMIT 1`,
+        [questionHash],
+    );
 
-  const source = sourceRows[0];
-  const srcVec = toVectorArray(source.embedding);
+    if (!sourceRows || sourceRows.length === 0) {
+        throw new NotFoundError("Question not found");
+    }
 
-  if (!srcVec || srcVec.length === 0) {
-    throw new NotFoundError("Vector embedding not found for this question");
-  }
+    const source = sourceRows[0];
+    const srcVec = toVectorArray(source.embedding);
 
-  // 2. Fetch all other ready vectors (excluding source question)
-  const others = await safeExecute(
-    `SELECT question_id, embedding FROM question_vectors
-     WHERE question_id != ? AND (status = 'ready' OR status IS NULL)`,
-    [source.question_id]
-  );
+    if (srcVec.length === 0) {
+        throw new NotFoundError("Vector embedding not found for this question");
+    }
 
-  // 3. Compute cosine similarity score for each candidate
-  const scored = others
-    .map((r) => ({
-      id: r.question_id,
-      score: cosineSimilarity(srcVec, toVectorArray(r.embedding)),
-    }))
-    .filter((r) => r.score >= thresholdVal)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, kVal);
+    // 2. Fetch other ready vectors, excluding the source question.
+    const others = await safeExecute(
+        `SELECT question_id, embedding
+         FROM question_vectors
+         WHERE question_id != ?
+         AND (status = 'ready' OR status IS NULL)`,
+        [source.question_id],
+    );
 
-  if (scored.length === 0) {
+    // 3. Compute cosine similarity for each candidate.
+    const scored = others
+        .map((row) => ({
+            id: row.question_id,
+            score: cosineSimilarity(srcVec, toVectorArray(row.embedding)),
+        }))
+        .filter((row) => row.score >= thresholdVal)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, kVal);
+
+    if (scored.length === 0) {
+        return {
+            data: [],
+            meta: {
+                total: 0,
+                k: kVal,
+                threshold: thresholdVal,
+                query: null,
+                questionHash,
+            },
+        };
+    }
+
+    // 4. Fetch question and author details for matching IDs.
+    const ids = scored.map((row) => row.id);
+    const placeholders = ids.map(() => "?").join(", ");
+
+    const hydratedRows = await safeExecute(
+        `SELECT
+            q.question_id,
+            q.question_hash,
+            q.title,
+            q.content,
+            q.created_at,
+            q.updated_at,
+            u.user_id AS author_id,
+            u.first_name,
+            u.last_name,
+            u.avatar,
+            COUNT(a.answer_id) AS answer_count
+         FROM questions q
+         JOIN users u ON q.user_id = u.user_id
+         LEFT JOIN answers a ON q.question_id = a.question_id
+         WHERE q.question_id IN (${placeholders})
+         GROUP BY q.question_id, u.user_id`,
+        ids,
+    );
+
+    const lookup = Object.fromEntries(
+        hydratedRows.map((row) => [row.question_id, row]),
+    );
+
+    const data = scored
+        .map(({ id, score }) => {
+            const row = lookup[id];
+
+            if (!row) return null;
+
+            return {
+                id: row.question_id,
+                questionHash: row.question_hash,
+                title: row.title,
+                content: row.content,
+                answerCount: Number(row.answer_count) || 0,
+                createdAt: row.created_at,
+                updatedAt: row.updated_at,
+                author: {
+                    id: row.author_id,
+                    firstName: row.first_name,
+                    lastName: row.last_name,
+                    avatar: row.avatar,
+                },
+                score: Number(score.toFixed(3)),
+            };
+        })
+        .filter(Boolean);
+
     return {
-      data: [],
-      meta: {
-        total: 0,
-        k: kVal,
-        threshold: thresholdVal,
-        query: null,
-        questionHash,
-      },
-    };
-  }
-
-  // 4. Hydrate: fetch question and author details for top matching IDs
-  const ids = scored.map((s) => s.id);
-  const placeholders = ids.map(() => "?").join(", ");
-
-  const hydratedRows = await safeExecute(
-    `SELECT
-       q.question_id,
-       q.question_hash,
-       q.title,
-       q.content,
-       q.created_at,
-       q.updated_at,
-       u.user_id AS author_id,
-       u.first_name,
-       u.last_name,
-       COUNT(a.answer_id) AS answer_count
-     FROM questions q
-     JOIN users u ON q.user_id = u.user_id
-     LEFT JOIN answers a ON q.question_id = a.question_id
-     WHERE q.question_id IN (${placeholders})
-     GROUP BY q.question_id, u.user_id`,
-    ids
-  );
-
-  const lookup = Object.fromEntries(
-    hydratedRows.map((r) => [r.question_id, r])
-  );
-
-  const data = scored
-    .map(({ id, score }) => {
-      const r = lookup[id];
-      if (!r) return null;
-      return {
-        id: r.question_id,
-        questionHash: r.question_hash,
-        title: r.title,
-        content: r.content,
-        answerCount: Number(r.answer_count) || 0,
-        createdAt: r.created_at,
-        updatedAt: r.updated_at,
-        author: {
-          id: r.author_id,
-          firstName: r.first_name,
-          lastName: r.last_name,
+        data,
+        meta: {
+            total: data.length,
+            k: kVal,
+            threshold: thresholdVal,
+            query: null,
+            questionHash,
         },
-        score: Number(score.toFixed(3)),
-      };
-    })
-    .filter(Boolean);
-
-  return {
-    data,
-    meta: {
-      total: data.length,
-      k: kVal,
-      threshold: thresholdVal,
-      query: null,
-      questionHash,
-    },
-  };
+    };
 };
 
 // ============================================================================
 // TASK: T-11 - AI Semantic Search Service
-// Endpoint: GET /api/questions/search
-// Description: Converts natural language query to embedding and performs vector search
 // ============================================================================
 
-/**
- * Embeds search text using Gemini API with taskType: 'RETRIEVAL_QUERY'.
- *
- * @param {string} text - Search text
- * @returns {Promise<number[]>} Embedding vector values
- */
 export const searchEmbedText = async (text) => {
-  try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    try {
+        const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-    const response = await ai.models.embedContent({
-      model: process.env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-001",
-      contents: text,
-      config: { taskType: "RETRIEVAL_QUERY" },
-    });
+        const response = await ai.models.embedContent({
+            model: process.env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-001",
+            contents: text,
+            config: { taskType: "RETRIEVAL_QUERY" },
+        });
 
-    return response.embeddings[0].values;
-  } catch (error) {
-    console.error("Gemini embedding failed:", error.message);
-    throw new ServiceUnavailableError(
-      "Could not understand the search text right now. Please try again."
-    );
-  }
+        return response.embeddings[0].values;
+    } catch (error) {
+        console.error("Gemini embedding failed:", error.message);
+
+        throw new ServiceUnavailableError(
+            "Could not understand the search text right now. Please try again.",
+        );
+    }
 };
 
-/**
- * Calculates cosine score between two vector arrays.
- */
 export const searchCosineScore = (a, b) => cosineSimilarity(a, b);
 
-/**
- * Main function: Semantic vector search for questions matching a natural language query.
- *
- * @param {string} queryText - User's search phrase
- * @param {number} k - Limit of results
- * @param {number} threshold - Minimum score
- * @returns {Promise<Object[]>}
- */
 export const searchQuestionsSemanticService = async (
-  queryText,
-  k = 5,
-  threshold = 0.75
+    queryText,
+    k = 5,
+    threshold = 0.75,
 ) => {
-  // 1. Generate vector embedding for the input query
-  const queryVector = await searchEmbedText(queryText);
+    // 1. Generate vector embedding for the input query.
+    const queryVector = await searchEmbedText(queryText);
 
-  // 2. Retrieve all active question embeddings from the database
-  const savedVectors = await safeExecute(
-    `SELECT question_id, embedding FROM question_vectors WHERE status = 'ready'`,
-    []
-  );
+    // 2. Retrieve all active question embeddings.
+    const savedVectors = await safeExecute(
+        `SELECT question_id, embedding
+         FROM question_vectors
+         WHERE status = 'ready'`,
+        [],
+    );
 
-  // 3. Score every saved question using cosine similarity
-  const scored = savedVectors.map((row) => ({
-    questionId: row.question_id,
-    score: cosineSimilarity(queryVector, toVectorArray(row.embedding)),
-  }));
+    // 3. Score every saved question.
+    const scored = savedVectors.map((row) => ({
+        questionId: row.question_id,
+        score: cosineSimilarity(queryVector, toVectorArray(row.embedding)),
+    }));
 
-  // 4. Filter by threshold and take top k
-  const best = scored
-    .filter((item) => item.score >= threshold)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, k);
+    // 4. Filter by threshold and take the top k.
+    const best = scored
+        .filter((item) => item.score >= threshold)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, k);
 
-  if (best.length === 0) {
-    return [];
-  }
+    if (best.length === 0) {
+        return [];
+    }
 
-  // 5. Fetch full question details for the matched IDs
-  const questionIds = best.map((item) => item.questionId);
-  const marks = questionIds.map(() => "?").join(", ");
+    // 5. Fetch full question details, including author avatar.
+    const questionIds = best.map((item) => item.questionId);
+    const marks = questionIds.map(() => "?").join(", ");
 
-  const details = await safeExecute(
-    `SELECT q.question_id, q.question_hash, q.title, q.content,
-            q.created_at, q.updated_at,
-            u.user_id, u.first_name, u.last_name,
+    const details = await safeExecute(
+        `SELECT
+            q.question_id,
+            q.question_hash,
+            q.title,
+            q.content,
+            q.created_at,
+            q.updated_at,
+            u.user_id,
+            u.first_name,
+            u.last_name,
+            u.avatar,
             (SELECT COUNT(*) FROM answers a
              WHERE a.question_id = q.question_id) AS answer_count
-     FROM questions q
-     JOIN users u ON u.user_id = q.user_id
-     WHERE q.question_id IN (${marks})`,
-    questionIds
-  );
+         FROM questions q
+         JOIN users u ON u.user_id = q.user_id
+         WHERE q.question_id IN (${marks})`,
+        questionIds,
+    );
 
-  const lookup = Object.fromEntries(
-    details.map((d) => [d.question_id, d])
-  );
+    const lookup = Object.fromEntries(
+        details.map((row) => [row.question_id, row]),
+    );
 
-  // 6. Format and assemble results
-  return best
-    .map((item) => {
-      const q = lookup[item.questionId];
-      if (!q) return null;
+    // 6. Format and assemble results.
+    return best
+        .map((item) => {
+            const question = lookup[item.questionId];
 
-      return {
-        id: q.question_id,
-        questionHash: q.question_hash,
-        title: q.title,
-        content: q.content,
-        answerCount: Number(q.answer_count || 0),
-        createdAt: q.created_at,
-        updatedAt: q.updated_at,
-        author: {
-          id: q.user_id,
-          firstName: q.first_name,
-          lastName: q.last_name,
-        },
-        score: Number(item.score.toFixed(6)),
-      };
-    })
-    .filter(Boolean);
+            if (!question) return null;
+
+            return {
+                id: question.question_id,
+                questionHash: question.question_hash,
+                title: question.title,
+                content: question.content,
+                answerCount: Number(question.answer_count || 0),
+                createdAt: question.created_at,
+                updatedAt: question.updated_at,
+                author: {
+                    id: question.user_id,
+                    firstName: question.first_name,
+                    lastName: question.last_name,
+                    avatar: question.avatar,
+                },
+                score: Number(item.score.toFixed(6)),
+            };
+        })
+        .filter(Boolean);
 };
 
 /**
  * ============================================================================
  * TASK: Delete Question Service (Author Only)
  * ============================================================================
- * Deletes a question only if the authenticated user is the original author.
- * Foreign keys with ON DELETE CASCADE automatically clean up associated
- * answers and vector embeddings in MySQL.
- *
- * @param {Object} params
- * @param {string} params.questionHash - 16-character hexadecimal hash
- * @param {number} params.userId - Authenticated user ID
- * @returns {Promise<{ deleted: boolean, questionHash: string }>}
  */
 export const deleteQuestionService = async ({ questionHash, userId }) => {
-  // Step 1: Query question existence and author ID
-  const rows = await safeExecute(
-    `SELECT question_id, user_id FROM questions WHERE question_hash = ? LIMIT 1`,
-    [questionHash]
-  );
+    const rows = await safeExecute(
+        `SELECT question_id, user_id
+         FROM questions
+         WHERE question_hash = ?
+         LIMIT 1`,
+        [questionHash],
+    );
 
-  // Step 2: Handle non-existent question
-  if (!rows || rows.length === 0) {
-    throw new NotFoundError("Question not found.");
-  }
+    if (!rows || rows.length === 0) {
+        throw new NotFoundError("Question not found.");
+    }
 
-  const question = rows[0];
+    const question = rows[0];
 
-  // Step 3: Enforce strict author permission
-  if (Number(question.user_id) !== Number(userId)) {
-    throw new ForbiddenError("You do not have permission to delete this question.");
-  }
+    if (Number(question.user_id) !== Number(userId)) {
+        throw new ForbiddenError(
+            "You do not have permission to delete this question.",
+        );
+    }
 
-  // Step 4: Perform deletion. MySQL ON DELETE CASCADE cleans up:
-  // - All associated records in `answers`
-  // - All associated records in `question_vectors`
-  await safeExecute(
-    `DELETE FROM questions WHERE question_id = ? AND user_id = ?`,
-    [question.question_id, userId]
-  );
+    await safeExecute(
+        `DELETE FROM questions
+         WHERE question_id = ? AND user_id = ?`,
+        [question.question_id, userId],
+    );
 
-  return {
-    deleted: true,
-    questionHash,
-  };
+    return {
+        deleted: true,
+        questionHash,
+    };
 };
 
 /**
  * ============================================================================
  * TASK: Update Question Service (Author Only)
  * ============================================================================
- * Updates question title and content only if the authenticated user is the author.
  */
-export const updateQuestionService = async ({ questionHash, userId, title, content }) => {
-  const rows = await safeExecute(
-    `SELECT question_id, user_id FROM questions WHERE question_hash = ? LIMIT 1`,
-    [questionHash]
-  );
-
-  if (!rows || rows.length === 0) {
-    throw new NotFoundError("Question not found.");
-  }
-
-  const question = rows[0];
-
-  // Enforce strict author permission
-  if (Number(question.user_id) !== Number(userId)) {
-    throw new ForbiddenError("You cannot modify another user's content");
-  }
-
-  await safeExecute(
-    `UPDATE questions SET title = ?, content = ? WHERE question_id = ? AND user_id = ?`,
-    [title, content, question.question_id, userId]
-  );
-
-  return {
+export const updateQuestionService = async ({
     questionHash,
+    userId,
     title,
     content,
-    updatedAt: new Date().toISOString(),
-  };
+}) => {
+    const rows = await safeExecute(
+        `SELECT question_id, user_id
+         FROM questions
+         WHERE question_hash = ?
+         LIMIT 1`,
+        [questionHash],
+    );
+
+    if (!rows || rows.length === 0) {
+        throw new NotFoundError("Question not found.");
+    }
+
+    const question = rows[0];
+
+    if (Number(question.user_id) !== Number(userId)) {
+        throw new ForbiddenError("You cannot modify another user's content");
+    }
+
+    await safeExecute(
+        `UPDATE questions
+         SET title = ?, content = ?
+         WHERE question_id = ? AND user_id = ?`,
+        [title, content, question.question_id, userId],
+    );
+
+    return {
+        questionHash,
+        title,
+        content,
+        updatedAt: new Date().toISOString(),
+    };
 };
 
 /**
- * Helper to ensure question_likes table exists
+ * Helper to ensure question_likes table exists.
  */
 const ensureQuestionLikesTable = async () => {
-  await safeExecute(
-    `CREATE TABLE IF NOT EXISTS question_likes (
-      user_id INT NOT NULL,
-      question_id INT NOT NULL,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      PRIMARY KEY (user_id, question_id)
-    )`,
-    []
-  );
+    await safeExecute(
+        `CREATE TABLE IF NOT EXISTS question_likes (
+            user_id INT NOT NULL,
+            question_id INT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (user_id, question_id)
+        )`,
+        [],
+    );
 };
 
 /**
  * ============================================================================
  * TASK: Toggle Question Like Service (Anyone can like)
  * ============================================================================
- * Toggles like for any authenticated user. If already liked, removes the like.
- * If not liked, inserts the like. Returns updated like status and total count.
  */
 export const toggleQuestionLikeService = async ({ questionHash, userId }) => {
-  await ensureQuestionLikesTable();
+    await ensureQuestionLikesTable();
 
-  const qRows = await safeExecute(
-    `SELECT question_id FROM questions WHERE question_hash = ? LIMIT 1`,
-    [questionHash]
-  );
-
-  if (!qRows || qRows.length === 0) {
-    throw new NotFoundError("Question not found.");
-  }
-
-  const questionId = qRows[0].question_id;
-
-  const existing = await safeExecute(
-    `SELECT 1 FROM question_likes WHERE user_id = ? AND question_id = ? LIMIT 1`,
-    [userId, questionId]
-  );
-
-  let liked = false;
-  if (existing && existing.length > 0) {
-    await safeExecute(
-      `DELETE FROM question_likes WHERE user_id = ? AND question_id = ?`,
-      [userId, questionId]
+    const qRows = await safeExecute(
+        `SELECT question_id
+         FROM questions
+         WHERE question_hash = ?
+         LIMIT 1`,
+        [questionHash],
     );
-    liked = false;
-  } else {
-    await safeExecute(
-      `INSERT INTO question_likes (user_id, question_id) VALUES (?, ?)`,
-      [userId, questionId]
+
+    if (!qRows || qRows.length === 0) {
+        throw new NotFoundError("Question not found.");
+    }
+
+    const questionId = qRows[0].question_id;
+
+    const existing = await safeExecute(
+        `SELECT 1
+         FROM question_likes
+         WHERE user_id = ? AND question_id = ?
+         LIMIT 1`,
+        [userId, questionId],
     );
-    liked = true;
-  }
 
-  const countRows = await safeExecute(
-    `SELECT COUNT(*) as total FROM question_likes WHERE question_id = ?`,
-    [questionId]
-  );
+    let liked = false;
 
-  return {
-    liked,
-    likesCount: Number(countRows[0]?.total || 0),
-  };
+    if (existing && existing.length > 0) {
+        await safeExecute(
+            `DELETE FROM question_likes
+             WHERE user_id = ? AND question_id = ?`,
+            [userId, questionId],
+        );
+    } else {
+        await safeExecute(
+            `INSERT INTO question_likes (user_id, question_id)
+             VALUES (?, ?)`,
+            [userId, questionId],
+        );
+        liked = true;
+    }
+
+    const countRows = await safeExecute(
+        `SELECT COUNT(*) AS total
+         FROM question_likes
+         WHERE question_id = ?`,
+        [questionId],
+    );
+
+    return {
+        liked,
+        userLiked: liked,
+        likesCount: Number(countRows[0]?.total || 0),
+    };
 };
 
 /**
@@ -889,36 +883,50 @@ export const toggleQuestionLikeService = async ({ questionHash, userId }) => {
  * TASK: Get Question Like Status Service
  * ============================================================================
  */
-export const getQuestionLikeStatusService = async ({ questionHash, userId }) => {
-  await ensureQuestionLikesTable();
+export const getQuestionLikeStatusService = async ({
+    questionHash,
+    userId,
+}) => {
+    await ensureQuestionLikesTable();
 
-  const qRows = await safeExecute(
-    `SELECT question_id FROM questions WHERE question_hash = ? LIMIT 1`,
-    [questionHash]
-  );
-
-  if (!qRows || qRows.length === 0) {
-    throw new NotFoundError("Question not found.");
-  }
-
-  const questionId = qRows[0].question_id;
-
-  const countRows = await safeExecute(
-    `SELECT COUNT(*) as total FROM question_likes WHERE question_id = ?`,
-    [questionId]
-  );
-
-  let liked = false;
-  if (userId) {
-    const existing = await safeExecute(
-      `SELECT 1 FROM question_likes WHERE user_id = ? AND question_id = ? LIMIT 1`,
-      [userId, questionId]
+    const qRows = await safeExecute(
+        `SELECT question_id
+         FROM questions
+         WHERE question_hash = ?
+         LIMIT 1`,
+        [questionHash],
     );
-    liked = Boolean(existing && existing.length > 0);
-  }
 
-  return {
-    liked,
-    likesCount: Number(countRows[0]?.total || 0),
-  };
+    if (!qRows || qRows.length === 0) {
+        throw new NotFoundError("Question not found.");
+    }
+
+    const questionId = qRows[0].question_id;
+
+    const countRows = await safeExecute(
+        `SELECT COUNT(*) AS total
+         FROM question_likes
+         WHERE question_id = ?`,
+        [questionId],
+    );
+
+    let liked = false;
+
+    if (userId) {
+        const existing = await safeExecute(
+            `SELECT 1
+             FROM question_likes
+             WHERE user_id = ? AND question_id = ?
+             LIMIT 1`,
+            [userId, questionId],
+        );
+
+        liked = Boolean(existing && existing.length > 0);
+    }
+
+    return {
+        liked,
+        userLiked: liked,
+        likesCount: Number(countRows[0]?.total || 0),
+    };
 };

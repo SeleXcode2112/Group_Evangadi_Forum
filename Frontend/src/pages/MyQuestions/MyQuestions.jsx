@@ -1,33 +1,28 @@
-/**
- * My Questions page showing topics created by the authenticated user.
- * Fetches data with `mine=true` query parameter so the backend filters results
- * strictly by the authenticated user's token.
- * Uses an `isMounted` guard to prevent setting state if the component unmounts mid-request.
- *
- * Future improvement: Add quick edit and delete actions directly from the list.
- */
+import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { Plus, MessageSquare, Trash2, Heart } from "lucide-react";
 
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { Plus, MessageSquare, Trash2 } from 'lucide-react';
-import { useAuth } from '../../contexts/AuthContext';
-import { questionService } from '../../services/questions/question.service';
-import { timeAgo } from '../../lib/utils';
-import pageStates from '../../styles/pageStates.module.css';
-import './MyQuestions.modul.css';
+import { useAuth } from "../../contexts/AuthContext";
+import { questionService } from "../../services/questions/question.service";
+import { timeAgo } from "../../lib/utils";
+
+import pageStates from "../../styles/pageStates.module.css";
+import "./MyQuestions.modul.css";
+
 import Pagination from "../../components/Pagination/Pagination";
-import RichTextContent from "../../components/RichTextContent/RichTextContent.jsx";
+
+// -----------------------------------------------------------------------------
+// CONSTANTS
+// -----------------------------------------------------------------------------
+
+const QUESTIONS_PER_PAGE = 5;
+
+// -----------------------------------------------------------------------------
+// HELPER FUNCTIONS
+// -----------------------------------------------------------------------------
 
 /**
- * Extracts author initials for the circular avatar badge.
- * Falls back to "U" (User) if name details are missing.
- *
- * @param {Object} author - Author object or current user object
- * @returns {string} 1-2 uppercase characters representing user initials
- */
-
-/**
- * Converts Tiptap HTML into plain text for question previews.
+ * Convert Tiptap HTML content into readable plain text.
  */
 function htmlToPlainText(html = "") {
   if (typeof html !== "string") return "";
@@ -37,51 +32,67 @@ function htmlToPlainText(html = "") {
   return (doc.body.textContent || "").replace(/\s+/g, " ").trim();
 }
 
-
+/**
+ * Extract author initials for the avatar fallback.
+ */
 function getInitials(author) {
-  if (!author) return 'U';
-  const first = author.firstName?.trim()?.[0] || '';
-  const last = author.lastName?.trim()?.[0] || '';
-  if (first || last) return `${first}${last}`.toUpperCase();
-  return (author.fullName?.trim()?.[0] || 'U').toUpperCase();
+  if (!author) return "U";
+
+  const first = author.firstName?.trim()?.[0] || "";
+  const last = author.lastName?.trim()?.[0] || "";
+
+  if (first || last) {
+    return `${first}${last}`.toUpperCase();
+  }
+
+  return (author.fullName?.trim()?.[0] || "U").toUpperCase();
 }
 
+/**
+ * Get a consistent question identifier.
+ */
+function getQuestionHash(question) {
+  return question.questionHash || question.question_hash || question.id;
+}
+
+/**
+ * Normalize API response formats.
+ */
+function normalizeQuestions(data) {
+  if (Array.isArray(data)) return data;
+
+  if (Array.isArray(data?.questions)) {
+    return data.questions;
+  }
+
+  if (Array.isArray(data?.data)) {
+    return data.data;
+  }
+
+  return [];
+}
+
+// -----------------------------------------------------------------------------
+// MAIN COMPONENT
+// -----------------------------------------------------------------------------
+
 export default function MyQuestions() {
-  // Current authenticated user context
   const { user } = useAuth();
 
-  // --------------------------------------------------------------------------
-  // TASK: T-21 - 1. State Management
-  // --------------------------------------------------------------------------
-  // - myQuestions: Array of question objects authored by the authenticated user
-  // - isLoading: Boolean flag indicating active network request
-  // - error: String error message or null if fetch succeeded
-  // --------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // STATE MANAGEMENT
+  // -------------------------------------------------------------------------
+
   const [myQuestions, setMyQuestions] = useState([]);
+  const [likes, setLikes] = useState({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
-  const questionsPerPage = 5;
 
-  // Pagination calculations
-  const totalQuestions = myQuestions.length;
-
-  const totalPages = Math.ceil(totalQuestions / questionsPerPage);
-
-  const startIndex = (currentPage - 1) * questionsPerPage;
-
-  const paginatedQuestions = myQuestions.slice(
-    startIndex,
-    startIndex + questionsPerPage,
-  );
-  // --------------------------------------------------------------------------
-  // TASK: T-21 - 2. Data Fetching
-  // --------------------------------------------------------------------------
-  // On component mount, query the API using questionService.getQuestions({ mine: true })
-  // which issues GET /api/questions?mine=true.
-  // --------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // DATA FETCHING
+  // -------------------------------------------------------------------------
 
   useEffect(() => {
     let isMounted = true;
@@ -91,18 +102,20 @@ export default function MyQuestions() {
       setError(null);
 
       try {
-        // Query backend for only the current authenticated user's questions
-        const data = await questionService.getQuestions({ mine: true });
+        // Backend filters questions using the authenticated token.
+        const data = await questionService.getQuestions({
+          mine: true,
+        });
 
-        // if (isMounted) {
-        //   setMyQuestions(Array.isArray(data) ? data : []);         
-        // }
+        const questions = normalizeQuestions(data);
+
         if (isMounted) {
-          setMyQuestions(Array.isArray(data) ? data : []);
+          setMyQuestions(questions);
           setCurrentPage(1);
         }
       } catch (err) {
         console.error("Failed to fetch user questions:", err);
+
         if (isMounted) {
           setError("Failed to fetch questions.");
           setMyQuestions([]);
@@ -121,46 +134,117 @@ export default function MyQuestions() {
     };
   }, []);
 
+  // -------------------------------------------------------------------------
+  // PAGINATION
+  // -------------------------------------------------------------------------
+
+  const totalQuestions = myQuestions.length;
+
+  const totalPages = Math.ceil(totalQuestions / QUESTIONS_PER_PAGE);
+
+  const startIndex = (currentPage - 1) * QUESTIONS_PER_PAGE;
+
+  const paginatedQuestions = myQuestions.slice(
+    startIndex,
+    startIndex + QUESTIONS_PER_PAGE,
+  );
+
+  // -------------------------------------------------------------------------
+  // LIKE / UNLIKE QUESTION
+  // -------------------------------------------------------------------------
+
+  const handleToggleLike = async (questionHash, e) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!user) {
+      alert("Please log in to like this question.");
+      return;
+    }
+
+    try {
+      const res = await questionService.likeQuestion(questionHash);
+
+      const data = res.data || res;
+
+      setLikes((prev) => {
+        const current = prev[questionHash] || {
+          count: 0,
+          userLiked: false,
+        };
+
+        const newLiked =
+          typeof data.liked === "boolean" ? data.liked : !current.userLiked;
+
+        const newCount =
+          typeof data.likesCount === "number"
+            ? data.likesCount
+            : newLiked
+              ? current.count + 1
+              : Math.max(0, current.count - 1);
+
+        return {
+          ...prev,
+          [questionHash]: {
+            count: newCount,
+            userLiked: newLiked,
+          },
+        };
+      });
+    } catch (err) {
+      console.error("Failed to toggle question like:", err);
+    }
+  };
+
+  // -------------------------------------------------------------------------
+  // DELETE QUESTION
+  // -------------------------------------------------------------------------
+
   const handleDeleteQuestion = async (questionHash, e) => {
     e.preventDefault();
     e.stopPropagation();
+
     const confirmed = window.confirm(
-      "Are you sure you want to delete this question? All answers and associated data will be permanently removed."
+      "Are you sure you want to delete this question? " +
+        "All answers and associated data will be permanently removed.",
     );
+
     if (!confirmed) return;
 
     try {
       await questionService.deleteQuestion(questionHash);
+
       setMyQuestions((prev) =>
-        prev.filter((q) => (q.questionHash || q.question_hash || q.id) !== questionHash)
+        prev.filter((question) => getQuestionHash(question) !== questionHash),
       );
     } catch (err) {
-      alert(err?.response?.data?.message || err?.response?.data?.msg || "Failed to delete question.");
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to delete question.",
+      );
     }
   };
 
-  // --------------------------------------------------------------------------
-  // TASK: T-21 - 3. UI/UX Rendering
-  // --------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // RENDER: PAGE HEADER
+  // -------------------------------------------------------------------------
+
   return (
     <div className="myQuestions">
-      {/* ==================================================================== */}
-      {/* SECTION 1: Page Header ("Your topics" Hero Card)                     */}
-      {/* Displays workspace context and a prominent "+ New question" CTA.     */}
-      {/* ==================================================================== */}
       <section className="myQuestions__heroCard">
         <span className="myQuestions__heroEyebrow">YOUR WORKSPACE</span>
 
         <div className="myQuestions__heroTop">
           <div>
             <h1 className="myQuestions__heroTitle">Your topics</h1>
+
             <p className="myQuestions__heroSubtitle">
               Only questions you created. Open one to read answers or add
               follow-ups. Rows use the same left accent as your threads on Home.
             </p>
           </div>
 
-          {/* Quick Action: New Question Button */}
           <Link to="/questions/ask" className="myQuestions__newButton">
             <Plus size={16} />
             <span>New question</span>
@@ -168,27 +252,34 @@ export default function MyQuestions() {
         </div>
       </section>
 
-      {/* ==================================================================== */}
-      {/* SECTION 2: Questions Container Card                                  */}
-      {/* Handles Loading Skeleton, Error Banner, Empty State, and List.       */}
-      {/* ==================================================================== */}
+      {/* ------------------------------------------------------------- */}
+      {/* QUESTIONS CONTAINER                                          */}
+      {/* ------------------------------------------------------------- */}
+
       <section className="myQuestions__card">
-        {/* State A: Loading Skeleton / Spinner */}
-        {isLoading ? (
+        {/* LOADING STATE */}
+
+        {isLoading && (
           <div
             className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--loading"]}`}
           >
             Loading your questions...
           </div>
-        ) : error ? (
-          /* State B: Error Banner */
+        )}
+
+        {/* ERROR STATE */}
+
+        {!isLoading && error && (
           <div
             className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--error"]}`}
           >
             {error}
           </div>
-        ) : myQuestions.length === 0 ? (
-          /* State C: Empty State Message (encouraging user to ask their first question) */
+        )}
+
+        {/* EMPTY STATE */}
+
+        {!isLoading && !error && myQuestions.length === 0 && (
           <div
             className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--empty"]}`}
           >
@@ -205,13 +296,21 @@ export default function MyQuestions() {
             </Link>{" "}
             in the sidebar to start.
           </div>
-        ) : (
-          /* State D: Question List displaying reusable Question Cards */
+        )}
+
+        {/* QUESTIONS LIST */}
+
+        {!isLoading && !error && myQuestions.length > 0 && (
           <div className="myQuestions__list">
-            {/* {myQuestions.map((question) => { */}
             {paginatedQuestions.map((question) => {
-              const targetHash = question.questionHash || question.id;
+              const targetHash = getQuestionHash(question);
+
               const authorDetails = question.author || user;
+
+              const likeData = likes[targetHash] || {
+                count: 0,
+                userLiked: false,
+              };
 
               return (
                 <Link
@@ -219,31 +318,65 @@ export default function MyQuestions() {
                   to={`/questions/${targetHash}`}
                   className="myQuestions__item"
                 >
-                  {/* Author Initials Avatar Badge */}
-                  <div className="myQuestions__avatar" aria-hidden="true">
-                    {getInitials(authorDetails)}
+                  {/* AUTHOR AVATAR */}
+
+                  <div className="myQuestions__avatar">
+                    {authorDetails?.avatar && (
+                      <img
+                        src={authorDetails.avatar}
+                        alt={`${authorDetails.firstName || "User"} profile`}
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+
+                          if (e.currentTarget.nextElementSibling) {
+                            e.currentTarget.nextElementSibling.style.display =
+                              "flex";
+                          }
+                        }}
+                      />
+                    )}
+
+                    <span
+                      className="myQuestions__avatarFallback"
+                      style={{
+                        display: authorDetails?.avatar ? "none" : "flex",
+                      }}
+                    >
+                      {getInitials(authorDetails)}
+                    </span>
                   </div>
 
-                  {/* Question Content & Meta Details */}
+                  {/* QUESTION CONTENT */}
+
                   <div className="myQuestions__content">
+                    {/* TITLE AND ACTIONS */}
+
                     <div className="myQuestions__headerRow">
                       <h3 className="myQuestions__title">{question.title}</h3>
-                      {/* Ownership Badge & Delete Action */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "8px",
+                        }}
+                      >
                         <span className="myQuestions__badge">YOURS</span>
+
                         <button
                           type="button"
                           onClick={(e) => handleDeleteQuestion(targetHash, e)}
                           title="Delete this question"
+                          aria-label="Delete question"
                           style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: '#ef4444',
-                            cursor: 'pointer',
-                            padding: '4px',
-                            borderRadius: '4px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
+                            background: "transparent",
+                            border: "none",
+                            color: "#ef4444",
+                            cursor: "pointer",
+                            padding: "4px",
+                            borderRadius: "4px",
+                            display: "inline-flex",
+                            alignItems: "center",
                           }}
                         >
                           <Trash2 size={16} />
@@ -251,20 +384,75 @@ export default function MyQuestions() {
                       </div>
                     </div>
 
-                    {/* Excerpt of Question Content */}
-                    {/* <p className="myQuestions__excerpt">{question.content}</p> */}
+                    {/* QUESTION EXCERPT */}
+
                     <p className="myQuestions__excerpt">
                       {htmlToPlainText(question.content)}
                     </p>
 
-                    {/* Metadata Footer: Replies count, Time ago, and Author */}
+                    {/* QUESTION METADATA */}
+
                     <div className="myQuestions__meta">
+                      {/* REPLIES */}
+
                       <span className="myQuestions__metaReplies">
                         <MessageSquare size={13} />
-                        {question.answerCount} replies
+                        {question.answerCount ?? 0} replies
                       </span>
+
+                      {/* LIKE BUTTON */}
+
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleLike(targetHash, e)}
+                        title={
+                          likeData.userLiked
+                            ? "Unlike question"
+                            : "Like question"
+                        }
+                        aria-label={
+                          likeData.userLiked
+                            ? "Unlike question"
+                            : "Like question"
+                        }
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "4px",
+                          background: "transparent",
+                          border: "none",
+                          color: likeData.userLiked ? "#ef4444" : "#6b7280",
+                          cursor: "pointer",
+                          padding: "2px 6px",
+                          borderRadius: "4px",
+                          fontSize: "13px",
+                          fontWeight: 500,
+                          transition: "all 0.15s ease-in-out",
+                        }}
+                      >
+                        <Heart
+                          size={13}
+                          fill={likeData.userLiked ? "#ef4444" : "none"}
+                          color={
+                            likeData.userLiked ? "#ef4444" : "currentColor"
+                          }
+                        />
+
+                        <span>{likeData.count} likes</span>
+                      </button>
+
+                      {/* SEPARATOR */}
+
                       <span className="myQuestions__metaDot">•</span>
-                      <span>{timeAgo(question.createdAt)} by You</span>
+
+                      {/* CREATED DATE */}
+
+                      <span>
+                        {question.createdAt
+                          ? timeAgo(question.createdAt)
+                          : "Recently"}{" "}
+                        by You
+                      </span>
                     </div>
                   </div>
                 </Link>
@@ -272,14 +460,18 @@ export default function MyQuestions() {
             })}
           </div>
         )}
-        {/* Pagination controls */}
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalItems={myQuestions.length}
-          itemsPerPage={questionsPerPage}
-          onPageChange={setCurrentPage}
-        />
+
+        {/* PAGINATION */}
+
+        {!isLoading && !error && totalQuestions > 0 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalQuestions}
+            itemsPerPage={QUESTIONS_PER_PAGE}
+            onPageChange={setCurrentPage}
+          />
+        )}
       </section>
     </div>
   );
