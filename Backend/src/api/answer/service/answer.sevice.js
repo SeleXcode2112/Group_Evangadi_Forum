@@ -41,7 +41,14 @@ export const createAnswerService = async ({ questionId, userId, content }) => {
         "INSERT INTO answers (question_id, user_id, content) VALUES (?, ?, ?);";
     const result = await safeExecute(insertSql, [questionId, userId, content]);
 
-    return getSingleAnswerService(result.insertId);
+    return {
+        id: result.insertId,
+        questionId,
+        content,
+        author: {
+            id: userId,
+        },
+    };
 };
 
 export const getSingleQuestionService = async (paramInput) => {
