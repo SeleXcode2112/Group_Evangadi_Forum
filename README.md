@@ -491,6 +491,10 @@ Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowled
 | **Add-on** |  `GET`   | `/api/questions/:questionHash/likes`        | Protected | Fetch question like count and user like status            |
 | **Add-on** |  `PUT`   | `/api/questions/:questionHash`              | Protected | Update question title & content (author only)             |
 | **Add-on** | `DELETE` | `/api/questions/:questionHash`              | Protected | Delete question & cascade answers/vectors (author only)   |
+| **Add-on** |  `POST`  | `/api/answers/:answerId/like`               | Protected | Toggle like/unlike on answer (open to anyone)             |
+| **Add-on** |  `GET`   | `/api/answers/:answerId/likes`              | Protected | Fetch answer like count and user like status              |
+| **Add-on** |  `PUT`   | `/api/answers/:answerId`                    | Protected | Update answer content (author only)                       |
+| **Add-on** | `DELETE` | `/api/answers/:answerId`                    | Protected | Delete answer (author only)                               |
 | **M-3** |  `GET`  | `/api/rag/documents`                      | Protected | List all uploaded PDF documents for current user          |
 | **M-3** |  `POST`  | `/api/rag/documents/upload`               | Protected | Upload PDF file via Multer into memory buffer             |
 | **M-3** |  `POST`  | `/api/rag/documents/:documentId/process`  | Protected | Extract text, chunk with overlap, generate Gemini vectors |
