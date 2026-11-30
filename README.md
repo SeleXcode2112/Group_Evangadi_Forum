@@ -475,26 +475,30 @@ Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowled
 
 ## 📡 API Endpoint Reference Summary
 
-|   Milestone   |  Method  | Endpoint                                    | Protection | Description                                              |
-| :-----------: | :------: | :------------------------------------------ | :--------: | :------------------------------------------------------- |
-| **M-1** | `POST` | `/api/auth/register`                      |   Public   | Register new user with bcrypt password hash              |
-| **M-1** | `POST` | `/api/auth/login`                         |   Public   | Verify credentials and issue signed JWT                  |
-| **M-2** | `POST` | `/api/questions`                          | Protected | Create question & auto-embed via Gemini                  |
-| **M-2** | `GET` | `/api/questions`                          | Protected | List questions (supports keyword search & `mine=true`) |
-| **M-2** | `GET` | `/api/questions/:questionHash`            | Protected | Get question details & community answers                 |
-| **M-2** | `GET` | `/api/questions/search`                   | Protected | AI semantic vector search with cosine similarity         |
-| **M-2** | `GET` | `/api/questions/:questionHash/similar`    | Protected | Recommend related questions based on vector embedding    |
-| **M-2** | `POST` | `/api/answers`                            | Protected | Post an answer (guards against self-answering)           |
-| **M-2** | `POST` | `/api/questions/draft-coach`              | Protected | AI writing suggestions for question drafts               |
-| **M-2** | `POST` | `/api/questions/:questionHash/answer-fit` | Protected | AI evaluation of answer relevance before posting         |
-| **M-3** | `GET` | `/api/rag/documents`                      | Protected | List all uploaded PDF documents for current user         |
-| **M-3** | `POST` | `/api/rag/documents/upload`               | Protected | Upload PDF file via Multer into memory buffer            |
-| **M-3** | `POST` | `/api/rag/documents/:documentId/process`  | Protected | Extract text, chunk with overlap, generate Gemini vectors|
-| **M-3** | `GET` | `/api/rag/documents/:documentId`          | Protected | Fetch processing status & document metadata              |
-| **M-3** | `GET` | `/api/rag/documents/:documentId/file`     | Protected | Stream PDF file for authenticated inline preview         |
-| **M-3** | `GET` | `/api/rag/documents/:documentId/search`   | Protected | Semantic vector cosine search inside document chunks     |
-| **M-3** | `POST` | `/api/rag/documents/:documentId/query`    | Protected | Ask AI questions grounded strictly in PDF excerpts       |
-| **M-3** | `DELETE`| `/api/rag/documents/:documentId`          | Protected | Safely delete PDF from disk and cascade DB vectors       |
+|   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
+| :-----------: | :--------: | :------------------------------------------ | :--------: | :-------------------------------------------------------- |
+| **M-1** |  `POST`  | `/api/auth/register`                      |   Public   | Register new user with bcrypt password hash               |
+| **M-1** |  `POST`  | `/api/auth/login`                         |   Public   | Verify credentials and issue signed JWT                   |
+| **M-2** |  `POST`  | `/api/questions`                          | Protected | Create question & auto-embed via Gemini                   |
+| **M-2** |  `GET`  | `/api/questions`                          | Protected | List questions (supports keyword search & `mine=true`)  |
+| **M-2** |  `GET`  | `/api/questions/:questionHash`            | Protected | Get question details & community answers                  |
+| **M-2** |  `GET`  | `/api/questions/search`                   | Protected | AI semantic vector search with cosine similarity          |
+| **M-2** |  `GET`  | `/api/questions/:questionHash/similar`    | Protected | Recommend related questions based on vector embedding     |
+| **M-2** |  `POST`  | `/api/answers`                            | Protected | Post an answer (guards against self-answering)            |
+| **M-2** |  `POST`  | `/api/questions/draft-coach`              | Protected | AI writing suggestions for question drafts                |
+| **M-2** |  `POST`  | `/api/questions/:questionHash/answer-fit` | Protected | AI evaluation of answer relevance before posting          |
+| **Add-on** |  `POST`  | `/api/questions/:questionHash/like`         | Protected | Toggle like/unlike on question (open to anyone)           |
+| **Add-on** |  `GET`   | `/api/questions/:questionHash/likes`        | Protected | Fetch question like count and user like status            |
+| **Add-on** |  `PUT`   | `/api/questions/:questionHash`              | Protected | Update question title & content (author only)             |
+| **Add-on** | `DELETE` | `/api/questions/:questionHash`              | Protected | Delete question & cascade answers/vectors (author only)   |
+| **M-3** |  `GET`  | `/api/rag/documents`                      | Protected | List all uploaded PDF documents for current user          |
+| **M-3** |  `POST`  | `/api/rag/documents/upload`               | Protected | Upload PDF file via Multer into memory buffer             |
+| **M-3** |  `POST`  | `/api/rag/documents/:documentId/process`  | Protected | Extract text, chunk with overlap, generate Gemini vectors |
+| **M-3** |  `GET`  | `/api/rag/documents/:documentId`          | Protected | Fetch processing status & document metadata               |
+| **M-3** |  `GET`  | `/api/rag/documents/:documentId/file`     | Protected | Stream PDF file for authenticated inline preview          |
+| **M-3** |  `GET`  | `/api/rag/documents/:documentId/search`   | Protected | Semantic vector cosine search inside document chunks      |
+| **M-3** |  `POST`  | `/api/rag/documents/:documentId/query`    | Protected | Ask AI questions grounded strictly in PDF excerpts        |
+| **M-3** | `DELETE` | `/api/rag/documents/:documentId`          | Protected | Safely delete PDF from disk and cascade DB vectors        |
 
 ---
 
