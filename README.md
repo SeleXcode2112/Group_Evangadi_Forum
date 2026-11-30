@@ -321,6 +321,19 @@ This section documents the forum engagement and content lifecycle features imple
 
 ---
 
+### 3. Security & Authorization Matrix
+
+| Action                           | Authenticated User | Content Author |    Non-Author Attempt    | Response on Violation                       |
+| :------------------------------- | :----------------: | :------------: | :-----------------------: | :------------------------------------------ |
+| **Like / Unlike Question** |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                   |
+| **Like / Unlike Answer**   |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                   |
+| **Edit / Update Question** |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
+| **Delete Question**        |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
+| **Edit / Update Answer**   |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
+| **Delete Answer**          |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
+
+---
+
 ## 📚 Milestone 3: Knowledge Base (RAG - Retrieval-Augmented Generation)
 
 Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowledge Base**. Students and cohort members can upload technical documentation, lecture slide decks, syllabus PDFs, or official guides, which are automatically parsed, sliced into overlapping semantic chunks, embedded into vector representations, and indexed for semantic search and AI-grounded question answering.
