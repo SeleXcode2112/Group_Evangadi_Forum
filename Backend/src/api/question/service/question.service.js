@@ -225,13 +225,9 @@ export const mapQuestionRow = (row) => {
             id: row.user_id,
             firstName: row.first_name,
             lastName: row.last_name,
+            avatar: row.avatar,
         },
     };
-
-    // Include the avatar only when the database provides a value.
-    if (row.avatar !== undefined && row.avatar !== null) {
-        result.author.avatar = row.avatar;
-    }
 
     if (row.id !== undefined || row.question_id !== undefined) {
         result.id = row.id ?? row.question_id;
@@ -342,7 +338,8 @@ export const getSingleQuestionService = async (paramInput) => {
             a.updated_at AS updatedAt,
             au.user_id AS userId,
             au.first_name AS firstName,
-            au.last_name AS lastName
+            au.last_name AS lastName,
+            au.avatar AS avatar
         FROM answers a
         JOIN users au ON au.user_id = a.user_id
         WHERE a.question_id = ?
@@ -377,6 +374,7 @@ export const getSingleQuestionService = async (paramInput) => {
                 id: answer.userId,
                 firstName: answer.firstName,
                 lastName: answer.lastName,
+                avatar: answer.avatar,
             },
         })),
         answersMeta: {
