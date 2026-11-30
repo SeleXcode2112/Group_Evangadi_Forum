@@ -4,147 +4,149 @@ import MarkdownEditor from "../MarkdownEditor/MarkdownEditor.jsx";
 import btn from "../../styles/button.module.css";
 import styles from "./Questionform.module.css";
 
-
 export default function QuestionForm({
-  onSubmit,
-  onDraftCoach,
-  submitting = false,
-  coaching = false,
-  onCancel,
+    onSubmit,
+    onDraftCoach,
+    submitting = false,
+    coaching = false,
+    onCancel,
 }) {
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [error, setError] = useState("");
+    const [title, setTitle] = useState("");
+    const [content, setContent] = useState("");
+    const [error, setError] = useState("");
 
-  // Validate question
-  function validate() {
-    if (title.trim().length < 5 || title.trim().length > 255) {
-      return "Title must be between 5 and 255 characters.";
+    // Validate question
+    function validate() {
+        if (title.trim().length < 5 || title.trim().length > 255) {
+            return "Title must be between 5 and 255 characters.";
+        }
+
+        if (content.trim().length < 10) {
+            return "Question details must contain at least 10 characters.";
+        }
+
+        return "";
     }
 
-    if (content.trim().length < 10) {
-      return "Question details must contain at least 10 characters.";
+    // Submit question
+    async function submit(event) {
+        event.preventDefault();
+
+        const validationError = validate();
+        setError(validationError);
+
+        if (validationError) return;
+
+        await onSubmit?.({
+            title: title.trim(),
+            content: content.trim(),
+        });
     }
 
-    return "";
-  }
+    // AI Draft Coach
+    async function coach() {
+        const validationError = validate();
+        setError(validationError);
 
-  // Submit question
-  async function submit(event) {
-    event.preventDefault();
+        if (validationError) return;
 
-    const validationError = validate();
-    setError(validationError);
+        await onDraftCoach?.({
+            title: title.trim(),
+            content: content.trim(),
+        });
+    }
 
-    if (validationError) return;
+    return (
+        <form className={styles.questionForm} onSubmit={submit}>
+            {/* Question Title */}
+            <div className={styles.formField}>
+                <label htmlFor="question-title">Title</label>
 
-    await onSubmit?.({
-      title: title.trim(),
-      content: content.trim(),
-    });
-  }
+                <small>
+                    Be specific and imagine you're asking a question to another
+                    person.
+                </small>
 
-  // AI Draft Coach
-  async function coach() {
-    const validationError = validate();
-    setError(validationError);
+                <input
+                    id="question-title"
+                    type="text"
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                    placeholder="e.g. How do I handle state management using Context API in React?"
+                    minLength={5}
+                    maxLength={255}
+                    required
+                />
+            </div>
 
-    if (validationError) return;
+            {/* Question Content */}
+            <div className={styles.formField}>
+                <label htmlFor="question-editor">
+                    What are the details of your problem?
+                </label>
 
-    await onDraftCoach?.({
-      title: title.trim(),
-      content: content.trim(),
-    });
-  }
+                <small>
+                    Introduce the problem and expand on what you put in the
+                    title. Minimum 10 characters.
+                </small>
 
-  return (
-    <form className={styles.questionForm} onSubmit={submit}>
-      {/* Question Title */}
-      <div className={styles.formField}>
-        <label htmlFor="question-title">Title</label>
+                <MarkdownEditor
+                    id="question-editor"
+                    value={content}
+                    onChange={setContent}
+                    rows={12}
+                    minLength={10}
+                    ariaLabel="Question details"
+                    placeholder="Include all the information someone would need to answer your question..."
+                />
+            </div>
 
-        <small>
-          Be specific and imagine you're asking a question to another person.
-        </small>
+            {/* Validation Error */}
+            {error && (
+                <p className={styles.formError} role="alert">
+                    {error}
+                </p>
+            )}
 
-        <input
-          id="question-title"
-          type="text"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          placeholder="e.g. How do I handle state management using Context API in React?"
-          minLength={5}
-          maxLength={255}
-          required
-        />
-      </div>
+            {/* AI Feedback */}
+            <div className={styles.aiSuggestionRow}>
+                <button
+                    type="button"
+                    className={btn.aiButton}
+                    onClick={coach}
+                    disabled={coaching || submitting}
+                >
+                    <Sparkles size={16} />
 
-      {/* Question Content */}
-      <div className={styles.formField}>
-        <label htmlFor="question-editor">
-          What are the details of your problem?
-        </label>
+                    {coaching ? "Checking..." : "AI suggestions"}
+                </button>
 
-        <small>
-          Introduce the problem and expand on what you put in the title. Minimum
-          10 characters.
-        </small>
+                <span>Suggestions only. You still choose what to post.</span>
+            </div>
 
-        <MarkdownEditor
-          id="question-editor"
-          value={content}
-          onChange={setContent}
-          rows={12}
-          minLength={10}
-          ariaLabel="Question details"
-          placeholder="Include all the information someone would need to answer your question..."
-        />
-      </div>
-
-      {/* Validation Error */}
-      {error && (
-        <p className={styles.formError} role="alert">
-          {error}
-        </p>
-      )}
-
-      {/* AI Feedback */}
-      <div className={styles.aiSuggestionRow}>
-        <button
-          type="button"
-          className={btn.aiButton}
-          onClick={coach}
-          disabled={coaching || submitting}
-        >
-          <Sparkles size={16} />
-
-          {coaching ? "Checking..." : "AI suggestions"}
-        </button>
-
-        <span>Suggestions only. You still choose what to post.</span>
-      </div>
-
-      {/* Form Actions */}
-      <div className={styles.formBottomActions}>
-        <button type="button" className={btn.textButton} onClick={onCancel}>
-          Cancel
-        </button>
-        <button
-          type="submit"
-          className={btn.primaryButton}
-          disabled={submitting || coaching}
-        >
-          {submitting ? (
-            "Posting..."
-          ) : (
-            <>
-              Post Question <Send size={16} />
-            </>
-          )}
-        </button>
-       
-      </div>
-
-    </form>
-  );
+            {/* Form Actions */}
+            <div className={styles.formBottomActions}>
+                <button
+                    type="button"
+                    className={btn.textButton}
+                    onClick={onCancel}
+                >
+                    Cancel
+                </button>
+                <button
+                    type="submit"
+                    className={btn.primaryButton}
+                    disabled={submitting || coaching}
+                >
+                    {submitting ? (
+                        "Posting..."
+                    ) : (
+                        <>
+                            Post Question <Send size={16} />
+                        </>
+                    )}
+                </button>
+            </div>
+        </form>
+    );
 }
