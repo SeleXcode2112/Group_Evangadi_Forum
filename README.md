@@ -296,6 +296,17 @@ This section documents the forum engagement and content lifecycle features imple
      * **Question Detail Page (`/questions/:questionHash`)**: Likes displayed in the bottom action bar for the question, and in the top header for each community answer.
      * **My Questions Page (`/my-questions`)**: Interactive like button rendered directly after the replies counter.
 
+#### ✏️ Feature B: Edit & Update System (Author Only)
+
+* **Endpoints**:
+  * `PUT /api/questions/:questionHash`
+  * `PUT /api/answers/:answerId`
+* **Access**: Protected (Original Author Only)
+* **What it does**:
+  1. **Input Validation**: Questions require `title` (5–255 characters) and `content` (minimum 10 characters). Answers require `content` (minimum 20 characters).
+  2. **Ownership Guard**: Backend compares `question.user_id` / `answer.user_id` against authenticated `req.user.id`.
+  3. **Inline Editor UI**: Clicking `<Pencil /> Edit` toggles an inline input/textarea form directly within the post card, with **Save Changes** and **Cancel** buttons.
+
 ## 📚 Milestone 3: Knowledge Base (RAG - Retrieval-Augmented Generation)
 
 Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowledge Base**. Students and cohort members can upload technical documentation, lecture slide decks, syllabus PDFs, or official guides, which are automatically parsed, sliced into overlapping semantic chunks, embedded into vector representations, and indexed for semantic search and AI-grounded question answering.
