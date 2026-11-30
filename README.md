@@ -334,6 +334,18 @@ This section documents the forum engagement and content lifecycle features imple
 
 ---
 
+### 4. UI / UX Design Specifications
+
+* **Main Question Card (`QuestionDetail.jsx`)**:
+  * Title & content sit cleanly at the top.
+  * Like button (`<Heart />`), Edit button (`<Pencil />`), and Delete button (`<Trash2 />`) sit in the **bottom footer** (`.question-footer`) alongside author metadata for natural reading flow.
+* **Community Answers List (`QuestionDetail.jsx`)**:
+  * Action buttons (Like, Edit, Delete) are positioned at the **top right header** (`.answer-header`) of each answer card for instant access.
+* **My Questions Overview (`MyQuestions.jsx`)**:
+  * Like button with dynamic counter is positioned immediately **after the replies counter** in each card's metadata row.
+
+---
+
 ## 📚 Milestone 3: Knowledge Base (RAG - Retrieval-Augmented Generation)
 
 Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowledge Base**. Students and cohort members can upload technical documentation, lecture slide decks, syllabus PDFs, or official guides, which are automatically parsed, sliced into overlapping semantic chunks, embedded into vector representations, and indexed for semantic search and AI-grounded question answering.
