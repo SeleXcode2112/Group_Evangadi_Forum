@@ -21,7 +21,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import {
-  Heart,
+  ThumbsUp,
+  ThumbsDown,
   Pencil,
   Trash2,
   Sparkles,
@@ -31,6 +32,7 @@ import {
   CheckCircle2,
   Clock,
   User,
+  MessageCircle,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { questionService } from "../../services/questions/question.service";
@@ -85,7 +87,8 @@ function QuestionDetail() {
   const [editingAnswerId, setEditingAnswerId] = useState(null);
   const [isSavingAnswer, setIsSavingAnswer] = useState(false);
   const [editAnswerText, setEditAnswerText] = useState("");
-  const [answerLikes, setAnswerLikes] = useState({});
+  const [answerReactions, setAnswerReactions] = useState({});
+  const [reactingAnswerIds, setReactingAnswerIds] = useState({});
 
   // Answer Form State
   const [answerText, setAnswerText] = useState("");
@@ -119,7 +122,22 @@ function QuestionDetail() {
       const data = await questionService.getSingleQuestion(currentHash);
       console.log("QUESTION FROM API:", data.question.content);
       setQuestion(data.question);
-      setAnswers(data.answers || []);
+      const loadedAnswers = data.answers || [];
+      setAnswers(loadedAnswers);
+
+      const initialReactions = {};
+      loadedAnswers.forEach((ans) => {
+        const id = ans.id || ans.answer_id;
+        if (id) {
+          initialReactions[id] = {
+            likesCount: Number(ans.likesCount ?? 0),
+            dislikesCount: Number(ans.dislikesCount ?? 0),
+            userLiked: Boolean(ans.userLiked),
+            userDisliked: Boolean(ans.userDisliked),
+          };
+        }
+      });
+      setAnswerReactions(initialReactions);
 
       // TASK T-11: Fetch similar questions for the sidebar
       try {
@@ -225,6 +243,94 @@ function QuestionDetail() {
   };
 
   /**
+   * Toggle like or dislike on an answer with optimistic update and rollback.
+   */
+  const handleToggleAnswerReaction = async (answerId, reactionType) => {
+    if (!answerId || reactingAnswerIds[answerId]) return;
+
+    const current = answerReactions[answerId] || {
+      likesCount: 0,
+      dislikesCount: 0,
+      userLiked: false,
+      userDisliked: false,
+    };
+
+    let nextLiked = current.userLiked;
+    let nextDisliked = current.userDisliked;
+    let nextLikesCount = current.likesCount;
+    let nextDislikesCount = current.dislikesCount;
+
+    if (reactionType === "like") {
+      if (current.userLiked) {
+        nextLiked = false;
+        nextLikesCount = Math.max(0, nextLikesCount - 1);
+      } else {
+        nextLiked = true;
+        nextLikesCount += 1;
+        if (current.userDisliked) {
+          nextDisliked = false;
+          nextDislikesCount = Math.max(0, nextDislikesCount - 1);
+        }
+      }
+    } else {
+      if (current.userDisliked) {
+        nextDisliked = false;
+        nextDislikesCount = Math.max(0, nextDislikesCount - 1);
+      } else {
+        nextDisliked = true;
+        nextDislikesCount += 1;
+        if (current.userLiked) {
+          nextLiked = false;
+          nextLikesCount = Math.max(0, nextLikesCount - 1);
+        }
+      }
+    }
+
+    setReactingAnswerIds((prev) => ({ ...prev, [answerId]: true }));
+    setAnswerReactions((prev) => ({
+      ...prev,
+      [answerId]: {
+        likesCount: nextLikesCount,
+        dislikesCount: nextDislikesCount,
+        userLiked: nextLiked,
+        userDisliked: nextDisliked,
+      },
+    }));
+
+    try {
+      const response =
+        reactionType === "like"
+          ? await questionService.likeAnswer(answerId)
+          : await questionService.dislikeAnswer(answerId);
+
+      const data = response?.data;
+      if (data) {
+        setAnswerReactions((prev) => ({
+          ...prev,
+          [answerId]: {
+            likesCount: Number(data.likesCount ?? nextLikesCount),
+            dislikesCount: Number(data.dislikesCount ?? nextDislikesCount),
+            userLiked: Boolean(data.liked),
+            userDisliked: Boolean(data.disliked),
+          },
+        }));
+      }
+    } catch (err) {
+      console.error(`Failed to ${reactionType} answer:`, err);
+      setAnswerReactions((prev) => ({
+        ...prev,
+        [answerId]: current,
+      }));
+    } finally {
+      setReactingAnswerIds((prev) => {
+        const updated = { ...prev };
+        delete updated[answerId];
+        return updated;
+      });
+    }
+  };
+
+  /**
    * 3. Post Community Answer Handler:
    * Calls POST /api/answers with questionId and content.
    *
@@ -297,6 +403,15 @@ function QuestionDetail() {
         };
 
         setAnswers((prev) => [formattedAnswer, ...prev]);
+        setAnswerReactions((prev) => ({
+          ...prev,
+          [formattedAnswer.id]: {
+            likesCount: 0,
+            dislikesCount: 0,
+            userLiked: false,
+            userDisliked: false,
+          },
+        }));
       } else {
         await loadQuestionData();
       }
@@ -407,10 +522,13 @@ function QuestionDetail() {
             const answerId = item.id || item.answer_id;
             const isAnswerAuthor = isAuthoredByUser(item, user);
             const isEditing = editingAnswerId === answerId;
-            const likeInfo = answerLikes[answerId] || {
-              count: 0,
-              userLiked: false,
+            const reactionInfo = answerReactions[answerId] || {
+              likesCount: Number(item.likesCount ?? 0),
+              dislikesCount: Number(item.dislikesCount ?? 0),
+              userLiked: Boolean(item.userLiked),
+              userDisliked: Boolean(item.userDisliked),
             };
+            const isReacting = Boolean(reactingAnswerIds[answerId]);
 
             return (
               <div className={styles.answer} key={answerId}>
@@ -427,27 +545,6 @@ function QuestionDetail() {
                     <span className={styles["answer-date"]}>
                       {timeAgo(item.createdAt)}
                     </span>
-
-                    {/* Like Answer Button (Any authenticated user) */}
-                    <button
-                      type="button"
-                      onClick={() => handleToggleAnswerLike(answerId)}
-                      className={`${styles["btn-answer-like"]} ${
-                        likeInfo.userLiked
-                          ? styles["btn-answer-like-active"]
-                          : ""
-                      }`}
-                      title={
-                        likeInfo.userLiked ? "Unlike answer" : "Like answer"
-                      }
-                    >
-                      <Heart
-                        size={14}
-                        fill={likeInfo.userLiked ? "#ef4444" : "none"}
-                        color={likeInfo.userLiked ? "#ef4444" : "#6b7280"}
-                      />
-                      <span>{likeInfo.count}</span>
-                    </button>
 
                     {/* Edit Answer Button (Author only) */}
                     {isAnswerAuthor && !isEditing && (
@@ -512,6 +609,56 @@ function QuestionDetail() {
                     <RichTextContent content={item.content} />
                   </div>
                 )}
+
+                <div className={styles["answer-footer"]}>
+                  {/* Like Answer Button (Any authenticated user) */}
+                  <button
+                    type="button"
+                    onClick={() => handleToggleAnswerReaction(answerId, "like")}
+                    disabled={isReacting}
+                    aria-pressed={reactionInfo.userLiked}
+                    className={`${styles["btn-answer-like"]} ${
+                      reactionInfo.userLiked
+                        ? styles["btn-answer-like-active"]
+                        : ""
+                    }`}
+                    title={
+                      reactionInfo.userLiked ? "Remove like" : "Like answer"
+                    }
+                  >
+                    <ThumbsUp
+                      size={14}
+                      fill={reactionInfo.userLiked ? "currentColor" : "none"}
+                    />
+                    <span>{reactionInfo.likesCount}</span>
+                  </button>
+
+                  {/* Dislike Answer Button (Any authenticated user) */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleToggleAnswerReaction(answerId, "dislike")
+                    }
+                    disabled={isReacting}
+                    aria-pressed={reactionInfo.userDisliked}
+                    className={`${styles["btn-answer-dislike"]} ${
+                      reactionInfo.userDisliked
+                        ? styles["btn-answer-dislike-active"]
+                        : ""
+                    }`}
+                    title={
+                      reactionInfo.userDisliked
+                        ? "Remove dislike"
+                        : "Dislike answer"
+                    }
+                  >
+                    <ThumbsDown
+                      size={14}
+                      fill={reactionInfo.userDisliked ? "currentColor" : "none"}
+                    />
+                    <span>{reactionInfo.dislikesCount}</span>
+                  </button>
+                </div>
               </div>
             );
           })
@@ -636,6 +783,7 @@ function QuestionDetail() {
         ) : (
           similarQuestions.map((sim) => {
             const simHash = sim.questionHash || sim.id;
+            const answerCount = sim.answerCount ?? 0;
 
             return (
               <Link
@@ -654,6 +802,17 @@ function QuestionDetail() {
                       "Author"}
                   </span>
                   <span>{timeAgo(sim.createdAt)}</span>
+                </div>
+
+                <div className={styles["related-answer-count"]}>
+                  <MessageCircle size={12} />
+                  <span>
+                    {answerCount === 0
+                      ? "No answers yet"
+                      : answerCount === 1
+                        ? "1 answer"
+                        : `${answerCount} answers`}
+                  </span>
                 </div>
               </Link>
             );

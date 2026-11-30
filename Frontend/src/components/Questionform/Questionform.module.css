@@ -119,6 +119,50 @@
   line-height: 1.5;
 }
 
+.aiTipsBox {
+  padding: 18px 20px;
+  border: 1px solid var(--border, #dbe3ea);
+  border-radius: 10px;
+  background: var(--surface-soft, #f8fafc);
+}
+
+.aiTipsBox h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text-primary, #1e293b);
+}
+
+.aiNotice,
+.aiEmpty {
+  margin: 10px 0 0;
+  font-size: 0.84rem;
+  color: var(--text-secondary, #435268);
+  line-height: 1.5;
+}
+
+.aiTipList {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.aiTipList li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 0.84rem;
+  color: var(--text-secondary, #435268);
+  line-height: 1.55;
+}
+
+.aiTipList li svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--orange, #ff6b24);
+}
+
 /* =========================================
    BOTTOM ACTION BUTTONS
 ========================================= */

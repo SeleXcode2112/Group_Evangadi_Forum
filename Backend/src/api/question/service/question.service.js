@@ -13,6 +13,7 @@ import {
   storeQuestionVector,
 } from "./vector.service.js";
 import { LIST_QUESTIONS_MAX_LIMIT } from "../validations/question.validation.js";
+import { ensureAnswerReactionsTable } from "../../answer/service/answer.sevice.js";
 
 /**
  * ============================================================================
@@ -333,8 +334,12 @@ export const getQuestionsService = listQuestionsService;
 export const getSingleQuestionService = async (paramInput) => {
   const questionHash =
     typeof paramInput === "string" ? paramInput : paramInput?.questionHash;
+  const userId =
+    typeof paramInput === "object" ? (paramInput?.userId ?? null) : null;
 
   const normalizedAnswerLimit = 100;
+
+  await ensureAnswerReactionsTable();
 
   // 1. Fetch Question + Author details + Total Answer Count
   const questionSql = `
@@ -365,7 +370,7 @@ export const getSingleQuestionService = async (paramInput) => {
   const question = questionRows[0];
   const questionId = question.id;
 
-  // 2. Fetch associated community answers ordered by newest
+  // 2. Fetch associated community answers ordered by newest with like/dislike counts
   const answersSql = `
     SELECT
       a.answer_id AS id,
@@ -374,15 +379,21 @@ export const getSingleQuestionService = async (paramInput) => {
       a.updated_at AS updatedAt,
       au.user_id AS userId,
       au.first_name AS firstName,
-      au.last_name AS lastName
+      au.last_name AS lastName,
+      COALESCE(SUM(CASE WHEN ar.reaction = 'like' THEN 1 ELSE 0 END), 0) AS likesCount,
+      COALESCE(SUM(CASE WHEN ar.reaction = 'dislike' THEN 1 ELSE 0 END), 0) AS dislikesCount,
+      MAX(CASE WHEN ar.user_id = ? AND ar.reaction = 'like' THEN 1 ELSE 0 END) AS userLiked,
+      MAX(CASE WHEN ar.user_id = ? AND ar.reaction = 'dislike' THEN 1 ELSE 0 END) AS userDisliked
     FROM answers a
     JOIN users au ON au.user_id = a.user_id
+    LEFT JOIN answer_reactions ar ON ar.answer_id = a.answer_id
     WHERE a.question_id = ?
+    GROUP BY a.answer_id, au.user_id
     ORDER BY a.created_at DESC
     LIMIT ${normalizedAnswerLimit}
   `;
 
-  const answers = await safeExecute(answersSql, [questionId]);
+  const answers = await safeExecute(answersSql, [userId, userId, questionId]);
 
   return {
     question: {
@@ -404,6 +415,10 @@ export const getSingleQuestionService = async (paramInput) => {
       content: answer.content,
       createdAt: answer.createdAt,
       updatedAt: answer.updatedAt,
+      likesCount: Number(answer.likesCount || 0),
+      dislikesCount: Number(answer.dislikesCount || 0),
+      userLiked: Boolean(answer.userLiked),
+      userDisliked: Boolean(answer.userDisliked),
       author: {
         id: answer.userId,
         firstName: answer.firstName,

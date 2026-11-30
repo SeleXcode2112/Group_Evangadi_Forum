@@ -164,6 +164,10 @@ export const questionService = {
         content: ans.content,
         createdAt: ans.createdAt || ans.created_at,
         updatedAt: ans.updatedAt || ans.updated_at,
+        likesCount: Number(ans.likesCount ?? 0),
+        dislikesCount: Number(ans.dislikesCount ?? 0),
+        userLiked: Boolean(ans.userLiked),
+        userDisliked: Boolean(ans.userDisliked),
         author: {
           id: ans.author?.id ?? ans.author_id ?? ans.userId,
           firstName: ans.author?.firstName ?? ans.first_name ?? '',
@@ -298,6 +302,15 @@ export const questionService = {
   },
 
   /**
+   * Toggles dislike on an answer (Anyone can dislike)
+   * Endpoint: POST /api/answers/:answerId/dislike
+   */
+  async dislikeAnswer(answerId) {
+    const response = await apiClient.post(`/api/answers/${answerId}/dislike`);
+    return response.data;
+  },
+
+  /**
    * Gets like count and status for an answer
    * Endpoint: GET /api/answers/:answerId/likes
    */
@@ -413,6 +426,15 @@ export async function updateAnswer(answerId, { content }) {
  */
 export async function likeAnswer(answerId) {
   const response = await apiClient.post(`/api/answers/${answerId}/like`);
+  return response.data;
+}
+
+/**
+ * Toggles dislike on an answer (Anyone can dislike)
+ * Endpoint: POST /api/answers/:answerId/dislike
+ */
+export async function dislikeAnswer(answerId) {
+  const response = await apiClient.post(`/api/answers/${answerId}/dislike`);
   return response.data;
 }
 

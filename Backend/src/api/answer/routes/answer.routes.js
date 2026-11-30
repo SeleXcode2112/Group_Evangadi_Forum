@@ -4,6 +4,7 @@ import {
   deleteAnswerController,
   updateAnswerController,
   toggleAnswerLikeController,
+  toggleAnswerDislikeController,
   getAnswerLikeStatusController,
 } from "../controller/answer.controller.js";
 import {
@@ -62,6 +63,18 @@ router.post(
   authenticateUser,
   answerIdParamValidation,
   toggleAnswerLikeController,
+);
+
+/**
+ * @route POST /api/answers/:answerId/dislike
+ * @desc Toggle dislike on an answer (Anyone can dislike)
+ * @access Protected
+ */
+router.post(
+  "/:answerId/dislike",
+  authenticateUser,
+  answerIdParamValidation,
+  toggleAnswerDislikeController,
 );
 
 /**
