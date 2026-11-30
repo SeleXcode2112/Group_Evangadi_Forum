@@ -13,6 +13,7 @@ import {
     storeQuestionVector,
 } from "./vector.service.js";
 import { LIST_QUESTIONS_MAX_LIMIT } from "../validations/question.validation.js";
+import { ensureAnswerReactionsTable } from "../../answer/service/answer.sevice.js";
 
 /**
  * ============================================================================
@@ -295,9 +296,16 @@ export const getQuestionsService = listQuestionsService;
 // TASK: T-10 - Get Single Question Details Service
 // ============================================================================
 
+// Cache flag so ensureAnswerReactionsTable() runs only once per server
+// process, not on every request. If it fails every call it throws and shows
+// "Failed to load question" even when the question exists.
+let _answerReactionsTableReady = false;
+
 export const getSingleQuestionService = async (paramInput) => {
-    const questionHash =
-        typeof paramInput === "string" ? paramInput : paramInput?.questionHash;
+  const questionHash =
+    typeof paramInput === "string" ? paramInput : paramInput?.questionHash;
+  const userId =
+    typeof paramInput === "object" ? (paramInput?.userId ?? null) : null;
 
     const normalizedAnswerLimit = 100;
 
@@ -323,98 +331,124 @@ export const getSingleQuestionService = async (paramInput) => {
 
     const questionRows = await safeExecute(questionSql, [questionHash]);
 
-    if (!questionRows || questionRows.length === 0) {
-        throw new NotFoundError("Question not found");
-    }
+  if (!questionRows || questionRows.length === 0) {
+    throw new NotFoundError("Question not found");
+  }
 
-    const question = questionRows[0];
-    const questionId = question.id;
+  const question = questionRows[0];
+  const questionId = question.id;
 
-    const answersSql = `
-        SELECT
-            a.answer_id AS id,
-            a.content,
-            a.created_at AS createdAt,
-            a.updated_at AS updatedAt,
-            au.user_id AS userId,
-            au.first_name AS firstName,
-            au.last_name AS lastName,
-            au.avatar AS avatar
-        FROM answers a
-        JOIN users au ON au.user_id = a.user_id
-        WHERE a.question_id = ?
-        ORDER BY a.created_at DESC
-        LIMIT ${normalizedAnswerLimit}
-    `;
+  // Ensure the reactions table exists — cached so this only hits the DB once.
+  if (!_answerReactionsTableReady) {
+    await ensureAnswerReactionsTable();
+    _answerReactionsTableReady = true;
+  }
 
-    const answers = await safeExecute(answersSql, [questionId]);
+  // 2. Fetch associated community answers ordered by newest with like/dislike counts
+  const answersSql = `
+    SELECT
+      a.answer_id AS id,
+      a.content,
+      a.created_at AS createdAt,
+      a.updated_at AS updatedAt,
+      au.user_id AS userId,
+      au.first_name AS firstName,
+      au.last_name AS lastName,
+      au.avatar AS avatar,
+      COALESCE(SUM(CASE WHEN ar.reaction = 'like' THEN 1 ELSE 0 END), 0) AS likesCount,
+      COALESCE(SUM(CASE WHEN ar.reaction = 'dislike' THEN 1 ELSE 0 END), 0) AS dislikesCount,
+      MAX(CASE WHEN ar.user_id = ? AND ar.reaction = 'like' THEN 1 ELSE 0 END) AS userLiked,
+      MAX(CASE WHEN ar.user_id = ? AND ar.reaction = 'dislike' THEN 1 ELSE 0 END) AS userDisliked
+    FROM answers a
+    JOIN users au ON au.user_id = a.user_id
+    LEFT JOIN answer_reactions ar ON ar.answer_id = a.answer_id
+    WHERE a.question_id = ?
+    GROUP BY a.answer_id, au.user_id
+    ORDER BY a.created_at DESC
+    LIMIT ${normalizedAnswerLimit}
+  `;
 
-    return {
-        question: {
-            id: question.id,
-            questionHash: question.questionHash,
-            title: question.title,
-            content: question.content,
-            answerCount: Number(question.answerCount || 0),
-            createdAt: question.createdAt,
-            updatedAt: question.updatedAt,
-            author: {
-                id: question.userId,
-                firstName: question.firstName,
-                lastName: question.lastName,
-                avatar: question.avatar,
-            },
-        },
-        answers: answers.map((answer) => ({
-            id: answer.id,
-            content: answer.content,
-            createdAt: answer.createdAt,
-            updatedAt: answer.updatedAt,
-            author: {
-                id: answer.userId,
-                firstName: answer.firstName,
-                lastName: answer.lastName,
-                avatar: answer.avatar,
-            },
-        })),
-        answersMeta: {
-            limit: normalizedAnswerLimit,
-            total: answers.length,
-        },
-    };
+  const answers = await safeExecute(answersSql, [userId, userId, questionId]);
+
+  return {
+    question: {
+      id: question.id,
+      questionHash: question.questionHash,
+      title: question.title,
+      content: question.content,
+      answerCount: Number(question.answerCount || 0),
+      createdAt: question.createdAt,
+      updatedAt: question.updatedAt,
+      author: {
+        id: question.userId,
+        firstName: question.firstName,
+        lastName: question.lastName,
+        avatar: question.avatar,
+      },
+    },
+    answers: answers.map((answer) => ({
+      id: answer.id,
+      content: answer.content,
+      createdAt: answer.createdAt,
+      updatedAt: answer.updatedAt,
+      likesCount: Number(answer.likesCount || 0),
+      dislikesCount: Number(answer.dislikesCount || 0),
+      userLiked: Boolean(answer.userLiked),
+      userDisliked: Boolean(answer.userDisliked),
+      author: {
+        id: answer.userId,
+        firstName: answer.firstName,
+        lastName: answer.lastName,
+        avatar: answer.avatar,
+      },
+    })),
+    answersMeta: {
+      limit: normalizedAnswerLimit,
+      total: answers.length,
+    },
+  };
 };
 
-// ============================================================================
-// COSINE SIMILARITY AND VECTOR HELPERS
-// ============================================================================
+// Cosine similarity and vector ranking for question matching.
+// Measures the directional angle between two vectors: (A · B) / (||A|| * ||B||).
+// Angle is preferred over Euclidean distance because text length variations do not
+// distort the similarity score. Candidate matches are filtered using a confidence threshold (0.75).
 
+/**
+ * Computes Cosine Similarity between two numerical vectors:
+ * similarity = (A · B) / (||A|| * ||B||)
+ *
+ * @param {number[]} vecA
+ * @param {number[]} vecB
+ * @returns {number} Value between -1.0 and 1.0 (or 0 if invalid)
+ */
 export const cosineSimilarity = (vecA, vecB) => {
-    if (
-        !Array.isArray(vecA) ||
-        !Array.isArray(vecB) ||
-        vecA.length === 0 ||
-        vecA.length !== vecB.length
-    ) {
-        return 0;
-    }
+  if (
+    !Array.isArray(vecA) ||
+    !Array.isArray(vecB) ||
+    vecA.length === 0 ||
+    vecA.length !== vecB.length
+  ) {
+    return 0;
+  }
 
-    let dotProduct = 0;
-    let normA = 0;
-    let normB = 0;
+  let dotProduct = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < vecA.length; i++) {
+    dotProduct += vecA[i] * vecB[i];
+    normA += vecA[i] * vecA[i];
+    normB += vecB[i] * vecB[i];
+  }
 
-    for (let i = 0; i < vecA.length; i++) {
-        dotProduct += vecA[i] * vecB[i];
-        normA += vecA[i] * vecA[i];
-        normB += vecB[i] * vecB[i];
-    }
-
-    if (!normA || !normB) return 0;
-
-    const similarity = dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
-
-    return Math.max(-1, Math.min(1, similarity));
+  if (!normA || !normB) return 0;
+  const similarity = dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
+  return Math.max(-1, Math.min(1, similarity));
 };
 
+/**
+ * Safely parses vector JSON string or returns array.
+ */
 const toVectorArray = (value) => {
     if (!value) return [];
     if (Array.isArray(value)) return value;

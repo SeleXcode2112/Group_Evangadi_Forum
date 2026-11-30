@@ -6,7 +6,6 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Sparkles } from "lucide-react";
 
 import Questionform from "../../components/Questionform/Questionform.jsx";
 import ErrorMessage from "../../components/ErrorMessage/ErrorMessage.jsx";
@@ -19,6 +18,28 @@ import {
   generateQuestionDraftCoach,
 } from "../../services/questions/question.service.js";
 
+function getErrorMessage(error, fallback) {
+  return (
+    error?.response?.data?.message ||
+    error?.response?.data?.error ||
+    error?.message ||
+    fallback
+  );
+}
+
+function extractQuestionHash(responseData) {
+  const createdQuestion =
+    responseData?.data ?? responseData?.question ?? responseData;
+
+  return (
+    createdQuestion?.questionHash ??
+    createdQuestion?.question_hash ??
+    createdQuestion?.id ??
+    createdQuestion?.questionId ??
+    null
+  );
+}
+
 export default function PostQuestion() {
   const nav = useNavigate();
 
@@ -29,26 +50,13 @@ export default function PostQuestion() {
   const [coachTips, setCoachTips] = useState(null);
   const [coachNotice, setCoachNotice] = useState("");
 
-  // =====================================================
-  // CREATE QUESTION
-  // =====================================================
   async function post(payload) {
     setSubmitting(true);
     setError("");
 
     try {
-      console.log("Submitting question:", payload);
-
       const response = await createQuestion(payload);
-
-      console.log("Create question response:", response.data);
-
-      // Extract question from backend response
-      const createdQuestion =
-        response.data?.data ?? response.data?.question ?? response.data;
-
-      const questionHash =
-        createdQuestion?.questionHash ?? createdQuestion?.question_hash;
+      const questionHash = extractQuestionHash(response.data);
 
       if (!questionHash) {
         throw new Error(
@@ -56,26 +64,14 @@ export default function PostQuestion() {
         );
       }
 
-      // Navigate to the created question
-      nav(`/questions/${questionHash}`);
+      nav("/questions/published", { state: { questionHash } });
     } catch (e) {
-      console.error("CREATE QUESTION ERROR:", e);
-      console.error("Backend response:", e.response?.data);
-
-      setError(
-        e.response?.data?.message ||
-          e.response?.data?.error ||
-          e.message ||
-          "Could not post the question.",
-      );
+      setError(getErrorMessage(e, "Could not post the question."));
     } finally {
       setSubmitting(false);
     }
   }
 
-  // =====================================================
-  // AI DRAFT COACH
-  // =====================================================
   async function coach(payload) {
     setCoaching(true);
     setError("");
@@ -83,13 +79,7 @@ export default function PostQuestion() {
     setCoachNotice("");
 
     try {
-      console.log("Sending AI coach payload:", payload);
-
       const response = await generateQuestionDraftCoach(payload);
-
-      console.log("AI Coach response:", response.data);
-
-      // Extract AI result from backend response
       const result = response.data?.data ?? response.data;
 
       if (!Array.isArray(result?.tips)) {
@@ -100,7 +90,6 @@ export default function PostQuestion() {
 
       setCoachTips(result.tips);
 
-      // Show fallback notice if AI service is unavailable
       if (result.source === "fallback") {
         setCoachNotice(
           result.warning ||
@@ -108,15 +97,7 @@ export default function PostQuestion() {
         );
       }
     } catch (e) {
-      console.error("AI DRAFT COACH ERROR:", e);
-      console.error("AI backend response:", e.response?.data);
-
-      setError(
-        e.response?.data?.message ||
-          e.response?.data?.error ||
-          e.message ||
-          "AI draft coach is unavailable.",
-      );
+      setError(getErrorMessage(e, "AI draft coach is unavailable."));
     } finally {
       setCoaching(false);
     }
@@ -162,7 +143,7 @@ export default function PostQuestion() {
           </li>
 
           <li>
-            <strong>Minimal code</strong> in fenced Markdown blocks.
+            <strong>Minimal code</strong> in formatted code blocks.
           </li>
 
           <li>
@@ -198,30 +179,10 @@ export default function PostQuestion() {
           submitting={submitting}
           coaching={coaching}
           onCancel={() => nav("/dashboard")}
+          coachTips={coachTips}
+          coachNotice={coachNotice}
         />
       </section>
-
-      {/* AI suggestions panel */}
-      {coachTips !== null && (
-        <section className={`${ui.panel} ${ui.aiPanel} ${styles.aiTipsPanel}`}>
-          <h2>AI suggestions</h2>
-
-          {coachNotice && <p role="status">{coachNotice}</p>}
-
-          {coachTips.length === 0 ? (
-            <p>No tips this time. Your draft already looks clear.</p>
-          ) : (
-            <ul className={styles.aiTipList}>
-              {coachTips.map((tip, index) => (
-                <li key={index}>
-                  <Sparkles size={15} />
-                  <span>{tip}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import ResetPassword from "./pages/ResetPassword/ResetPassword";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import Landing from "./pages/Landing/Landing";
 import PostQuestion from "./pages/PostQuestion/PostQuestion.jsx";
+import QuestionPublished from "./pages/QuestionPublished/QuestionPublished.jsx";
 import QuestionDetail from "./pages/QuestionDetail/QuestionDetail";
 import MyQuestions from "./pages/MyQuestions/MyQuestions";
 // import RagDocuments from "./pages/RagDocuments/RagDocuments";
@@ -43,6 +44,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <PostQuestion />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/questions/published"
+              element={
+                <ProtectedRoute>
+                  <QuestionPublished />
                 </ProtectedRoute>
               }
             />

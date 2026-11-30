@@ -1,0 +1,192 @@
+
+/* Toolbar layout */
+.editorToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px;
+  border-bottom: 1px solid var(--border-color, #ddd);
+}
+
+/* Formatting button container */
+.editorToolsLeft {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+/* Individual toolbar buttons */
+.editorTool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+/* Hover effect */
+.editorTool:hover {
+  background: var(--hover-bg, #f1f1f1);
+}
+
+/* Active formatting state */
+.active {
+  background: var(--active-bg, #e5e7eb);
+  border-color: var(--border-color, #ccc);
+}
+
+/* Character counter */
+.editorCharacterCount {
+  font-size: 0.8rem;
+  color: var(--muted-color, #777);
+  white-space: nowrap;
+}
+
+/* Main editing area */
+.editorArea {
+  position: relative;
+  min-height: 200px;
+  padding: 12px;
+}
+
+/* Tiptap editable content */
+.editorContent {
+  min-height: 180px;
+  outline: none;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* Remove default paragraph spacing at the top */
+.editorContent > p:first-child {
+  margin-top: 0;
+}
+
+/* Add spacing between paragraphs */
+.editorContent p {
+  margin: 0 0 1em;
+}
+
+/* Headings */
+.editorContent h1,
+.editorContent h2,
+.editorContent h3,
+.editorContent h4,
+.editorContent h5,
+.editorContent h6 {
+  margin: 1em 0 0.5em;
+  line-height: 1.3;
+}
+
+/* Lists */
+.editorContent ul,
+.editorContent ol {
+  padding-left: 1.5rem;
+  margin: 0 0 1em;
+}
+
+/* Blockquotes */
+.editorContent blockquote {
+  margin: 1em 0;
+  padding-left: 1rem;
+  border-left: 3px solid var(--border-color, #ccc);
+  color: var(--muted-color, #777);
+}
+
+/* Inline code */
+.editorContent code {
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: var(--code-bg, #f3f3f3);
+  font-family: monospace;
+}
+
+/* Code blocks */
+.editorContent pre {
+  overflow-x: auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--code-bg, #f3f3f3);
+}
+
+.editorContent pre code {
+  padding: 0;
+  background: transparent;
+}
+
+/* Links */
+.editorContent a {
+  color: var(--link-color, #2563eb);
+  text-decoration: underline;
+}
+
+/* Placeholder */
+.editorPlaceholder {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  color: var(--muted-color, #888);
+  pointer-events: none;
+}
+
+/* Preview area */
+.markdownPreview {
+  min-height: 180px;
+  padding: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* Preview paragraph spacing */
+.markdownPreview p {
+  margin: 0 0 1em;
+}
+
+/* Preview headings */
+.markdownPreview h1,
+.markdownPreview h2,
+.markdownPreview h3,
+.markdownPreview h4 {
+  margin: 1em 0 0.5em;
+}
+
+/* Preview blockquotes */
+.markdownPreview blockquote {
+  margin: 1em 0;
+  padding-left: 1rem;
+  border-left: 3px solid var(--border-color, #ccc);
+}
+
+/* Preview code blocks */
+.markdownPreview pre {
+  overflow-x: auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--code-bg, #f3f3f3);
+}
+
+/* Responsive toolbar */
+@media (max-width: 600px) {
+  .editorToolbar {
+    align-items: flex-start;
+  }
+
+  .editorCharacterCount {
+    width: 100%;
+    text-align: right;
+  }
+
+  .editorArea {
+    min-height: 160px;
+  }
+}

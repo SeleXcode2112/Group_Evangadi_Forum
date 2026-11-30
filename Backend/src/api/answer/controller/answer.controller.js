@@ -4,6 +4,7 @@ import {
   deleteAnswerService,
   updateAnswerService,
   toggleAnswerLikeService,
+  toggleAnswerDislikeService,
   getAnswerLikeStatusService,
 } from "../service/answer.sevice.js";
 
@@ -93,7 +94,28 @@ export const toggleAnswerLikeController = async (req, res, next) => {
 
     res.status(StatusCodes.OK).json({
       success: true,
-      message: result.liked ? "Answer liked." : "Answer unliked.",
+      message: result.liked ? "Answer liked." : "Answer like removed.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Handles toggling dislike on an answer (Anyone can dislike)
+ * Endpoint: POST /api/answers/:answerId/dislike
+ */
+export const toggleAnswerDislikeController = async (req, res, next) => {
+  try {
+    const { answerId } = req.params;
+    const userId = req.user.id;
+
+    const result = await toggleAnswerDislikeService({ answerId, userId });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: result.disliked ? "Answer disliked." : "Answer dislike removed.",
       data: result,
     });
   } catch (error) {

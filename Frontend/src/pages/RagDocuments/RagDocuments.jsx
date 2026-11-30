@@ -23,6 +23,21 @@ import {
 
 import styles from "./RagDocuments.module.css";
 
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3777";
+
+function normalizeDoc(doc) {
+  const rawName =
+    doc.title || doc.name || doc.fileName || doc.file_name || "document";
+  const fileName =
+    doc.fileName || doc.file_name || `${rawName.replace(/\.pdf$/i, "")}.pdf`;
+
+  return {
+    id: String(doc.id ?? doc._id ?? doc.document_id ?? Date.now()),
+    name: String(rawName).replace(/\.pdf$/i, ""),
+    fileName,
+    status: String(doc.status || "READY").toUpperCase(),
+  };
+}
 // Normalize document data returned by the backend.
 const fix = (d) => ({
     id: String(d.document_id ?? d.id ?? d._id),

@@ -34,12 +34,13 @@ export function normalizeQuestion(raw = {}) {
         raw.avatar_url ??
         null;
 
+    // A question hash must be the 16-character hex string created by the backend.
+    // Never fall back to a numeric id — sending a number to the backend will
+    // fail the `:questionHash` route validation and return a 422, which the
+    // QuestionDetail page shows as "Failed to load question".
+    const rawHash = raw.questionHash ?? raw.question_hash ?? null;
     const questionHash =
-        raw.questionHash ??
-        raw.question_hash ??
-        raw.id ??
-        raw.question_id ??
-        "";
+        typeof rawHash === "string" && rawHash.length > 0 ? rawHash : "";
 
     return {
         id: questionHash,
@@ -104,6 +105,10 @@ function normalizeAnswer(ans = {}) {
         content: ans.content,
         createdAt: ans.createdAt ?? ans.created_at ?? null,
         updatedAt: ans.updatedAt ?? ans.updated_at ?? null,
+        likesCount: Number(ans.likesCount ?? 0),
+        dislikesCount: Number(ans.dislikesCount ?? 0),
+        userLiked: Boolean(ans.userLiked),
+        userDisliked: Boolean(ans.userDisliked),
 
         author: {
             id:
@@ -330,6 +335,16 @@ export const questionService = {
     },
 
     /**
+     * Toggles dislike on an answer (Anyone can dislike).
+     * Endpoint: POST /api/answers/:answerId/dislike
+     */
+    async dislikeAnswer(answerId) {
+        const response = await apiClient.post(`/api/answers/${answerId}/dislike`);
+
+        return response.data;
+    },
+
+    /**
      * Gets like count and status for an answer.
      */
     async getAnswerLikes(answerId) {
@@ -463,7 +478,18 @@ export async function likeAnswer(answerId) {
 }
 
 /**
+ * Toggles dislike on an answer (Anyone can dislike).
+ * Endpoint: POST /api/answers/:answerId/dislike
+ */
+export async function dislikeAnswer(answerId) {
+    const response = await apiClient.post(`/api/answers/${answerId}/dislike`);
+
+    return response.data;
+}
+
+/**
  * Gets like count and status for an answer.
+ * Endpoint: GET /api/answers/:answerId/likes
  */
 export async function getAnswerLikes(answerId) {
     const response = await apiClient.get(`/api/answers/${answerId}/likes`);
