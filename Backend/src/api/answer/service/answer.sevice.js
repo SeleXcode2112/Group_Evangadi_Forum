@@ -13,75 +13,124 @@
 
 import { safeExecute } from "../../../../db/config.js"; // Adjust configuration paths
 import {
-  BadRequestError,
-  NotFoundError,
-  ForbiddenError,
+    BadRequestError,
+    NotFoundError,
+    ForbiddenError,
 } from "../../../utils/errors/index.js";
 
 const getQuestionOwner = async (questionId) => {
-  const rows = await safeExecute(
-    "SELECT question_id, user_id FROM questions WHERE question_id = ? LIMIT 1",
-    [questionId],
-  );
+    const rows = await safeExecute(
+        "SELECT question_id, user_id FROM questions WHERE question_id = ? LIMIT 1",
+        [questionId],
+    );
 
-  if (rows.length === 0) {
-    throw new NotFoundError("Question not found");
-  }
+    if (rows.length === 0) {
+        throw new NotFoundError("Question not found");
+    }
 
-  return rows[0];
+    return rows[0];
 };
 
 export const createAnswerService = async ({ questionId, userId, content }) => {
-  const question = await getQuestionOwner(questionId);
-  if (question.user_id === userId) {
-    throw new BadRequestError("You cannot answer your own question");
-  }
+    const question = await getQuestionOwner(questionId);
+    if (question.user_id === userId) {
+        throw new BadRequestError("You cannot answer your own question");
+    }
 
-  const insertSql =
-    "INSERT INTO answers (question_id, user_id, content) VALUES (?, ?, ?);";
-  const result = await safeExecute(insertSql, [questionId, userId, content]);
+    const insertSql =
+        "INSERT INTO answers (question_id, user_id, content) VALUES (?, ?, ?);";
+    const result = await safeExecute(insertSql, [questionId, userId, content]);
 
-  return getSingleAnswerService(result.insertId);
+    return getSingleAnswerService(result.insertId);
 };
 
-export const getSingleAnswerService = async (answerId) => {
-  const sql = `
-    SELECT
-      a.answer_id AS id,
-      a.question_id AS questionId,
-      a.content,
-      a.created_at AS createdAt,
-      a.updated_at AS updatedAt,
-      u.user_id AS userId,
-      u.first_name AS firstName,
-      u.last_name AS lastName
-    FROM answers a
-    JOIN users u ON u.user_id = a.user_id
-    WHERE a.answer_id = ?
-  `;
+export const getSingleQuestionService = async (paramInput) => {
+    const questionHash =
+        typeof paramInput === "string" ? paramInput : paramInput?.questionHash;
 
-  const rows = await safeExecute(sql, [Number(answerId)]);
+    const normalizedAnswerLimit = 100;
 
-  // Handle case where the answer does not exist or has been deleted
-  if (rows.length === 0) {
-    throw new NotFoundError("Answer not found");
-  }
+    const questionSql = `
+        SELECT
+            q.question_id AS id,
+            q.question_hash AS questionHash,
+            q.title,
+            q.content,
+            q.created_at AS createdAt,
+            q.updated_at AS updatedAt,
+            u.user_id AS userId,
+            u.first_name AS firstName,
+            u.last_name AS lastName,
+            u.avatar AS avatar,
+            COUNT(DISTINCT a.answer_id) AS answerCount
+        FROM questions q
+        JOIN users u ON u.user_id = q.user_id
+        LEFT JOIN answers a ON a.question_id = q.question_id
+        WHERE q.question_hash = ?
+        GROUP BY q.question_id, u.user_id
+    `;
 
-  const answer = rows[0];
+    const questionRows = await safeExecute(questionSql, [questionHash]);
 
-  // Map the flat row columns to your standardized structural application layout
-  return {
-    id: answer.id,
-    questionId: answer.questionId,
-    content: answer.content,
-    createdAt: answer.createdAt,
-    updatedAt: answer.updatedAt,
-    author: {
-      id: answer.userId,
-      firstName: answer.firstName,
-      lastName: answer.lastName,
-    },
-  };
+    if (!questionRows || questionRows.length === 0) {
+        throw new NotFoundError("Question not found");
+    }
+
+    const question = questionRows[0];
+    const questionId = question.id;
+
+    const answersSql = `
+        SELECT
+            a.answer_id AS id,
+            a.content,
+            a.created_at AS createdAt,
+            a.updated_at AS updatedAt,
+            au.user_id AS userId,
+            au.first_name AS firstName,
+            au.last_name AS lastName,
+            au.avatar AS avatar
+        FROM answers a
+        JOIN users au ON au.user_id = a.user_id
+        WHERE a.question_id = ?
+        ORDER BY a.created_at DESC
+        LIMIT ${normalizedAnswerLimit}
+    `;
+
+    const answers = await safeExecute(answersSql, [questionId]);
+
+    return {
+        question: {
+            id: question.id,
+            questionHash: question.questionHash,
+            title: question.title,
+            content: question.content,
+            answerCount: Number(question.answerCount || 0),
+            createdAt: question.createdAt,
+            updatedAt: question.updatedAt,
+            author: {
+                id: question.userId,
+                firstName: question.firstName,
+                lastName: question.lastName,
+                avatar: question.avatar,
+            },
+        },
+        answers: answers.map((answer) => ({
+            id: answer.id,
+            content: answer.content,
+            createdAt: answer.createdAt,
+            updatedAt: answer.updatedAt,
+            author: {
+                id: answer.userId,
+                firstName: answer.firstName,
+                lastName: answer.lastName,
+                avatar: answer.avatar,
+            },
+        })),
+        answersMeta: {
+            limit: normalizedAnswerLimit,
+            total: answers.length,
+        },
+    };
 };
 
 /**
@@ -93,34 +142,36 @@ export const getSingleAnswerService = async (answerId) => {
  * @returns {Promise<{ deleted: boolean, answerId: number }>}
  */
 export const deleteAnswerService = async ({ answerId, userId }) => {
-  // Step 1: Query answer existence and author ID
-  const rows = await safeExecute(
-    `SELECT answer_id, user_id, question_id FROM answers WHERE answer_id = ? LIMIT 1`,
-    [Number(answerId)]
-  );
+    // Step 1: Query answer existence and author ID
+    const rows = await safeExecute(
+        `SELECT answer_id, user_id, question_id FROM answers WHERE answer_id = ? LIMIT 1`,
+        [Number(answerId)],
+    );
 
-  // Step 2: Handle non-existent answer
-  if (!rows || rows.length === 0) {
-    throw new NotFoundError("Answer not found.");
-  }
+    // Step 2: Handle non-existent answer
+    if (!rows || rows.length === 0) {
+        throw new NotFoundError("Answer not found.");
+    }
 
-  const answer = rows[0];
+    const answer = rows[0];
 
-  // Step 3: Enforce strict author permission
-  if (Number(answer.user_id) !== Number(userId)) {
-    throw new ForbiddenError("You do not have permission to delete this answer.");
-  }
+    // Step 3: Enforce strict author permission
+    if (Number(answer.user_id) !== Number(userId)) {
+        throw new ForbiddenError(
+            "You do not have permission to delete this answer.",
+        );
+    }
 
-  // Step 4: Delete the answer record
-  await safeExecute(
-    `DELETE FROM answers WHERE answer_id = ? AND user_id = ?`,
-    [Number(answerId), userId]
-  );
+    // Step 4: Delete the answer record
+    await safeExecute(
+        `DELETE FROM answers WHERE answer_id = ? AND user_id = ?`,
+        [Number(answerId), userId],
+    );
 
-  return {
-    deleted: true,
-    answerId: Number(answerId),
-  };
+    return {
+        deleted: true,
+        answerId: Number(answerId),
+    };
 };
 
 /**
@@ -129,47 +180,47 @@ export const deleteAnswerService = async ({ answerId, userId }) => {
  * ============================================================================
  */
 export const updateAnswerService = async ({ answerId, userId, content }) => {
-  const rows = await safeExecute(
-    `SELECT answer_id, user_id FROM answers WHERE answer_id = ? LIMIT 1`,
-    [Number(answerId)]
-  );
+    const rows = await safeExecute(
+        `SELECT answer_id, user_id FROM answers WHERE answer_id = ? LIMIT 1`,
+        [Number(answerId)],
+    );
 
-  if (!rows || rows.length === 0) {
-    throw new NotFoundError("Answer not found.");
-  }
+    if (!rows || rows.length === 0) {
+        throw new NotFoundError("Answer not found.");
+    }
 
-  const answer = rows[0];
+    const answer = rows[0];
 
-  // Enforce strict author permission
-  if (Number(answer.user_id) !== Number(userId)) {
-    throw new ForbiddenError("You cannot modify another user's content");
-  }
+    // Enforce strict author permission
+    if (Number(answer.user_id) !== Number(userId)) {
+        throw new ForbiddenError("You cannot modify another user's content");
+    }
 
-  await safeExecute(
-    `UPDATE answers SET content = ? WHERE answer_id = ? AND user_id = ?`,
-    [content, Number(answerId), userId]
-  );
+    await safeExecute(
+        `UPDATE answers SET content = ? WHERE answer_id = ? AND user_id = ?`,
+        [content, Number(answerId), userId],
+    );
 
-  return {
-    answerId: Number(answerId),
-    content,
-    updatedAt: new Date().toISOString(),
-  };
+    return {
+        answerId: Number(answerId),
+        content,
+        updatedAt: new Date().toISOString(),
+    };
 };
 
 /**
  * Helper to ensure answer_likes table exists
  */
 const ensureAnswerLikesTable = async () => {
-  await safeExecute(
-    `CREATE TABLE IF NOT EXISTS answer_likes (
+    await safeExecute(
+        `CREATE TABLE IF NOT EXISTS answer_likes (
       user_id INT NOT NULL,
       answer_id INT NOT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (user_id, answer_id)
     )`,
-    []
-  );
+        [],
+    );
 };
 
 /**
@@ -178,47 +229,47 @@ const ensureAnswerLikesTable = async () => {
  * ============================================================================
  */
 export const toggleAnswerLikeService = async ({ answerId, userId }) => {
-  await ensureAnswerLikesTable();
+    await ensureAnswerLikesTable();
 
-  const aRows = await safeExecute(
-    `SELECT answer_id FROM answers WHERE answer_id = ? LIMIT 1`,
-    [Number(answerId)]
-  );
-
-  if (!aRows || aRows.length === 0) {
-    throw new NotFoundError("Answer not found.");
-  }
-
-  const existing = await safeExecute(
-    `SELECT 1 FROM answer_likes WHERE user_id = ? AND answer_id = ? LIMIT 1`,
-    [userId, Number(answerId)]
-  );
-
-  let liked = false;
-  if (existing && existing.length > 0) {
-    await safeExecute(
-      `DELETE FROM answer_likes WHERE user_id = ? AND answer_id = ?`,
-      [userId, Number(answerId)]
+    const aRows = await safeExecute(
+        `SELECT answer_id FROM answers WHERE answer_id = ? LIMIT 1`,
+        [Number(answerId)],
     );
-    liked = false;
-  } else {
-    await safeExecute(
-      `INSERT INTO answer_likes (user_id, answer_id) VALUES (?, ?)`,
-      [userId, Number(answerId)]
+
+    if (!aRows || aRows.length === 0) {
+        throw new NotFoundError("Answer not found.");
+    }
+
+    const existing = await safeExecute(
+        `SELECT 1 FROM answer_likes WHERE user_id = ? AND answer_id = ? LIMIT 1`,
+        [userId, Number(answerId)],
     );
-    liked = true;
-  }
 
-  const countRows = await safeExecute(
-    `SELECT COUNT(*) as total FROM answer_likes WHERE answer_id = ?`,
-    [Number(answerId)]
-  );
+    let liked = false;
+    if (existing && existing.length > 0) {
+        await safeExecute(
+            `DELETE FROM answer_likes WHERE user_id = ? AND answer_id = ?`,
+            [userId, Number(answerId)],
+        );
+        liked = false;
+    } else {
+        await safeExecute(
+            `INSERT INTO answer_likes (user_id, answer_id) VALUES (?, ?)`,
+            [userId, Number(answerId)],
+        );
+        liked = true;
+    }
 
-  return {
-    liked,
-    userLiked: liked,
-    likesCount: Number(countRows[0]?.total || 0),
-  };
+    const countRows = await safeExecute(
+        `SELECT COUNT(*) as total FROM answer_likes WHERE answer_id = ?`,
+        [Number(answerId)],
+    );
+
+    return {
+        liked,
+        userLiked: liked,
+        likesCount: Number(countRows[0]?.total || 0),
+    };
 };
 
 /**
@@ -227,25 +278,25 @@ export const toggleAnswerLikeService = async ({ answerId, userId }) => {
  * ============================================================================
  */
 export const getAnswerLikeStatusService = async ({ answerId, userId }) => {
-  await ensureAnswerLikesTable();
+    await ensureAnswerLikesTable();
 
-  const countRows = await safeExecute(
-    `SELECT COUNT(*) as total FROM answer_likes WHERE answer_id = ?`,
-    [Number(answerId)]
-  );
-
-  let liked = false;
-  if (userId) {
-    const existing = await safeExecute(
-      `SELECT 1 FROM answer_likes WHERE user_id = ? AND answer_id = ? LIMIT 1`,
-      [userId, Number(answerId)]
+    const countRows = await safeExecute(
+        `SELECT COUNT(*) as total FROM answer_likes WHERE answer_id = ?`,
+        [Number(answerId)],
     );
-    liked = Boolean(existing && existing.length > 0);
-  }
 
-  return {
-    liked,
-    userLiked: liked,
-    likesCount: Number(countRows[0]?.total || 0),
-  };
+    let liked = false;
+    if (userId) {
+        const existing = await safeExecute(
+            `SELECT 1 FROM answer_likes WHERE user_id = ? AND answer_id = ? LIMIT 1`,
+            [userId, Number(answerId)],
+        );
+        liked = Boolean(existing && existing.length > 0);
+    }
+
+    return {
+        liked,
+        userLiked: liked,
+        likesCount: Number(countRows[0]?.total || 0),
+    };
 };
