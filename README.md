@@ -280,6 +280,22 @@ This section documents the forum engagement and content lifecycle features imple
 
 ---
 
+### 2. Features Breakdown
+
+#### ❤️ Feature A: Like / Unlike System (Open to All Authenticated Users)
+
+* **Endpoints**:
+  * `POST /api/questions/:questionHash/like` & `GET /api/questions/:questionHash/likes`
+  * `POST /api/answers/:answerId/like` & `GET /api/answers/:answerId/likes`
+* **Access**: Protected (Bearer Token)
+* **What it does**:
+  1. **Atomic Toggle Logic**: If the user has not liked the item yet, a record is inserted into `question_likes` / `answer_likes` and `liked: true` is returned. If already liked, clicking removes the record and returns `liked: false`.
+  2. **Database Integrity**: Backed by a compound primary key `PRIMARY KEY (user_id, question_id)` in `question_likes` and `PRIMARY KEY (user_id, answer_id)` in `answer_likes` to structurally prevent duplicate likes.
+  3. **Active State Persistence**: The API returns both `liked` and `userLiked` alongside `likesCount`. Navigating across pages preserves the active red heart state and accurate counts.
+  4. **Multi-Page Integration**:
+     * **Question Detail Page (`/questions/:questionHash`)**: Likes displayed in the bottom action bar for the question, and in the top header for each community answer.
+     * **My Questions Page (`/my-questions`)**: Interactive like button rendered directly after the replies counter.
+
 ## 📚 Milestone 3: Knowledge Base (RAG - Retrieval-Augmented Generation)
 
 Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowledge Base**. Students and cohort members can upload technical documentation, lecture slide decks, syllabus PDFs, or official guides, which are automatically parsed, sliced into overlapping semantic chunks, embedded into vector representations, and indexed for semantic search and AI-grounded question answering.
