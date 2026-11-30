@@ -1,119 +1,156 @@
-import { createContext, useContext, useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { authService } from '../services/auth/auth.service.js';
+import { createContext, useContext, useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { authService } from "../services/auth/auth.service.js";
+import { userService } from "../services/user/user.service.js";
 
-/**
- * Global authentication context.
- * Provides user state and login/logout methods across the component tree without prop drilling.
- * Initializes state from local storage on load so user sessions persist across page refreshes.
- *
- * Future improvement: Add periodic token validation against the backend and inactivity timeouts.
- */
 const AuthContext = createContext(undefined);
 
-/**
- * AuthProvider component that wraps the app to provide authentication context.
- */
 export function AuthProvider({ children }) {
-  // Authentication state
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
+    const [user, setUser] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const navigate = useNavigate();
 
-  // Restore authenticated session from local storage on initial mount
-  useEffect(() => {
-    const token = authService.getStoredToken();
-    const storedUser = authService.getStoredUser();
+    // Restore the session and retrieve the latest profile from the backend.
+    useEffect(() => {
+        let cancelled = false;
 
-    if (token && storedUser) {
-      setUser(storedUser);
-    }
+        const restoreSession = async () => {
+            const token = authService.getStoredToken();
+            const storedUser = authService.getStoredUser();
 
-    setLoading(false);
-  }, []);
+            if (!token) {
+                setLoading(false);
+                return;
+            }
 
-  /**
-   * Registers a new user. Does not automatically log them in.
-   * @param {Object} userData - { firstName, lastName, email, password }
-   */
-  const register = async userData => {
-    setLoading(true);
-    try {
-      const { user } = await authService.register(userData);
-      return { success: true, user };
-    } catch (error) {
-      throw error;
-    } finally {
-      setLoading(false);
-    }
-  };
+            // Display stored information immediately while fetching fresh data.
+            if (storedUser && !cancelled) {
+                setUser(storedUser);
+            }
 
-  /**
-   * Authenticates a user and updates the session state.
-   * @param {Object} credentials - { email, password }
-   */
-  const login = async credentials => {
-    setLoading(true);
-    try {
-      const { user } = await authService.login(credentials);
-      setUser(user);
-      return { success: true };
-    } catch (error) {
-      throw error;
-    } finally {
-      setLoading(false);
-    }
-  };
+            try {
+                const freshUser = await userService.getProfile();
 
-  /**
-   * Clears the user session and redirects to the login page.
-   */
-  const logout = () => {
-    authService.logout();
-    setUser(null);
-    navigate('/auth');
-  };
+                if (!cancelled && freshUser) {
+                    const updatedUser = {
+                        ...(storedUser || {}),
+                        ...freshUser,
+                    };
 
-  /**
-   * Requests a password reset link.
-   * @param {string} email
-   */
-  const requestPasswordReset = async email => {
-    setLoading(true);
-    try {
-      return await authService.requestPasswordReset(email);
-    } catch (error) {
-      throw error;
-    } finally {
-      setLoading(false);
-    }
-  };
+                    setUser(updatedUser);
+                    localStorage.setItem("user", JSON.stringify(updatedUser));
+                }
+            } catch (error) {
+                console.error("Failed to refresh user profile:", error);
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            }
+        };
 
-  // Context value with state and methods
-  const value = {
-    user,
-    loading,
-    register,
-    login,
-    logout,
-    requestPasswordReset,
-    isAuthenticated: !!user,
-  };
+        restoreSession();
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    const register = async (userData) => {
+        setLoading(true);
+
+        try {
+            const { user } = await authService.register(userData);
+            return { success: true, user };
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const login = async (credentials) => {
+        setLoading(true);
+
+        try {
+            const { user: loggedInUser } = await authService.login(credentials);
+
+            let freshUser = null;
+
+            try {
+                freshUser = await userService.getProfile();
+            } catch (error) {
+                console.error(
+                    "Could not fetch updated profile after login:",
+                    error,
+                );
+            }
+
+            const completeUser = {
+                ...loggedInUser,
+                ...(freshUser || {}),
+            };
+
+            setUser(completeUser);
+            localStorage.setItem("user", JSON.stringify(completeUser));
+
+            return { success: true };
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const logout = () => {
+        authService.logout();
+        setUser(null);
+        navigate("/auth");
+    };
+
+    /**
+     * Requests a password reset link.
+     * @param {string} email
+     */
+    const requestPasswordReset = async (email) => {
+        setLoading(true);
+
+        try {
+            return await authService.requestPasswordReset(email);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // Keep existing user fields when an API response omits optional fields.
+    const updateUser = (updatedUser) => {
+        const mergedUser = {
+            ...(user || {}),
+            ...(updatedUser || {}),
+        };
+
+        setUser(mergedUser);
+        localStorage.setItem("user", JSON.stringify(mergedUser));
+    };
+
+    const value = {
+        user,
+        loading,
+        register,
+        login,
+        logout,
+        requestPasswordReset,
+        updateUser,
+        isAuthenticated: !!user,
+    };
+
+    return (
+        <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+    );
 }
 
-/**
- * Custom hook to access the authentication context.
- * @throws {Error} If used outside of AuthProvider
- */
 export function useAuth() {
-  const context = useContext(AuthContext);
+    const context = useContext(AuthContext);
 
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+    if (context === undefined) {
+        throw new Error("useAuth must be used within an AuthProvider");
+    }
 
-  return context;
+    return context;
 }
-

@@ -10,7 +10,7 @@ import styles from './Layout.module.css';
  */
 export default function Layout() {
   const location = useLocation();
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
 
   /** Navbar title: keep in sync with routes in `App.jsx`. */
   const getTitle = () => {
@@ -48,6 +48,7 @@ export default function Layout() {
           subtitle={getSubtitle()}
           user={user}
           onLogout={logout}
+          onUserUpdate={updateUser}
         />
         <main className={styles.layout__main}>
           <div className={styles.layout__mainInner}>

@@ -3,11 +3,15 @@ import authRoutes from "./auth/routes/auth.routes.js";
 import questionRoutes from "./question/routes/question.routes.js";
 import answerRoute from "./answer/routes/answer.routes.js";
 import ragRoutes from "./Rag/routes/Rag.routes.js";
+import userRoutes from "./user/routes/user.routes.js";
 
 export const mainRouter = express.Router();
 
 // Authentication routes
 mainRouter.use("/auth", authRoutes);
+
+// User profile routes
+mainRouter.use("/users", userRoutes);
 
 // Question routes
 mainRouter.use("/questions", questionRoutes);
