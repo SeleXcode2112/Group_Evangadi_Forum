@@ -266,6 +266,20 @@ Milestone 2 is the beating heart of the community forum. It provides full thread
 
 ---
 
+## 🌟 Additional Functionality: Like, Edit, Update & Delete
+
+This section documents the forum engagement and content lifecycle features implemented to enable community recognition and secure author management.
+
+### 1. Overview & Architecture
+
+* **Like / Unlike Engagement**: Any authenticated member can express appreciation for questions and answers. Clicking the like button toggles between liked and unliked states in real time, preventing duplicate votes.
+* **Author-Restricted Edit & Update**: Authors retain full control over their contributed questions (title and content) and answers (content), with intuitive inline editing controls.
+* **Author-Restricted Deletion**: Authors can safely delete their questions (with automated database cascade deletion for answers, vector embeddings, and likes) and answers.
+* **Defense-in-Depth Security**: Ownership restrictions are not only reflected in the UI, but strictly validated at the backend controller and service layers. Non-authors attempting modification receive an immediate `HTTP 403 Forbidden` response.
+* **Consistent UI Icons**: Built with lightweight, accessible icons from `lucide-react` (`Heart`, `Pencil`, and `Trash2`).
+
+---
+
 ## 📚 Milestone 3: Knowledge Base (RAG - Retrieval-Augmented Generation)
 
 Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowledge Base**. Students and cohort members can upload technical documentation, lecture slide decks, syllabus PDFs, or official guides, which are automatically parsed, sliced into overlapping semantic chunks, embedded into vector representations, and indexed for semantic search and AI-grounded question answering.
