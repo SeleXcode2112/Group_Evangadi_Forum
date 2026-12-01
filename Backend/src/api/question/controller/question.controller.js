@@ -42,11 +42,12 @@ import {
 // ============================================================================
 export const createQuestionController = async (req, res, next) => {
   try {
-    const { title, content } = req.body;
+    const { title, content, tags } = req.body;
     const result = await createQuestionWithVectorService({
       userId: req.user.id,
       title,
       content,
+      tags,
     });
     res.status(StatusCodes.CREATED).json({
       success: true,
@@ -66,14 +67,11 @@ export const createQuestionController = async (req, res, next) => {
 // ============================================================================
 export const listQuestionsController = async (req, res, next) => {
   try {
-    const { keyword, mine, page, limit } = parseListQuestionsQuery(req.query);
+    const parsedQuery = parseListQuestionsQuery(req.query);
 
     const result = await listQuestionsService({
-      keyword,
-      mine,
+      ...parsedQuery,
       userId: req.user?.id,
-      page,
-      limit,
     });
 
     res.status(StatusCodes.OK).json({

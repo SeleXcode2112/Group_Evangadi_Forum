@@ -55,6 +55,28 @@ export const runSchemaMigrations = async () => {
       );
       console.log('Added reputation column to users table.');
     }
+
+    // 3. Ensure `views` column exists on questions table
+    const [viewCols] = await db.execute(
+      `SHOW COLUMNS FROM questions LIKE 'views'`
+    );
+    if (!viewCols || viewCols.length === 0) {
+      await db.execute(
+        `ALTER TABLE questions ADD COLUMN views INT DEFAULT 0 AFTER content`
+      );
+      console.log('Added views column to questions table.');
+    }
+
+    // 4. Ensure `tags` column exists on questions table
+    const [tagCols] = await db.execute(
+      `SHOW COLUMNS FROM questions LIKE 'tags'`
+    );
+    if (!tagCols || tagCols.length === 0) {
+      await db.execute(
+        `ALTER TABLE questions ADD COLUMN tags VARCHAR(255) DEFAULT '' AFTER content`
+      );
+      console.log('Added tags column to questions table.');
+    }
   } catch (err) {
     console.error('Schema migration check error:', err.message);
   }
