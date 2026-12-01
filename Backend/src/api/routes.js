@@ -5,8 +5,6 @@ import answerRoute from "./answer/routes/answer.routes.js";
 import ragRoutes from "./Rag/routes/Rag.routes.js";
 import userRoutes from "./user/routes/user.routes.js";
 
-import notificationRoutes from "./notification/routes/notification.routes.js";
-
 export const mainRouter = express.Router();
 
 // Authentication routes
@@ -23,9 +21,3 @@ mainRouter.use("/answers", answerRoute);
 
 // Knowledge Base (RAG) routes
 mainRouter.use("/rag", ragRoutes);
-
-
-
-// ===== START by RG: notifications =====
-mainRouter.use("/notifications", notificationRoutes);
-// ===== END by RG: notifications =====

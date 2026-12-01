@@ -3,9 +3,6 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { Search, LogOut, Sparkles, PanelLeftOpen } from "lucide-react";
 import styles from "./Navbar.module.css";
 import ProfileModal from "../ProfileModal/ProfileModal.jsx";
-// ===== START by RG: notifications =====
-import NotificationBell from "../NotificationBell/NotificationBell.jsx";
-// ===== END by RG: notifications =====
 
 /**
  * Top bar: page title, debounced text search → `/dashboard?q=…`, optional AI semantic search.
@@ -124,9 +121,6 @@ export default function Navbar({
             </form>
 
             <div className={styles.navbar__actions}>
-                {/* ===== START by RG: notifications ===== */}
-                {user && <NotificationBell />}
-                {/* ===== END by RG: notifications ===== */}
                 <div className={styles.navbar__user}>
                     <span className={styles["navbar__user-name"]}>
                         {user ? `${user.firstName} ${user.lastName}` : "Guest"}
