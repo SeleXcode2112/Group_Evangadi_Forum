@@ -12,6 +12,11 @@
     min-height: 100vh;
     display: flex;
     flex-direction: column;
+    transition: margin-left 0.25s ease;
+}
+
+.layout__content--expanded {
+    margin-left: 0;
 }
 
 .layout__main {

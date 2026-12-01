@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import Navbar from '../Navbar/Navbar.jsx';
@@ -5,12 +6,15 @@ import Sidebar from '../Sidebar/Sidebar.jsx';
 import styles from './Layout.module.css';
 
 /**
- * Authenticated shell: fixed sidebar + scrollable main column + footer.
+ * Authenticated shell: collapsible sidebar + scrollable main column + footer.
  * Add new `pathname` branches below when you introduce more protected routes.
  */
 export default function Layout() {
   const location = useLocation();
   const { user, logout, updateUser } = useAuth();
+  const [isSidebarVisible, setIsSidebarVisible] = useState(true);
+
+  const toggleSidebar = () => setIsSidebarVisible((prev) => !prev);
 
   /** Navbar title: keep in sync with routes in `App.jsx`. */
   const getTitle = () => {
@@ -43,14 +47,23 @@ export default function Layout() {
 
   return (
     <div className={styles.layout}>
-      <Sidebar />
-      <div className={styles.layout__content}>
+      <Sidebar
+        isSidebarVisible={isSidebarVisible}
+        onToggleSidebar={toggleSidebar}
+      />
+      <div
+        className={`${styles.layout__content} ${
+          !isSidebarVisible ? styles['layout__content--expanded'] : ''
+        }`}
+      >
         <Navbar
           title={getTitle()}
           subtitle={getSubtitle()}
           user={user}
           onLogout={logout}
           onUserUpdate={updateUser}
+          isSidebarVisible={isSidebarVisible}
+          onToggleSidebar={toggleSidebar}
         />
         <main className={styles.layout__main}>
           <div className={styles.layout__mainInner}>

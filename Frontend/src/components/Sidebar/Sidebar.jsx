@@ -1,6 +1,12 @@
 import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { LayoutDashboard, LogOut, MessageSquare, FileText } from "lucide-react";
+import {
+    LayoutDashboard,
+    LogOut,
+    MessageSquare,
+    FileText,
+    PanelLeftClose,
+} from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import evangadiForumLogo from "../../assets/Logo.png";
 import ProfileModal from "../ProfileModal/ProfileModal.jsx";
@@ -15,13 +21,21 @@ const NAV_ITEMS = [
     { icon: FileText, label: "Knowledge Base", path: "/rag-documents" },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({
+    isSidebarVisible = true,
+    onToggleSidebar,
+}) {
     const navigate = useNavigate();
     const { user, logout, updateUser } = useAuth();
     const [profileOpen, setProfileOpen] = useState(false);
 
     return (
-        <aside className={styles.sidebar}>
+        <aside
+            className={`${styles.sidebar} ${
+                !isSidebarVisible ? styles["sidebar--hidden"] : ""
+            }`}
+            aria-hidden={!isSidebarVisible}
+        >
             <div className={styles.sidebar__header}>
                 <div
                     className={styles.sidebar__branding}
@@ -47,6 +61,17 @@ export default function Sidebar() {
                         </p>
                     </div>
                 </div>
+                {onToggleSidebar && (
+                    <button
+                        type="button"
+                        onClick={onToggleSidebar}
+                        className={styles.sidebar__toggleButton}
+                        aria-label="Hide sidebar"
+                        title="Hide sidebar"
+                    >
+                        <PanelLeftClose size={18} />
+                    </button>
+                )}
             </div>
 
             <nav className={styles.sidebar__nav} aria-label="Main navigation">
