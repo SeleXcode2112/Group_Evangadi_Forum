@@ -27,6 +27,7 @@ export default function QuestionForm({
 }) {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [tags, setTags] = useState("");
   const [error, setError] = useState("");
 
   // Validate question title and content.
@@ -58,6 +59,7 @@ export default function QuestionForm({
     return {
       title: title.trim(),
       content: content.trim(),
+      ...(tags.trim() ? { tags: tags.trim() } : {}),
     };
   }
 
@@ -121,6 +123,23 @@ export default function QuestionForm({
           minLength={MIN_CONTENT_LENGTH}
           ariaLabel="Question details"
           placeholder="Include all the information someone would need to answer your question..."
+        />
+      </div>
+
+      {/* Question Tags */}
+      <div className={styles.formField}>
+        <label htmlFor="question-tags">Tags</label>
+
+        <small>
+          Add tags to describe what your question is about (e.g. javascript, react, express, css).
+        </small>
+
+        <input
+          id="question-tags"
+          type="text"
+          value={tags}
+          onChange={(event) => setTags(event.target.value)}
+          placeholder="e.g. javascript, react, webpack-5"
         />
       </div>
 
