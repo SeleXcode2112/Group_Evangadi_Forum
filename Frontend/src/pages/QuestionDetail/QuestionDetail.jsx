@@ -189,6 +189,14 @@ export default function QuestionDetail() {
   // Prevent duplicate reaction requests for the same answer.
   const [reactingAnswerIds, setReactingAnswerIds] = useState({});
 
+  // Follow-up comment drafts, open reply boxes, and inline edit states
+  const [commentDrafts, setCommentDrafts] = useState({});
+  const [openCommentBoxes, setOpenCommentBoxes] = useState({});
+  const [submittingCommentAnswerId, setSubmittingCommentAnswerId] = useState(null);
+  const [editingCommentId, setEditingCommentId] = useState(null);
+  const [editCommentText, setEditCommentText] = useState("");
+  const [isSavingComment, setIsSavingComment] = useState(false);
+
   // ------------------------------------------------------------------------
   // 5. ANSWER FORM STATES
   // ------------------------------------------------------------------------
@@ -856,6 +864,142 @@ export default function QuestionDetail() {
       );
     } finally {
       setTogglingAcceptId(null);
+    }
+  };
+
+  // Toggle visibility of the reply box under an answer
+  const handleToggleCommentBox = (answerId) => {
+    setOpenCommentBoxes((prev) => ({
+      ...prev,
+      [answerId]: !prev[answerId],
+    }));
+  };
+
+  // Update the draft comment text for a specific answer
+  const handleCommentDraftChange = (answerId, text) => {
+    setCommentDrafts((prev) => ({
+      ...prev,
+      [answerId]: text,
+    }));
+  };
+
+  // Submit a new follow-up comment under an answer
+  const handleSubmitComment = async (answerId, event) => {
+    event.preventDefault();
+    const trimmedComment = (commentDrafts[answerId] || "").trim();
+    if (trimmedComment.length < 2) {
+      alert("Comment must be at least 2 characters.");
+      return;
+    }
+
+    try {
+      setSubmittingCommentAnswerId(answerId);
+      const response = await questionService.createAnswerComment(answerId, {
+        content: trimmedComment,
+      });
+      const createdComment = response?.data || response;
+
+      // Append the saved comment into the matching answer's list
+      setAnswers((prev) =>
+        prev.map((ans) =>
+          getAnswerId(ans) === answerId
+            ? { ...ans, comments: [...(ans.comments || []), createdComment] }
+            : ans,
+        ),
+      );
+
+      // Clear draft and collapse the reply input
+      setCommentDrafts((prev) => ({ ...prev, [answerId]: "" }));
+      setOpenCommentBoxes((prev) => ({ ...prev, [answerId]: false }));
+    } catch (err) {
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to post comment.",
+      );
+    } finally {
+      setSubmittingCommentAnswerId(null);
+    }
+  };
+
+  // Begin editing an existing comment
+  const handleStartEditComment = (comment) => {
+    setEditingCommentId(comment.id);
+    setEditCommentText(comment.content || "");
+  };
+
+  // Cancel editing a comment
+  const handleCancelEditComment = () => {
+    setEditingCommentId(null);
+    setEditCommentText("");
+  };
+
+  // Save updated text for a follow-up comment
+  const handleSaveCommentEdit = async (answerId, commentId) => {
+    const trimmedComment = editCommentText.trim();
+    if (trimmedComment.length < 2) {
+      alert("Comment must be at least 2 characters.");
+      return;
+    }
+
+    try {
+      setIsSavingComment(true);
+      await questionService.updateAnswerComment(commentId, {
+        content: trimmedComment,
+      });
+
+      // Update the comment text in local state
+      setAnswers((prev) =>
+        prev.map((ans) =>
+          getAnswerId(ans) === answerId
+            ? {
+                ...ans,
+                comments: (ans.comments || []).map((c) =>
+                  c.id === commentId ? { ...c, content: trimmedComment } : c,
+                ),
+              }
+            : ans,
+        ),
+      );
+
+      handleCancelEditComment();
+    } catch (err) {
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to update comment.",
+      );
+    } finally {
+      setIsSavingComment(false);
+    }
+  };
+
+  // Delete a follow-up comment after confirmation
+  const handleDeleteComment = async (answerId, commentId) => {
+    if (!window.confirm("Delete this comment?")) return;
+
+    try {
+      await questionService.deleteAnswerComment(commentId);
+
+      // Remove the deleted comment from local state
+      setAnswers((prev) =>
+        prev.map((ans) =>
+          getAnswerId(ans) === answerId
+            ? {
+                ...ans,
+                comments: (ans.comments || []).filter(
+                  (c) => c.id !== commentId,
+                ),
+              }
+            : ans,
+        ),
+      );
+    } catch (err) {
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to delete comment.",
+      );
     }
   };
 
@@ -1699,6 +1843,165 @@ export default function QuestionDetail() {
                     <RichTextContent content={item.content} />
                   </div>
                 )}
+
+                {/* Follow-up comments and inline reply section */}
+                <div className={styles["comments-section"]}>
+                  {Array.isArray(item.comments) && item.comments.length > 0 && (
+                    <div className={styles["comments-list"]}>
+                      {item.comments.map((comment) => {
+                        const isCommentAuthor = isAuthoredByUser(comment, user);
+                        const isQuestionOwnerComment =
+                          question?.author?.id != null &&
+                          String(comment.author?.id) ===
+                            String(question.author.id);
+                        const isEditingThisComment =
+                          editingCommentId === comment.id;
+
+                        return (
+                          <div
+                            key={comment.id}
+                            className={styles["comment-item"]}
+                          >
+                            {isEditingThisComment ? (
+                              <div className={styles["comment-edit-box"]}>
+                                <input
+                                  type="text"
+                                  value={editCommentText}
+                                  onChange={(e) =>
+                                    setEditCommentText(e.target.value)
+                                  }
+                                  className={styles["comment-input"]}
+                                  maxLength={1000}
+                                />
+                                <div className={styles["comment-edit-actions"]}>
+                                  <button
+                                    type="button"
+                                    onClick={handleCancelEditComment}
+                                    disabled={isSavingComment}
+                                    className={styles["comment-cancel-btn"]}
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleSaveCommentEdit(
+                                        answerId,
+                                        comment.id,
+                                      )
+                                    }
+                                    disabled={isSavingComment}
+                                    className={styles["comment-save-btn"]}
+                                  >
+                                    {isSavingComment ? "Saving..." : "Save"}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <>
+                                <div className={styles["comment-body"]}>
+                                  <span className={styles["comment-text"]}>
+                                    {comment.content}
+                                  </span>
+                                  <span className={styles["comment-meta"]}>
+                                    {" — "}
+                                    <strong>
+                                      {getAuthorName(comment.author)}
+                                    </strong>
+                                    {isQuestionOwnerComment && (
+                                      <span
+                                        className={
+                                          styles["comment-author-tag"]
+                                        }
+                                      >
+                                        Author
+                                      </span>
+                                    )}{" "}
+                                    <span className={styles["comment-time"]}>
+                                      {timeAgo(comment.createdAt)}
+                                    </span>
+                                  </span>
+                                </div>
+
+                                {isCommentAuthor && (
+                                  <div className={styles["comment-actions"]}>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleStartEditComment(comment)
+                                      }
+                                      className={styles["comment-action-btn"]}
+                                      title="Edit comment"
+                                    >
+                                      <Pencil size={12} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleDeleteComment(
+                                          answerId,
+                                          comment.id,
+                                        )
+                                      }
+                                      className={`${styles["comment-action-btn"]} ${styles["comment-delete-btn"]}`}
+                                      title="Delete comment"
+                                    >
+                                      <Trash2 size={12} />
+                                    </button>
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {openCommentBoxes[answerId] ? (
+                    <form
+                      onSubmit={(e) => handleSubmitComment(answerId, e)}
+                      className={styles["comment-form"]}
+                    >
+                      <input
+                        type="text"
+                        value={commentDrafts[answerId] || ""}
+                        onChange={(e) =>
+                          handleCommentDraftChange(answerId, e.target.value)
+                        }
+                        placeholder="Ask a follow-up or add clarification..."
+                        className={styles["comment-input"]}
+                        maxLength={1000}
+                        autoFocus
+                      />
+                      <button
+                        type="submit"
+                        disabled={submittingCommentAnswerId === answerId}
+                        className={styles["comment-submit-btn"]}
+                      >
+                        {submittingCommentAnswerId === answerId
+                          ? "Posting..."
+                          : "Post"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleCommentBox(answerId)}
+                        className={styles["comment-cancel-btn"]}
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleCommentBox(answerId)}
+                      className={styles["comment-trigger-btn"]}
+                    >
+                      <MessageCircle size={13} />
+                      <span>Add a follow-up comment</span>
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })

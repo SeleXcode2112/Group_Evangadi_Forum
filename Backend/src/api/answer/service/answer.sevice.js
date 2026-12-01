@@ -451,3 +451,155 @@ export const toggleAcceptedAnswerService = async ({ answerId, userId }) => {
     };
   }
 };
+
+// Ensure the answer_comments table exists before querying
+export const ensureAnswerCommentsTable = async () => {
+  await safeExecute(
+    `CREATE TABLE IF NOT EXISTS answer_comments (
+      comment_id INT AUTO_INCREMENT PRIMARY KEY,
+      answer_id INT NOT NULL,
+      user_id INT NOT NULL,
+      content TEXT NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      FOREIGN KEY (answer_id) REFERENCES answers(answer_id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+      INDEX idx_answer_comments_answer_id (answer_id),
+      INDEX idx_answer_comments_user_id (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    []
+  );
+};
+
+// Create a follow-up comment under an existing answer (allowed for any user, including question author)
+export const createAnswerCommentService = async ({ answerId, userId, content }) => {
+  await ensureAnswerCommentsTable();
+
+  // Verify the parent answer exists and fetch question metadata for notifications
+  const parentAnswerRows = await safeExecute(
+    `SELECT a.answer_id, a.user_id AS answer_author_id, q.question_hash, q.title
+     FROM answers a
+     JOIN questions q ON q.question_id = a.question_id
+     WHERE a.answer_id = ?
+     LIMIT 1`,
+    [Number(answerId)]
+  );
+
+  if (!parentAnswerRows || parentAnswerRows.length === 0) {
+    throw new NotFoundError("Answer not found.");
+  }
+
+  const parentAnswer = parentAnswerRows[0];
+
+  // Insert the new follow-up comment
+  const insertResult = await safeExecute(
+    `INSERT INTO answer_comments (answer_id, user_id, content) VALUES (?, ?, ?)`,
+    [Number(answerId), Number(userId), content]
+  );
+
+  const createdCommentId = insertResult.insertId;
+
+  // Fetch the created comment along with commenter profile details
+  const commentRows = await safeExecute(
+    `SELECT
+       c.comment_id AS id,
+       c.answer_id AS answerId,
+       c.content,
+       c.created_at AS createdAt,
+       c.updated_at AS updatedAt,
+       u.user_id AS userId,
+       u.first_name AS firstName,
+       u.last_name AS lastName,
+       u.avatar AS avatar
+     FROM answer_comments c
+     JOIN users u ON u.user_id = c.user_id
+     WHERE c.comment_id = ?
+     LIMIT 1`,
+    [createdCommentId]
+  );
+
+  const savedComment = commentRows[0];
+
+  // Notify the answer author if someone else replied to their answer
+  if (Number(parentAnswer.answer_author_id) !== Number(userId)) {
+    const commenterName = savedComment.firstName || "Someone";
+    const noticeMessage = `${commenterName} replied to your answer on: ${parentAnswer.title}`.slice(0, 255);
+    safeExecute(
+      `INSERT INTO notifications (user_id, message, question_hash) VALUES (?, ?, ?)`,
+      [parentAnswer.answer_author_id, noticeMessage, parentAnswer.question_hash]
+    ).catch(() => {});
+  }
+
+  return {
+    id: savedComment.id,
+    answerId: savedComment.answerId,
+    content: savedComment.content,
+    createdAt: savedComment.createdAt,
+    updatedAt: savedComment.updatedAt,
+    author: {
+      id: savedComment.userId,
+      firstName: savedComment.firstName,
+      lastName: savedComment.lastName,
+      avatar: savedComment.avatar,
+    },
+  };
+};
+
+// Update an existing follow-up comment (comment author only)
+export const updateAnswerCommentService = async ({ commentId, userId, content }) => {
+  await ensureAnswerCommentsTable();
+
+  const existingRows = await safeExecute(
+    `SELECT comment_id, user_id FROM answer_comments WHERE comment_id = ? LIMIT 1`,
+    [Number(commentId)]
+  );
+
+  if (!existingRows || existingRows.length === 0) {
+    throw new NotFoundError("Comment not found.");
+  }
+
+  // Enforce author-only edit permission
+  if (Number(existingRows[0].user_id) !== Number(userId)) {
+    throw new ForbiddenError("You can only edit your own comments.");
+  }
+
+  await safeExecute(
+    `UPDATE answer_comments SET content = ? WHERE comment_id = ? AND user_id = ?`,
+    [content, Number(commentId), Number(userId)]
+  );
+
+  return {
+    id: Number(commentId),
+    content,
+    updatedAt: new Date().toISOString(),
+  };
+};
+
+// Delete an existing follow-up comment (comment author only)
+export const deleteAnswerCommentService = async ({ commentId, userId }) => {
+  await ensureAnswerCommentsTable();
+
+  const existingRows = await safeExecute(
+    `SELECT comment_id, user_id FROM answer_comments WHERE comment_id = ? LIMIT 1`,
+    [Number(commentId)]
+  );
+
+  if (!existingRows || existingRows.length === 0) {
+    throw new NotFoundError("Comment not found.");
+  }
+
+  // Enforce author-only delete permission
+  if (Number(existingRows[0].user_id) !== Number(userId)) {
+    throw new ForbiddenError("You can only delete your own comments.");
+  }
+
+  await safeExecute(
+    `DELETE FROM answer_comments WHERE comment_id = ? AND user_id = ?`,
+    [Number(commentId), Number(userId)]
+  );
+
+  return {
+    deleted: true,
+    commentId: Number(commentId),
+  };
+};

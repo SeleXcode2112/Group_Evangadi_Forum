@@ -56,3 +56,55 @@ export const updateAnswerValidation = [
 ];
 
 export const answerIdParamValidation = deleteAnswerValidation;
+
+// Validate creating a follow-up comment under an answer
+export const createAnswerCommentValidation = [
+  param("answerId")
+    .notEmpty()
+    .withMessage("Answer ID is required")
+    .bail()
+    .isInt({ min: 1 })
+    .withMessage("Answer ID must be a positive integer")
+    .toInt(),
+  body("content")
+    .notEmpty()
+    .withMessage("Comment content is required")
+    .isString()
+    .withMessage("Comment content must be a string")
+    .trim()
+    .isLength({ min: 2, max: 1000 })
+    .withMessage("Comment must be between 2 and 1000 characters"),
+  validationErrorHandler,
+];
+
+// Validate :commentId route parameter
+export const commentIdParamValidation = [
+  param("commentId")
+    .notEmpty()
+    .withMessage("Comment ID is required")
+    .bail()
+    .isInt({ min: 1 })
+    .withMessage("Comment ID must be a positive integer")
+    .toInt(),
+  validationErrorHandler,
+];
+
+// Validate updating an existing follow-up comment
+export const updateAnswerCommentValidation = [
+  param("commentId")
+    .notEmpty()
+    .withMessage("Comment ID is required")
+    .bail()
+    .isInt({ min: 1 })
+    .withMessage("Comment ID must be a positive integer")
+    .toInt(),
+  body("content")
+    .notEmpty()
+    .withMessage("Comment content is required")
+    .isString()
+    .withMessage("Comment content must be a string")
+    .trim()
+    .isLength({ min: 2, max: 1000 })
+    .withMessage("Comment must be between 2 and 1000 characters"),
+  validationErrorHandler,
+];

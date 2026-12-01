@@ -7,12 +7,18 @@ import {
   toggleAnswerDislikeController,
   getAnswerLikeStatusController,
   toggleAcceptedAnswerController,
+  createAnswerCommentController,
+  updateAnswerCommentController,
+  deleteAnswerCommentController,
 } from "../controller/answer.controller.js";
 import {
   createAnswerValidation,
   deleteAnswerValidation,
   updateAnswerValidation,
   answerIdParamValidation,
+  createAnswerCommentValidation,
+  commentIdParamValidation,
+  updateAnswerCommentValidation,
 } from "../validation/answer.validation.js";
 import { authenticateUser } from "../../../middleware/authentication.js";
 
@@ -28,6 +34,30 @@ router.post(
   authenticateUser,
   createAnswerValidation,
   createAnswerController,
+);
+
+// Update a follow-up comment by commentId (placed before /:answerId routes)
+router.put(
+  "/comments/:commentId",
+  authenticateUser,
+  updateAnswerCommentValidation,
+  updateAnswerCommentController,
+);
+
+// Delete a follow-up comment by commentId (placed before /:answerId routes)
+router.delete(
+  "/comments/:commentId",
+  authenticateUser,
+  commentIdParamValidation,
+  deleteAnswerCommentController,
+);
+
+// Post a follow-up comment under a specific answer
+router.post(
+  "/:answerId/comments",
+  authenticateUser,
+  createAnswerCommentValidation,
+  createAnswerCommentController,
 );
 
 /**

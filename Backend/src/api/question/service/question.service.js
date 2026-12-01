@@ -13,7 +13,10 @@ import {
     storeQuestionVector,
 } from "./vector.service.js";
 import { LIST_QUESTIONS_MAX_LIMIT } from "../validations/question.validation.js";
-import { ensureAnswerReactionsTable } from "../../answer/service/answer.sevice.js";
+import {
+    ensureAnswerReactionsTable,
+    ensureAnswerCommentsTable,
+} from "../../answer/service/answer.sevice.js";
 
 /**
  * ============================================================================
@@ -449,7 +452,9 @@ export const getQuestionsService = listQuestionsService;
 // Cache flag so ensureAnswerReactionsTable() runs only once per server
 // process, not on every request. If it fails every call it throws and shows
 // "Failed to load question" even when the question exists.
+// Cache flags so table existence checks run once per server process
 let _answerReactionsTableReady = false;
+let _answerCommentsTableReady = false;
 
 export const getSingleQuestionService = async (paramInput) => {
   const questionHash =
@@ -495,10 +500,14 @@ export const getSingleQuestionService = async (paramInput) => {
   const question = questionRows[0];
   const questionId = question.id;
 
-  // Ensure the reactions table exists — cached so this only hits the DB once.
+  // Ensure reactions and comments tables exist (cached once per process)
   if (!_answerReactionsTableReady) {
     await ensureAnswerReactionsTable();
     _answerReactionsTableReady = true;
+  }
+  if (!_answerCommentsTableReady) {
+    await ensureAnswerCommentsTable();
+    _answerCommentsTableReady = true;
   }
 
   // 2. Fetch associated community answers ordered by accepted solution first, then newest, with like/dislike counts
@@ -529,6 +538,50 @@ export const getSingleQuestionService = async (paramInput) => {
 
   const answers = await safeExecute(answersSql, [userId, userId, questionId]);
 
+  // 3. Batch-fetch follow-up comments for all answers in this question
+  const commentsByAnswerId = {};
+  if (answers.length > 0) {
+    const answerIds = answers.map((ans) => ans.id);
+    const idPlaceholders = answerIds.map(() => "?").join(", ");
+    const commentRows = await safeExecute(
+      `SELECT
+         c.comment_id AS id,
+         c.answer_id AS answerId,
+         c.content,
+         c.created_at AS createdAt,
+         c.updated_at AS updatedAt,
+         cu.user_id AS userId,
+         cu.first_name AS firstName,
+         cu.last_name AS lastName,
+         cu.avatar AS avatar
+       FROM answer_comments c
+       JOIN users cu ON cu.user_id = c.user_id
+       WHERE c.answer_id IN (${idPlaceholders})
+       ORDER BY c.created_at ASC`,
+      answerIds
+    );
+
+    // Group comments under their parent answer ID
+    for (const row of commentRows) {
+      if (!commentsByAnswerId[row.answerId]) {
+        commentsByAnswerId[row.answerId] = [];
+      }
+      commentsByAnswerId[row.answerId].push({
+        id: row.id,
+        answerId: row.answerId,
+        content: row.content,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        author: {
+          id: row.userId,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          avatar: row.avatar,
+        },
+      });
+    }
+  }
+
   return {
     question: {
       id: question.id,
@@ -555,6 +608,7 @@ export const getSingleQuestionService = async (paramInput) => {
       dislikesCount: Number(answer.dislikesCount || 0),
       userLiked: Boolean(answer.userLiked),
       userDisliked: Boolean(answer.userDisliked),
+      comments: commentsByAnswerId[answer.id] || [],
       author: {
         id: answer.userId,
         firstName: answer.firstName,

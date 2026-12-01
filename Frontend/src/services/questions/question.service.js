@@ -158,6 +158,8 @@ function normalizeAnswer(ans = {}) {
         dislikesCount: Number(ans.dislikesCount ?? 0),
         userLiked: Boolean(ans.userLiked),
         userDisliked: Boolean(ans.userDisliked),
+        // Preserve follow-up comments attached to this answer
+        comments: Array.isArray(ans.comments) ? ans.comments : [],
 
         author: {
             id:
@@ -461,6 +463,28 @@ export const questionService = {
      */
     async toggleAcceptedAnswer(answerId) {
         const response = await apiClient.post(`/api/answers/${answerId}/accept`);
+        return response.data;
+    },
+
+    // Create a follow-up comment under an answer
+    async createAnswerComment(answerId, { content }) {
+        const response = await apiClient.post(`/api/answers/${answerId}/comments`, {
+            content,
+        });
+        return response.data;
+    },
+
+    // Update a follow-up comment (comment author only)
+    async updateAnswerComment(commentId, { content }) {
+        const response = await apiClient.put(`/api/answers/comments/${commentId}`, {
+            content,
+        });
+        return response.data;
+    },
+
+    // Delete a follow-up comment (comment author only)
+    async deleteAnswerComment(commentId) {
+        const response = await apiClient.delete(`/api/answers/comments/${commentId}`);
         return response.data;
     },
 };
