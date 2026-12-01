@@ -3,7 +3,7 @@
  * Supports keyword and AI semantic search, StackOverflow-style filters, and sorting.
  */
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   SquarePen,
@@ -83,6 +83,7 @@ export default function Dashboard() {
   const urlTag = searchParams.get("tag")?.trim() || "";
   const urlNoAnswers = searchParams.get("noAnswers") === "true";
   const urlNoAccepted = searchParams.get("noAcceptedAnswers") === "true";
+  const urlHasBounty = searchParams.get("hasBounty") === "true";
   const urlDaysOld = searchParams.get("daysOld")?.trim() || "";
 
   // State management
@@ -99,19 +100,20 @@ export default function Dashboard() {
   // StackOverflow UI state
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isMoreDropdownOpen, setIsMoreDropdownOpen] = useState(false);
+  const moreMenuRef = useRef(null);
 
   // Filter panel state
   const [filterNoAnswers, setFilterNoAnswers] = useState(urlNoAnswers);
   const [filterNoAccepted, setFilterNoAccepted] = useState(urlNoAccepted);
   const [filterNoStaging, setFilterNoStaging] = useState(false);
-  const [filterHasBounty, setFilterHasBounty] = useState(urlTab === "bountied");
+  const [filterHasBounty, setFilterHasBounty] = useState(
+    urlHasBounty || urlTab === "bountied",
+  );
   const [filterDaysOld, setFilterDaysOld] = useState(urlDaysOld);
   const [filterSortBy, setFilterSortBy] = useState(
     urlSortBy || (urlTab === "active" ? "active" : "newest"),
   );
-  const [filterTagMode, setFilterTagMode] = useState(
-    urlTag ? "specified" : "specified",
-  );
+  const [filterTagMode, setFilterTagMode] = useState("specified");
   const [filterTagInput, setFilterTagInput] = useState(urlTag);
 
   // Pagination state
@@ -132,6 +134,48 @@ export default function Dashboard() {
   const welcomeLine = firstName
     ? `Good to see you, ${firstName}.`
     : "Welcome to the forum.";
+
+  // Close "More" dropdown when clicking outside or pressing Escape
+  useEffect(() => {
+    if (!isMoreDropdownOpen) return;
+
+    const handleClickOutside = (event) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target)) {
+        setIsMoreDropdownOpen(false);
+      }
+    };
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setIsMoreDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isMoreDropdownOpen]);
+
+  // Synchronize filter state with URL parameters
+  useEffect(() => {
+    setFilterNoAnswers(urlNoAnswers);
+    setFilterNoAccepted(urlNoAccepted);
+    setFilterHasBounty(urlHasBounty || urlTab === "bountied");
+    setFilterDaysOld(urlDaysOld);
+    setFilterSortBy(urlSortBy || urlTab || "newest");
+    setFilterTagInput(urlTag);
+  }, [
+    urlNoAnswers,
+    urlNoAccepted,
+    urlHasBounty,
+    urlTab,
+    urlDaysOld,
+    urlSortBy,
+    urlTag,
+  ]);
 
   // Synchronize search state with URL parameters
   useEffect(() => {
@@ -180,6 +224,7 @@ export default function Dashboard() {
               urlTag ||
               urlNoAnswers ||
               urlNoAccepted ||
+              urlHasBounty ||
               urlDaysOld,
           );
 
@@ -193,6 +238,7 @@ export default function Dashboard() {
               tag: urlTag,
               noAnswers: urlNoAnswers,
               noAcceptedAnswers: urlNoAccepted,
+              hasBounty: urlHasBounty,
               daysOld: urlDaysOld,
             });
           }
@@ -208,7 +254,15 @@ export default function Dashboard() {
         setIsLoading(false);
       }
     },
-    [urlSortBy, urlTab, urlTag, urlNoAnswers, urlNoAccepted, urlDaysOld],
+    [
+      urlSortBy,
+      urlTab,
+      urlTag,
+      urlNoAnswers,
+      urlNoAccepted,
+      urlHasBounty,
+      urlDaysOld,
+    ],
   );
 
   // Fetch questions when URL search parameters change
@@ -260,12 +314,20 @@ export default function Dashboard() {
     next.set("tab", tabKey);
     next.delete("q");
     next.delete("semantic");
+    next.delete("noAnswers");
+    next.delete("noAcceptedAnswers");
+    next.delete("hasBounty");
+    next.delete("daysOld");
+
     if (tabKey === "active") {
       next.set("sortBy", "active");
     } else if (tabKey === "newest") {
       next.set("sortBy", "newest");
     } else {
       next.set("sortBy", tabKey);
+      if (tabKey === "bountied") {
+        next.set("hasBounty", "true");
+      }
     }
     setSearchParams(next);
   };
@@ -279,11 +341,18 @@ export default function Dashboard() {
     if (filterNoAccepted) next.set("noAcceptedAnswers", "true");
     else next.delete("noAcceptedAnswers");
 
+    if (filterHasBounty) next.set("hasBounty", "true");
+    else next.delete("hasBounty");
+
     if (filterDaysOld) next.set("daysOld", filterDaysOld);
     else next.delete("daysOld");
 
-    if (filterSortBy) next.set("sortBy", filterSortBy);
-    else next.delete("sortBy");
+    if (filterSortBy) {
+      next.set("sortBy", filterSortBy);
+      next.set("tab", filterSortBy);
+    } else {
+      next.delete("sortBy");
+    }
 
     if (filterTagMode === "specified" && filterTagInput.trim()) {
       next.set("tag", filterTagInput.trim());
@@ -293,6 +362,13 @@ export default function Dashboard() {
 
     setSearchParams(next);
     setIsFilterOpen(false);
+  };
+
+  // Clear all active filters and tabs
+  const clearAllFilters = () => {
+    setSearchParams({});
+    setIsFilterOpen(false);
+    setIsMoreDropdownOpen(false);
   };
 
   // Tag click helper
@@ -334,17 +410,37 @@ export default function Dashboard() {
     urlKeyword || (searchQuery && searchMode === "keyword"),
   );
 
+  const hasAnyActiveFilter = Boolean(
+    urlTag ||
+      urlNoAnswers ||
+      urlNoAccepted ||
+      urlHasBounty ||
+      urlDaysOld ||
+      (urlTab && urlTab !== "newest") ||
+      (urlSortBy && urlSortBy !== "newest"),
+  );
+
   const feedModeBadge = isSemanticActive
     ? "AI SEMANTIC SEARCH"
     : isKeywordActive
       ? "KEYWORD SEARCH"
-      : "NEWEST THREADS";
+      : urlTab !== "newest"
+        ? urlTab.toUpperCase()
+        : urlTag
+          ? `TAG: ${urlTag.toUpperCase()}`
+          : "NEWEST THREADS";
 
   const emptyMessage = isSemanticActive
     ? `No semantic matches found for "${urlSemantic || searchQuery}".`
     : isKeywordActive
       ? `No questions matched "${urlKeyword || searchQuery}".`
-      : "No questions found. Be the first to ask!";
+      : urlTab === "bountied" || urlHasBounty
+        ? "No bountied questions found right now."
+        : urlTag
+          ? `No questions found with tag "${urlTag}".`
+          : hasAnyActiveFilter
+            ? "No questions found matching these filters."
+            : "No questions found. Be the first to ask!";
 
   // Dynamic header title matching StackOverflow tabs
   const getHeaderTitle = () => {
@@ -377,7 +473,7 @@ export default function Dashboard() {
   };
 
   const moreOptions = [
-    { key: "bountied", label: "Bountied", badge: "1" },
+    { key: "bountied", label: "Bountied" },
     { key: "unanswered", label: "Unanswered" },
     { key: "frequent", label: "Frequent" },
     { key: "score", label: "Score" },
@@ -386,7 +482,8 @@ export default function Dashboard() {
     { key: "month", label: "Month" },
   ];
 
-  const isMoreTabActive = moreOptions.some((opt) => opt.key === urlTab);
+  const activeMoreOption = moreOptions.find((opt) => opt.key === urlTab);
+  const isMoreTabActive = Boolean(activeMoreOption);
 
   return (
     <div className={styles.dashboard}>
@@ -516,22 +613,26 @@ export default function Dashboard() {
                 Active
               </button>
 
-              <div className={styles.moreDropdownContainer}>
+              <div className={styles.moreDropdownContainer} ref={moreMenuRef}>
                 <button
                   type="button"
-                  className={`${styles.soTab} ${isMoreTabActive ? styles.soTabActive : ""}`}
-                  onClick={() => setIsMoreDropdownOpen(!isMoreDropdownOpen)}
+                  aria-haspopup="menu"
+                  aria-expanded={isMoreDropdownOpen}
+                  className={`${styles.soTab} ${styles.moreTabButton} ${isMoreTabActive ? styles.soTabActive : ""}`}
+                  onClick={() => setIsMoreDropdownOpen((prev) => !prev)}
                 >
-                  More <ChevronDown size={14} />
+                  {activeMoreOption ? activeMoreOption.label : "More"}{" "}
+                  <ChevronDown size={14} />
                 </button>
 
                 {isMoreDropdownOpen && (
-                  <div className={styles.moreDropdownMenu}>
+                  <div className={styles.moreDropdownMenu} role="menu">
                     {moreOptions.map((opt) => (
                       <button
                         key={opt.key}
                         type="button"
-                        className={styles.moreDropdownItem}
+                        role="menuitem"
+                        className={`${styles.moreDropdownItem} ${urlTab === opt.key ? styles.moreDropdownItemActive : ""}`}
                         onClick={() => {
                           handleTabChange(opt.key);
                           setIsMoreDropdownOpen(false);
@@ -698,18 +799,22 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* Existing Mode Badge */}
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginBottom: "12px",
-          }}
-        >
-          <span style={{ fontSize: "13px", color: "#6a737c" }}>
-            Discussion feed: your threads use a blue indicator.
-          </span>
+        {/* Existing Mode Badge & Active Filter Clear */}
+        <div className={styles.feedNoticeRow}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+            <span style={{ fontSize: "13px", color: "#6a737c" }}>
+              Discussion feed: your threads use a blue indicator.
+            </span>
+            {hasAnyActiveFilter && (
+              <button
+                type="button"
+                className={styles.clearFiltersButton}
+                onClick={clearAllFilters}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
           <span className={styles.feedBadge}>{feedModeBadge}</span>
         </div>
 

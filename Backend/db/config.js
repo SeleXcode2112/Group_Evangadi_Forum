@@ -77,6 +77,17 @@ export const runSchemaMigrations = async () => {
       );
       console.log('Added tags column to questions table.');
     }
+
+    // 5. Ensure `bounty` column exists on questions table
+    const [bountyCols] = await db.execute(
+      `SHOW COLUMNS FROM questions LIKE 'bounty'`
+    );
+    if (!bountyCols || bountyCols.length === 0) {
+      await db.execute(
+        `ALTER TABLE questions ADD COLUMN bounty INT DEFAULT 0 AFTER views`
+      );
+      console.log('Added bounty column to questions table.');
+    }
   } catch (err) {
     console.error('Schema migration check error:', err.message);
   }
