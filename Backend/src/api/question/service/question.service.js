@@ -153,6 +153,7 @@ export const parseListQuestionsQuery = (rawQuery = {}) => {
     const noAnswers = rawQuery.noAnswers === "true" || rawQuery.noAnswers === true;
     const noAcceptedAnswers =
         rawQuery.noAcceptedAnswers === "true" || rawQuery.noAcceptedAnswers === true;
+    const hasBounty = rawQuery.hasBounty === "true" || rawQuery.hasBounty === true;
     const daysOld = Number.parseInt(rawQuery.daysOld, 10);
     const tag = typeof rawQuery.tag === "string" ? rawQuery.tag.trim() : "";
 
@@ -165,6 +166,7 @@ export const parseListQuestionsQuery = (rawQuery = {}) => {
         sortBy,
         noAnswers,
         noAcceptedAnswers,
+        hasBounty,
         daysOld: Number.isInteger(daysOld) && daysOld > 0 ? daysOld : null,
         tag,
         page: Number.isInteger(page) && page > 0 ? page : 1,
@@ -185,6 +187,7 @@ export const buildListQuestionsQuery = ({
     sortBy = "newest",
     noAnswers = false,
     noAcceptedAnswers = false,
+    hasBounty = false,
     daysOld = null,
     tag = "",
     page = 1,
@@ -220,6 +223,10 @@ export const buildListQuestionsQuery = ({
         conditions.push(
             "NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.question_id AND a.is_accepted = 1)",
         );
+    }
+
+    if (hasBounty || sortBy === "bountied" || sortBy === "bounty_ending") {
+        conditions.push("COALESCE(q.bounty, 0) > 0");
     }
 
     if (daysOld && Number.isInteger(daysOld) && daysOld > 0) {
@@ -384,6 +391,12 @@ export const listQuestionsService = async ({
     keyword = "",
     mine = false,
     userId,
+    sortBy = "newest",
+    noAnswers = false,
+    noAcceptedAnswers = false,
+    hasBounty = false,
+    daysOld = null,
+    tag = "",
     page = 1,
     limit = LIST_QUESTIONS_DEFAULT_LIMIT,
 }) => {
@@ -391,6 +404,12 @@ export const listQuestionsService = async ({
         keyword,
         mine,
         userId,
+        sortBy,
+        noAnswers,
+        noAcceptedAnswers,
+        hasBounty,
+        daysOld,
+        tag,
         page,
         limit,
     });
@@ -415,7 +434,7 @@ export const listQuestionsService = async ({
         meta: {
             limit,
             total,
-            sortBy: "newest",
+            sortBy,
             sortOrder: "desc",
         },
     };

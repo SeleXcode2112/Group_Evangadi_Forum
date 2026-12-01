@@ -208,6 +208,10 @@ export const listQuestionsValidation = [
         .optional()
         .isIn(["true", "false", true, false]),
 
+    query("hasBounty")
+        .optional()
+        .isIn(["true", "false", true, false]),
+
     query("daysOld")
         .optional(),
 

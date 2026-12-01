@@ -59,7 +59,7 @@ export default function QuestionForm({
     return {
       title: title.trim(),
       content: content.trim(),
-      tags: tags.trim(),
+      ...(tags.trim() ? { tags: tags.trim() } : {}),
     };
   }
 

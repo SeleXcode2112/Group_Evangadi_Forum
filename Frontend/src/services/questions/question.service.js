@@ -201,6 +201,7 @@ export const questionService = {
             tab,
             noAnswers,
             noAcceptedAnswers,
+            hasBounty,
             daysOld,
             tag,
         } = filters;
@@ -236,6 +237,10 @@ export const questionService = {
 
         if (noAcceptedAnswers !== undefined) {
             params.noAcceptedAnswers = noAcceptedAnswers;
+        }
+
+        if (hasBounty !== undefined) {
+            params.hasBounty = hasBounty;
         }
 
         if (daysOld !== undefined && daysOld !== null && daysOld !== "") {
