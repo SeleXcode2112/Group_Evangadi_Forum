@@ -58,8 +58,10 @@
   transition: background-color 0.15s ease;
 }
 
-.browseBtn:hover {
+.browseBtn:hover,
+.browseBtn:focus-visible {
   background-color: var(--primary-hover, #ea580c);
+  color: #ffffff;
 }
 
 .searchWrap {
@@ -256,6 +258,8 @@
   text-decoration: none;
 }
 
-.emptyAction:hover {
+.emptyAction:hover,
+.emptyAction:focus-visible {
   background-color: var(--primary-hover, #ea580c);
+  color: #ffffff;
 }
