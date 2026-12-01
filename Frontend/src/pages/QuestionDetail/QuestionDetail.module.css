@@ -211,6 +211,17 @@
     color: #0f172a;
 }
 
+.pill-btn-saved {
+    background: #fff7ed;
+    border-color: #fdba74;
+    color: #ea580c;
+}
+
+.pill-btn-saved:hover {
+    background: #ffedd5;
+    color: #c2410c;
+}
+
 .question-actions {
     display: flex;
     align-items: center;

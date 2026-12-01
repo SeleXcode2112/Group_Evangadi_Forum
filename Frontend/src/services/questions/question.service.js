@@ -104,6 +104,9 @@ export function normalizeQuestion(raw = {}) {
         hasAcceptedAnswer: Boolean(
             raw.hasAcceptedAnswer ?? raw.has_accepted_answer,
         ),
+        // Bookmark state and saved timestamp for study library
+        isBookmarked: Boolean(raw.isBookmarked ?? raw.is_bookmarked),
+        savedAt: raw.savedAt ?? raw.saved_at ?? null,
         tags,
 
         score: raw.score !== undefined ? Number(raw.score) : null,
@@ -486,6 +489,18 @@ export const questionService = {
     async deleteAnswerComment(commentId) {
         const response = await apiClient.delete(`/api/answers/comments/${commentId}`);
         return response.data;
+    },
+
+    // Toggle bookmark on a question for personal study library
+    async toggleBookmark(questionHash) {
+        const response = await apiClient.post(`/api/questions/${questionHash}/bookmark`);
+        return response.data;
+    },
+
+    // Fetch all bookmarked questions for the current user
+    async getSavedQuestions() {
+        const response = await apiClient.get("/api/questions/saved");
+        return extractQuestions(response.data);
     },
 };
 

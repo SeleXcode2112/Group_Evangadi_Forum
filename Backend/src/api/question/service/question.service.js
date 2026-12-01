@@ -455,6 +455,25 @@ export const getQuestionsService = listQuestionsService;
 // Cache flags so table existence checks run once per server process
 let _answerReactionsTableReady = false;
 let _answerCommentsTableReady = false;
+let _questionBookmarksTableReady = false;
+
+// Ensure question_bookmarks table exists before querying
+const ensureQuestionBookmarksTable = async () => {
+  if (_questionBookmarksTableReady) return;
+  await safeExecute(
+    `CREATE TABLE IF NOT EXISTS question_bookmarks (
+      user_id INT NOT NULL,
+      question_id INT NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, question_id),
+      FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+      FOREIGN KEY (question_id) REFERENCES questions(question_id) ON DELETE CASCADE,
+      INDEX idx_question_bookmarks_user_id (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    []
+  );
+  _questionBookmarksTableReady = true;
+};
 
 export const getSingleQuestionService = async (paramInput) => {
   const questionHash =
@@ -582,6 +601,17 @@ export const getSingleQuestionService = async (paramInput) => {
     }
   }
 
+  // 4. Check whether the current user bookmarked this question
+  await ensureQuestionBookmarksTable();
+  let isBookmarked = false;
+  if (userId) {
+    const bookmarkRows = await safeExecute(
+      `SELECT 1 FROM question_bookmarks WHERE user_id = ? AND question_id = ? LIMIT 1`,
+      [userId, questionId]
+    );
+    isBookmarked = Boolean(bookmarkRows && bookmarkRows.length > 0);
+  }
+
   return {
     question: {
       id: question.id,
@@ -589,6 +619,7 @@ export const getSingleQuestionService = async (paramInput) => {
       title: question.title,
       content: question.content,
       answerCount: Number(question.answerCount || 0),
+      isBookmarked,
       createdAt: question.createdAt,
       updatedAt: question.updatedAt,
       author: {
@@ -1143,5 +1174,94 @@ export const getQuestionLikeStatusService = async ({
         liked,
         userLiked: liked,
         likesCount: Number(countRows[0]?.total || 0),
+    };
+};
+
+// Toggle bookmark status for a question on behalf of the current user
+export const toggleQuestionBookmarkService = async ({ questionHash, userId }) => {
+    await ensureQuestionBookmarksTable();
+
+    // Find target question ID from questionHash
+    const questionRows = await safeExecute(
+        `SELECT question_id FROM questions WHERE question_hash = ? LIMIT 1`,
+        [questionHash],
+    );
+
+    if (!questionRows || questionRows.length === 0) {
+        throw new NotFoundError("Question not found.");
+    }
+
+    const questionId = questionRows[0].question_id;
+
+    // Check if bookmark already exists for this user and question
+    const existing = await safeExecute(
+        `SELECT 1 FROM question_bookmarks WHERE user_id = ? AND question_id = ? LIMIT 1`,
+        [userId, questionId],
+    );
+
+    let bookmarked = false;
+
+    if (existing && existing.length > 0) {
+        await safeExecute(
+            `DELETE FROM question_bookmarks WHERE user_id = ? AND question_id = ?`,
+            [userId, questionId],
+        );
+    } else {
+        await safeExecute(
+            `INSERT INTO question_bookmarks (user_id, question_id) VALUES (?, ?)`,
+            [userId, questionId],
+        );
+        bookmarked = true;
+    }
+
+    return {
+        bookmarked,
+        isBookmarked: bookmarked,
+    };
+};
+
+// Fetch all questions saved/bookmarked by the authenticated user
+export const getSavedQuestionsService = async ({ userId }) => {
+    await ensureQuestionBookmarksTable();
+
+    const savedRows = await safeExecute(
+        `SELECT
+            q.question_id AS id,
+            q.question_hash,
+            q.title,
+            q.content,
+            q.tags,
+            COALESCE(q.views, 0) AS views,
+            LEFT(q.content, ${CONTENT_PREVIEW_LENGTH}) AS content_preview,
+            q.created_at,
+            q.updated_at,
+            qb.created_at AS saved_at,
+            u.user_id,
+            u.first_name,
+            u.last_name,
+            u.username,
+            u.avatar,
+            COALESCE(u.reputation, 0) AS reputation,
+            (SELECT COUNT(*) FROM answers a WHERE a.question_id = q.question_id) AS answer_count,
+            (SELECT COUNT(*) > 0 FROM answers a WHERE a.question_id = q.question_id AND a.is_accepted = 1) AS has_accepted_answer,
+            (SELECT COUNT(*) FROM question_likes ql WHERE ql.question_id = q.question_id) AS likes_count
+         FROM question_bookmarks qb
+         INNER JOIN questions q ON q.question_id = qb.question_id
+         INNER JOIN users u ON u.user_id = q.user_id
+         WHERE qb.user_id = ?
+         ORDER BY qb.created_at DESC`,
+        [userId],
+    );
+
+    // Format rows consistently with standard question cards
+    const questions = savedRows.map((row) => ({
+        ...mapQuestionRow(row),
+        isBookmarked: true,
+        savedAt: row.saved_at,
+    }));
+
+    return {
+        questions,
+        data: questions,
     };
 };

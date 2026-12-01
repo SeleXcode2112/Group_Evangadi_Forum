@@ -21,6 +21,7 @@ export default function Layout() {
     const path = location.pathname;
     if (path === '/dashboard') return 'Home';
     if (path === '/my-questions') return 'Your topics';
+    if (path === '/saved-questions') return 'Saved threads';
     if (path === '/questions/ask') return 'Ask a question';
     if (path === '/questions/published') return 'Forum';
     if (path.startsWith('/question')) return 'Discussion';
@@ -35,6 +36,8 @@ export default function Layout() {
       return 'Browse the feed, search by keyword, or run AI similarity search.';
     if (path === '/my-questions')
       return 'Questions you have posted. Open any thread to read replies or edit context.';
+    if (path === '/saved-questions')
+      return 'Bookmarked Q&As saved for quick exam and interview review.';
     if (path === '/questions/ask')
       return 'A clear title and reproducible steps get faster, more accurate answers.';
     if (path === '/questions/published') return '';

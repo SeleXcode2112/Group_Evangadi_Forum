@@ -4,6 +4,7 @@ import {
     LayoutDashboard,
     LogOut,
     MessageSquare,
+    Bookmark,
     FileText,
     PanelLeftClose,
 } from "lucide-react";
@@ -18,6 +19,7 @@ import styles from "./Sidebar.module.css";
 const NAV_ITEMS = [
     { icon: LayoutDashboard, label: "Home", path: "/dashboard" },
     { icon: MessageSquare, label: "Your Topics", path: "/my-questions" },
+    { icon: Bookmark, label: "Saved Threads", path: "/saved-questions" },
     { icon: FileText, label: "Knowledge Base", path: "/rag-documents" },
 ];
 

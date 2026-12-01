@@ -5,6 +5,8 @@ import {
   updateQuestionService,
   toggleQuestionLikeService,
   getQuestionLikeStatusService,
+  toggleQuestionBookmarkService,
+  getSavedQuestionsService,
   getQuestionsService,
   getSimilarQuestionsService,
   getSingleQuestionService,
@@ -367,6 +369,41 @@ export const summarizeThreadController = async (req, res, next) => {
       success: true,
       message: "Discussion thread summarized successfully.",
       data: summary,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Toggle bookmark status for a question (any authenticated user)
+export const toggleQuestionBookmarkController = async (req, res, next) => {
+  try {
+    const { questionHash } = req.params;
+    const userId = req.user.id;
+
+    const result = await toggleQuestionBookmarkService({ questionHash, userId });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: result.bookmarked ? "Question saved." : "Removed from saved.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Fetch all questions saved by the authenticated user
+export const getSavedQuestionsController = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const result = await getSavedQuestionsService({ userId });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Saved questions fetched successfully.",
+      questions: result.questions,
+      data: result.data,
     });
   } catch (error) {
     next(error);

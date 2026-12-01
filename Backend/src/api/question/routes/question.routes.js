@@ -7,6 +7,8 @@ import {
     updateQuestionController,
     toggleQuestionLikeController,
     getQuestionLikeStatusController,
+    toggleQuestionBookmarkController,
+    getSavedQuestionsController,
     assessAnswerAgainstQuestionController,
     generateQuestionDraftCoachController,
     getQuestionsController,
@@ -46,6 +48,9 @@ router.get(
     searchQuestionsSemanticValidation,
     searchQuestionsSemanticController,
 );
+
+// List saved/bookmarked questions for the current user (must be before /:questionHash).
+router.get("/saved", getSavedQuestionsController);
 
 // AI Question Draft Coach (T-17).
 router.post(
@@ -108,6 +113,13 @@ router.get(
     "/:questionHash/likes",
     questionHashParamValidation,
     getQuestionLikeStatusController,
+);
+
+// Toggle bookmark on a question.
+router.post(
+    "/:questionHash/bookmark",
+    questionHashParamValidation,
+    toggleQuestionBookmarkController,
 );
 
 export default router;

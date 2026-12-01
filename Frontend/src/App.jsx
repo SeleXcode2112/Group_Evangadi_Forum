@@ -16,6 +16,7 @@ import PostQuestion from "./pages/PostQuestion/PostQuestion.jsx";
 import QuestionPublished from "./pages/QuestionPublished/QuestionPublished.jsx";
 import QuestionDetail from "./pages/QuestionDetail/QuestionDetail";
 import MyQuestions from "./pages/MyQuestions/MyQuestions";
+import SavedQuestions from "./pages/SavedQuestions/SavedQuestions";
 // import RagDocuments from "./pages/RagDocuments/RagDocuments";
 import RagDocuments from "./pages/RagDocuments/RagDocuments";
 
@@ -61,6 +62,15 @@ function App() {
               element={
                 <ProtectedRoute>
                   <MyQuestions />
+                </ProtectedRoute>
+              }
+            />
+            {/* Saved / Bookmarked Questions Library */}
+            <Route
+              path="/saved-questions"
+              element={
+                <ProtectedRoute>
+                  <SavedQuestions />
                 </ProtectedRoute>
               }
             />

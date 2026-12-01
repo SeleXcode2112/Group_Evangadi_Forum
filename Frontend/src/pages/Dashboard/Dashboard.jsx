@@ -13,6 +13,7 @@ import {
   Sparkles,
   ChevronDown,
   SlidersHorizontal,
+  Bookmark,
 } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
@@ -118,6 +119,9 @@ export default function Dashboard() {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
+
+  // Track bookmarked question hashes for the current user
+  const [savedHashes, setSavedHashes] = useState(() => new Set());
   const questionsPerPage = 5;
 
   const totalQuestions = questions.length;
@@ -275,6 +279,52 @@ export default function Dashboard() {
       fetchQuestions("", "keyword");
     }
   }, [urlKeyword, urlSemantic, fetchQuestions]);
+
+  // Load saved question hashes so bookmark icons reflect current state
+  useEffect(() => {
+    if (!user) return undefined;
+    let isMounted = true;
+
+    questionService
+      .getSavedQuestions()
+      .then((list) => {
+        if (!isMounted || !Array.isArray(list)) return;
+        setSavedHashes(
+          new Set(list.map((item) => item.questionHash || item.id)),
+        );
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user]);
+
+  // Toggle bookmark state for a question card from the feed
+  const handleToggleBookmark = async (questionHash, event) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const wasSaved = savedHashes.has(questionHash);
+    setSavedHashes((prev) => {
+      const next = new Set(prev);
+      if (wasSaved) next.delete(questionHash);
+      else next.add(questionHash);
+      return next;
+    });
+
+    try {
+      await questionService.toggleBookmark(questionHash);
+    } catch {
+      // Revert optimistic toggle if API fails
+      setSavedHashes((prev) => {
+        const next = new Set(prev);
+        if (wasSaved) next.add(questionHash);
+        else next.delete(questionHash);
+        return next;
+      });
+    }
+  };
 
   // Search submission
   const handleSearchSubmit = (e) => {
@@ -994,7 +1044,33 @@ export default function Dashboard() {
                         {question.title}
                       </Link>
 
-                      {mine && <span className={styles.yoursBadge}>YOURS</span>}
+                      <div className={styles.soTitleActions}>
+                        {mine && <span className={styles.yoursBadge}>YOURS</span>}
+                        <button
+                          type="button"
+                          onClick={(e) => handleToggleBookmark(targetHash, e)}
+                          className={`${styles.bookmarkBtn} ${
+                            savedHashes.has(targetHash)
+                              ? styles.bookmarkBtnActive
+                              : ""
+                          }`}
+                          title={
+                            savedHashes.has(targetHash)
+                              ? "Remove from Saved Threads"
+                              : "Save thread for study review"
+                          }
+                          aria-label="Toggle bookmark"
+                        >
+                          <Bookmark
+                            size={15}
+                            fill={
+                              savedHashes.has(targetHash)
+                                ? "currentColor"
+                                : "none"
+                            }
+                          />
+                        </button>
+                      </div>
                     </div>
 
                     <div className={styles.soSnippet}>

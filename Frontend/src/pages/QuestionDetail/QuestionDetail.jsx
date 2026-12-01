@@ -19,6 +19,7 @@ import {
   CheckCircle2,
   Check,
   Award,
+  Bookmark,
 } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
@@ -163,6 +164,9 @@ export default function QuestionDetail() {
 
   const [questionLikesCount, setQuestionLikesCount] = useState(0);
 
+  // Track whether the current user has bookmarked this question
+  const [isQuestionBookmarked, setIsQuestionBookmarked] = useState(false);
+
   const [isEditingQuestion, setIsEditingQuestion] = useState(false);
 
   const [isSavingQuestion, setIsSavingQuestion] = useState(false);
@@ -270,6 +274,7 @@ export default function QuestionDetail() {
       if (!isCurrentRequest()) return;
 
       setQuestion(loadedQuestion);
+      setIsQuestionBookmarked(Boolean(loadedQuestion.isBookmarked));
       setAnswers(loadedAnswers);
 
       // -------------------------------------------------------------
@@ -487,6 +492,35 @@ export default function QuestionDetail() {
         err?.response?.data?.message ||
           err?.response?.data?.msg ||
           "Failed to update like.",
+      );
+    }
+  };
+
+  // Toggle bookmark state for saving this thread into Saved Threads
+  const handleToggleQuestionBookmark = async () => {
+    if (!user) {
+      alert("Please log in to save questions.");
+      return;
+    }
+
+    const previousSaved = isQuestionBookmarked;
+    setIsQuestionBookmarked(!previousSaved);
+
+    try {
+      const response = await questionService.toggleBookmark(
+        question?.question_hash || currentHash,
+      );
+      const data = response?.data || response || {};
+      if (typeof data.bookmarked === "boolean") {
+        setIsQuestionBookmarked(data.bookmarked);
+      }
+    } catch (err) {
+      // Revert optimistic update on failure
+      setIsQuestionBookmarked(previousSaved);
+      alert(
+        err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          "Failed to update bookmark.",
       );
     }
   };
@@ -1410,6 +1444,27 @@ export default function QuestionDetail() {
                   >
                     <Share2 size={14} />
                     <span>Share</span>
+                  </button>
+
+                  {/* Save / Bookmark question button for study review */}
+                  <button
+                    type="button"
+                    className={`${styles["pill-btn"]} ${
+                      isQuestionBookmarked ? styles["pill-btn-saved"] : ""
+                    }`}
+                    onClick={handleToggleQuestionBookmark}
+                    aria-pressed={isQuestionBookmarked}
+                    title={
+                      isQuestionBookmarked
+                        ? "Remove from Saved Threads"
+                        : "Save thread for study review"
+                    }
+                  >
+                    <Bookmark
+                      size={14}
+                      fill={isQuestionBookmarked ? "currentColor" : "none"}
+                    />
+                    <span>{isQuestionBookmarked ? "Saved" : "Save"}</span>
                   </button>
 
                   <div className={styles["pill-count"]}>
