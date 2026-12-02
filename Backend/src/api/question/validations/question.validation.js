@@ -46,15 +46,6 @@ export const createQuestionValidation = [
         .isLength({ min: 10 })
         .withMessage("Content must be at least 10 characters long"),
 
-    body("tags")
-        .optional()
-        .isString()
-        .withMessage("Tags must be a string")
-        .bail()
-        .trim()
-        .isLength({ max: 255 })
-        .withMessage("Tags must be at most 255 characters long"),
-
     validationErrorHandler,
 ];
 
@@ -189,37 +180,6 @@ export const listQuestionsValidation = [
         .withMessage(
             `limit must be an integer between 1 and ${LIST_QUESTIONS_MAX_LIMIT}`,
         ),
-
-    query("sortBy")
-        .optional()
-        .isString()
-        .trim(),
-
-    query("tab")
-        .optional()
-        .isString()
-        .trim(),
-
-    query("noAnswers")
-        .optional()
-        .isIn(["true", "false", true, false]),
-
-    query("noAcceptedAnswers")
-        .optional()
-        .isIn(["true", "false", true, false]),
-
-    query("hasBounty")
-        .optional()
-        .isIn(["true", "false", true, false]),
-
-    query("daysOld")
-        .optional(),
-
-    query("tag")
-        .optional()
-        .isString()
-        .trim()
-        .isLength({ max: 100 }),
 
     validationErrorHandler,
 ];
@@ -368,15 +328,6 @@ export const updateQuestionValidation = [
         .trim()
         .isLength({ min: 10 })
         .withMessage("Content must be at least 10 characters long"),
-
-    body("tags")
-        .optional()
-        .isString()
-        .withMessage("Tags must be a string")
-        .bail()
-        .trim()
-        .isLength({ max: 255 })
-        .withMessage("Tags must be at most 255 characters long"),
 
     validationErrorHandler,
 ];
