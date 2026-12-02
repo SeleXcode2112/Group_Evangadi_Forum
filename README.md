@@ -326,7 +326,7 @@ This section documents the forum engagement and content lifecycle features imple
 | Action                           | Authenticated User | Content Author |    Non-Author Attempt    | Response on Violation                       |
 | :------------------------------- | :----------------: | :------------: | :-----------------------: | :------------------------------------------ |
 | **Like / Unlike Question** |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                   |
-| **Like / Unlike Answer**   |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                   |
+| **Like / Dislike Answer**  |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                   |
 | **Edit / Update Question** |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
 | **Delete Question**        |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
 | **Edit / Update Answer**   |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
@@ -337,12 +337,12 @@ This section documents the forum engagement and content lifecycle features imple
 ### 4. UI / UX Design Specifications
 
 * **Main Question Card (`QuestionDetail.jsx`)**:
-  * Title & content sit cleanly at the top.
-  * Like button (`<Heart />`), Edit button (`<Pencil />`), and Delete button (`<Trash2 />`) sit in the **bottom footer** (`.question-footer`) alongside author metadata for natural reading flow.
+  * Author header, title, and rich-text content sit cleanly at the top.
+  * Like button (`<Heart />`), Edit button (`<Pencil />`), and Delete button (`<Trash2 />`) sit in the **bottom footer** (`.question-footer` / `.question-actions`) alongside Share, Save, and Answer count.
 * **Community Answers List (`QuestionDetail.jsx`)**:
-  * Action buttons (Like, Edit, Delete) are positioned at the **top right header** (`.answer-header`) of each answer card for instant access.
+  * Action buttons (**Like `<ThumbsUp />`**, **Dislike `<ThumbsDown />`**, **Edit `<Pencil />`**, and **Delete `<Trash2 />`**) are positioned at the **top right header** (`.answer-header` / `.answer-actions`) of each answer card for instant access.
 * **My Questions Overview (`MyQuestions.jsx`)**:
-  * Like button with dynamic counter is positioned immediately **after the replies counter** in each card's metadata row.
+  * Delete button (`<Trash2 />`) sits in the card header row (`.myQuestions__headerRow`), and the Like button (`<Heart />`) with dynamic counter sits immediately **after the replies counter** in `.myQuestions__meta`.
 
 ---
 
