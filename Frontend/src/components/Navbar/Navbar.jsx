@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { Search, LogOut, Sparkles, PanelLeftOpen } from "lucide-react";
+import { Search, LogOut, Sparkles } from "lucide-react";
 import styles from "./Navbar.module.css";
 import ProfileModal from "../ProfileModal/ProfileModal.jsx";
 // ===== START by RG: notifications =====
@@ -17,8 +17,6 @@ export default function Navbar({
     user,
     onLogout,
     onUserUpdate,
-    isSidebarVisible = true,
-    onToggleSidebar,
 }) {
     const navigate = useNavigate();
     const location = useLocation();
@@ -72,24 +70,11 @@ export default function Navbar({
 
     return (
         <header className={styles.navbar}>
-            <div className={styles.navbar__left}>
-                {!isSidebarVisible && onToggleSidebar && (
-                    <button
-                        type="button"
-                        onClick={onToggleSidebar}
-                        className={styles.navbar__sidebarToggle}
-                        aria-label="Show sidebar"
-                        title="Show sidebar"
-                    >
-                        <PanelLeftOpen size={18} />
-                    </button>
-                )}
-                <div className={styles.navbar__titleBlock}>
-                    <h2 className={styles.navbar__pageTitle}>{title}</h2>
-                    {subtitle ? (
-                        <p className={styles.navbar__pageSubtitle}>{subtitle}</p>
-                    ) : null}
-                </div>
+            <div className={styles.navbar__titleBlock}>
+                <h2 className={styles.navbar__pageTitle}>{title}</h2>
+                {subtitle ? (
+                    <p className={styles.navbar__pageSubtitle}>{subtitle}</p>
+                ) : null}
             </div>
 
             <form

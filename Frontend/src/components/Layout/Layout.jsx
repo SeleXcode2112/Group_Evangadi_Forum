@@ -12,9 +12,10 @@ import styles from './Layout.module.css';
 export default function Layout() {
   const location = useLocation();
   const { user, logout, updateUser } = useAuth();
-  const [isSidebarVisible, setIsSidebarVisible] = useState(true);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
-  const toggleSidebar = () => setIsSidebarVisible((prev) => !prev);
+  // Toggle between full sidebar and icon-only rail
+  const toggleSidebar = () => setIsSidebarCollapsed((prev) => !prev);
 
   /** Navbar title: keep in sync with routes in `App.jsx`. */
   const getTitle = () => {
@@ -51,12 +52,12 @@ export default function Layout() {
   return (
     <div className={styles.layout}>
       <Sidebar
-        isSidebarVisible={isSidebarVisible}
+        isSidebarCollapsed={isSidebarCollapsed}
         onToggleSidebar={toggleSidebar}
       />
       <div
         className={`${styles.layout__content} ${
-          !isSidebarVisible ? styles['layout__content--expanded'] : ''
+          isSidebarCollapsed ? styles['layout__content--collapsed'] : ''
         }`}
       >
         <Navbar
@@ -65,8 +66,6 @@ export default function Layout() {
           user={user}
           onLogout={logout}
           onUserUpdate={updateUser}
-          isSidebarVisible={isSidebarVisible}
-          onToggleSidebar={toggleSidebar}
         />
         <main className={styles.layout__main}>
           <div className={styles.layout__mainInner}>

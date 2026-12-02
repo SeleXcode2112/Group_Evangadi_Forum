@@ -15,8 +15,8 @@
     transition: margin-left 0.25s ease;
 }
 
-.layout__content--expanded {
-    margin-left: 0;
+.layout__content--collapsed {
+    margin-left: 4.5rem;
 }
 
 .layout__main {

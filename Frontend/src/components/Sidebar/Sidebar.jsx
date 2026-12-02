@@ -7,6 +7,8 @@ import {
     Bookmark,
     FileText,
     PanelLeftClose,
+    PanelLeftOpen,
+    Plus,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import evangadiForumLogo from "../../assets/Logo.png";
@@ -24,7 +26,7 @@ const NAV_ITEMS = [
 ];
 
 export default function Sidebar({
-    isSidebarVisible = true,
+    isSidebarCollapsed = false,
     onToggleSidebar,
 }) {
     const navigate = useNavigate();
@@ -34,50 +36,67 @@ export default function Sidebar({
     return (
         <aside
             className={`${styles.sidebar} ${
-                !isSidebarVisible ? styles["sidebar--hidden"] : ""
+                isSidebarCollapsed ? styles["sidebar--collapsed"] : ""
             }`}
-            aria-hidden={!isSidebarVisible}
         >
             <div className={styles.sidebar__header}>
-                <div
-                    className={styles.sidebar__branding}
-                    onClick={() => navigate("/")}
-                    title="Go to Home"
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            navigate("/");
-                        }
-                    }}
-                >
-                    <div className={styles.sidebar__brandWrap}>
-                        <img
-                            src={evangadiForumLogo}
-                            alt="Evangadi Forum Logo"
-                            className={styles.sidebar__logoImg}
-                        />
-                        <p className={styles.sidebar__tagline}>
-                            Learn together. Ask with context.
-                        </p>
+                {!isSidebarCollapsed && (
+                    <div
+                        className={styles.sidebar__branding}
+                        onClick={() => navigate("/")}
+                        title="Go to Home"
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                navigate("/");
+                            }
+                        }}
+                    >
+                        <div className={styles.sidebar__brandWrap}>
+                            <img
+                                src={evangadiForumLogo}
+                                alt="Evangadi Forum Logo"
+                                className={styles.sidebar__logoImg}
+                            />
+                            <p className={styles.sidebar__tagline}>
+                                Learn together. Ask with context.
+                            </p>
+                        </div>
                     </div>
-                </div>
+                )}
+
                 {onToggleSidebar && (
                     <button
                         type="button"
                         onClick={onToggleSidebar}
                         className={styles.sidebar__toggleButton}
-                        aria-label="Hide sidebar"
-                        title="Hide sidebar"
+                        aria-label={
+                            isSidebarCollapsed
+                                ? "Expand sidebar"
+                                : "Collapse sidebar"
+                        }
+                        aria-expanded={!isSidebarCollapsed}
+                        title={
+                            isSidebarCollapsed
+                                ? "Expand sidebar"
+                                : "Collapse sidebar"
+                        }
                     >
-                        <PanelLeftClose size={18} />
+                        {isSidebarCollapsed ? (
+                            <PanelLeftOpen size={18} />
+                        ) : (
+                            <PanelLeftClose size={18} />
+                        )}
                     </button>
                 )}
             </div>
 
             <nav className={styles.sidebar__nav} aria-label="Main navigation">
-                <p className={styles.sidebar__navLabel}>Navigate</p>
+                {!isSidebarCollapsed && (
+                    <p className={styles.sidebar__navLabel}>Navigate</p>
+                )}
 
                 {NAV_ITEMS.map((item) => (
                     <div
@@ -86,6 +105,8 @@ export default function Sidebar({
                     >
                         <NavLink
                             to={item.path}
+                            title={isSidebarCollapsed ? item.label : undefined}
+                            aria-label={item.label}
                             className={({ isActive }) =>
                                 `${styles.sidebar__link} ${
                                     isActive
@@ -108,7 +129,9 @@ export default function Sidebar({
                                                   ]
                                         }`}
                                     />
-                                    <span>{item.label}</span>
+                                    {!isSidebarCollapsed && (
+                                        <span>{item.label}</span>
+                                    )}
                                 </>
                             )}
                         </NavLink>
@@ -121,8 +144,10 @@ export default function Sidebar({
                     type="button"
                     onClick={() => navigate("/questions/ask")}
                     className={styles.sidebar__button}
+                    title={isSidebarCollapsed ? "New Question" : undefined}
+                    aria-label="New Question"
                 >
-                    New Question
+                    {isSidebarCollapsed ? <Plus size={18} /> : "New Question"}
                 </button>
 
                 <div className={styles.sidebar__user}>
@@ -147,27 +172,31 @@ export default function Sidebar({
                             />
                         </div>
 
-                        <div className={styles.sidebar__info}>
-                            <p className={styles.sidebar__name}>
-                                {user?.firstName} {user?.lastName}
-                            </p>
+                        {!isSidebarCollapsed && (
+                            <div className={styles.sidebar__info}>
+                                <p className={styles.sidebar__name}>
+                                    {user?.firstName} {user?.lastName}
+                                </p>
 
-                            <p className={styles.sidebar__role}>
-                                {user?.bio
-                                    ? user.bio.slice(0, 28) +
-                                      (user.bio.length > 28 ? "…" : "")
-                                    : "Edit your profile"}
-                            </p>
-                        </div>
+                                <p className={styles.sidebar__role}>
+                                    {user?.bio
+                                        ? user.bio.slice(0, 28) +
+                                          (user.bio.length > 28 ? "…" : "")
+                                        : "Edit your profile"}
+                                </p>
+                            </div>
+                        )}
                     </button>
 
                     <button
                         type="button"
                         onClick={logout}
                         className={styles.sidebar__logout}
+                        title={isSidebarCollapsed ? "Logout" : undefined}
+                        aria-label="Logout"
                     >
                         <LogOut size={16} />
-                        <span>Logout</span>
+                        {!isSidebarCollapsed && <span>Logout</span>}
                     </button>
                 </div>
             </div>
