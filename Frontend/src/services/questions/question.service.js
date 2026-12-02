@@ -63,6 +63,14 @@ export function normalizeQuestion(raw = {}) {
             raw.answerCount ?? raw.answer_count ?? raw.repliesCount ?? 0,
         ),
 
+        viewCount: Number(
+            raw.viewCount ?? raw.view_count ?? raw.viewsCount ?? raw.views ?? 0,
+        ),
+
+        likesCount: Number(
+            raw.likesCount ?? raw.likes_count ?? raw.votes ?? 0,
+        ),
+
         // Bookmark state and saved timestamp for study library
         isBookmarked: Boolean(raw.isBookmarked ?? raw.is_bookmarked),
         savedAt: raw.savedAt ?? raw.saved_at ?? null,
@@ -149,7 +157,15 @@ export const questionService = {
      * TASK: T-10 - List Questions
      */
     async getQuestions(filters = {}) {
-        const { search, q, mine, page, limit = 100 } = filters;
+        const {
+            search,
+            q,
+            mine,
+            startDate,
+            endDate,
+            page,
+            limit = 100,
+        } = filters;
 
         const params = { limit };
 
@@ -162,6 +178,14 @@ export const questionService = {
 
         if (mine !== undefined) {
             params.mine = mine;
+        }
+
+        if (startDate) {
+            params.startDate = startDate;
+        }
+
+        if (endDate) {
+            params.endDate = endDate;
         }
 
         if (page !== undefined) {
@@ -185,8 +209,8 @@ export const questionService = {
     /**
      * Keyword search.
      */
-    async searchByKeyword(query) {
-        return this.getQuestions({ search: query });
+    async searchByKeyword(query, extraFilters = {}) {
+        return this.getQuestions({ search: query, ...extraFilters });
     },
 
     /**

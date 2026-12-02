@@ -68,11 +68,14 @@ export const createQuestionController = async (req, res, next) => {
 // ============================================================================
 export const listQuestionsController = async (req, res, next) => {
   try {
-    const { keyword, mine, page, limit } = parseListQuestionsQuery(req.query);
+    const { keyword, mine, page, limit, startDate, endDate } =
+      parseListQuestionsQuery(req.query);
 
     const result = await listQuestionsService({
       keyword,
       mine,
+      startDate,
+      endDate,
       userId: req.user?.id,
       page,
       limit,

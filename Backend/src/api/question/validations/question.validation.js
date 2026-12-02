@@ -143,6 +143,31 @@ export default getSimilarQuestionsValidation;
 export const LIST_QUESTIONS_MAX_LIMIT = 100;
 export const KEYWORD_MAX_LENGTH = 200;
 
+const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATETIME_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+
+function isValidCalendarOrIsoDate(value) {
+    if (typeof value !== "string") return false;
+    const trimmed = value.trim();
+    if (!trimmed) return true;
+
+    if (DATE_ONLY_REGEX.test(trimmed)) {
+        const [y, m, d] = trimmed.split("-").map(Number);
+        const parsed = new Date(y, m - 1, d);
+        return (
+            parsed.getFullYear() === y &&
+            parsed.getMonth() === m - 1 &&
+            parsed.getDate() === d
+        );
+    }
+
+    if (ISO_DATETIME_REGEX.test(trimmed)) {
+        return !Number.isNaN(Date.parse(trimmed));
+    }
+
+    return false;
+}
+
 export const listQuestionsValidation = [
     query("q")
         .optional()
@@ -180,6 +205,37 @@ export const listQuestionsValidation = [
         .withMessage(
             `limit must be an integer between 1 and ${LIST_QUESTIONS_MAX_LIMIT}`,
         ),
+
+    query("startDate")
+        .optional({ values: "falsy" })
+        .isString()
+        .withMessage("startDate must be a string")
+        .bail()
+        .custom(isValidCalendarOrIsoDate)
+        .withMessage("startDate must be a valid YYYY-MM-DD or ISO-8601 date"),
+
+    query("endDate")
+        .optional({ values: "falsy" })
+        .isString()
+        .withMessage("endDate must be a string")
+        .bail()
+        .custom(isValidCalendarOrIsoDate)
+        .withMessage("endDate must be a valid YYYY-MM-DD or ISO-8601 date")
+        .bail()
+        .custom((endVal, { req }) => {
+            const startVal = req.query?.startDate;
+            if (!startVal || !endVal) return true;
+            const startTime = DATE_ONLY_REGEX.test(startVal.trim())
+                ? new Date(`${startVal.trim()}T00:00:00`).getTime()
+                : Date.parse(startVal.trim());
+            const endTime = DATE_ONLY_REGEX.test(endVal.trim())
+                ? new Date(`${endVal.trim()}T23:59:59.999`).getTime()
+                : Date.parse(endVal.trim());
+            if (startTime > endTime) {
+                throw new Error("startDate cannot be after endDate");
+            }
+            return true;
+        }),
 
     validationErrorHandler,
 ];

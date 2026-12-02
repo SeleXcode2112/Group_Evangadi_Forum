@@ -84,6 +84,19 @@ export const runSchemaMigrations = async () => {
         INDEX idx_question_bookmarks_user_id (user_id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
     );
+
+    // 5. Ensure `question_views` table exists for unique authenticated user view tracking
+    await db.execute(
+      `CREATE TABLE IF NOT EXISTS question_views (
+        user_id INT NOT NULL,
+        question_id INT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, question_id),
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+        FOREIGN KEY (question_id) REFERENCES questions(question_id) ON DELETE CASCADE,
+        INDEX idx_question_views_question_id (question_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+    );
   } catch (err) {
     console.error('Schema migration check error:', err.message);
   }

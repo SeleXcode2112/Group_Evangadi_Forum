@@ -9,10 +9,15 @@ import {
   SquarePen,
   BarChart2,
   BookOpen,
+  Eye,
+  Heart,
   MessageSquare,
   Search,
   Sparkles,
   Bookmark,
+  Calendar,
+  RotateCcw,
+  SlidersHorizontal,
 } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
@@ -71,6 +76,30 @@ function AuthorAvatar({ author, mine }) {
   );
 }
 
+/**
+ * Converts a YYYY-MM-DD date string into an inclusive local-timezone ISO boundary
+ * ("start" = 00:00:00.000, "end" = 23:59:59.999) so server queries never drop
+ * boundary posts due to UTC vs local timezone offsets.
+ */
+function toLocalDayBoundaryIso(dateStr, boundary = "start") {
+  if (!dateStr || typeof dateStr !== "string") return undefined;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!match) return undefined;
+  const [, year, month, day] = match.map(Number);
+  const dt =
+    boundary === "end"
+      ? new Date(year, month - 1, day, 23, 59, 59, 999)
+      : new Date(year, month - 1, day, 0, 0, 0, 0);
+  if (
+    dt.getFullYear() !== year ||
+    dt.getMonth() !== month - 1 ||
+    dt.getDate() !== day
+  ) {
+    return undefined;
+  }
+  return dt.toISOString();
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -78,6 +107,8 @@ export default function Dashboard() {
   // URL search query parameters
   const urlKeyword = searchParams.get("q")?.trim() || "";
   const urlSemantic = searchParams.get("semantic")?.trim() || "";
+  const urlStartDate = searchParams.get("start")?.trim() || "";
+  const urlEndDate = searchParams.get("end")?.trim() || "";
 
   // State management
   const [questions, setQuestions] = useState([]);
@@ -87,6 +118,12 @@ export default function Dashboard() {
   const [searchMode, setSearchMode] = useState(
     urlSemantic ? "semantic" : "keyword",
   );
+  const [startDateInput, setStartDateInput] = useState(urlStartDate);
+  const [endDateInput, setEndDateInput] = useState(urlEndDate);
+  const [isDateFilterOpen, setIsDateFilterOpen] = useState(
+    Boolean(urlStartDate || urlEndDate),
+  );
+  const [dateError, setDateError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -111,7 +148,7 @@ export default function Dashboard() {
     ? `Good to see you, ${firstName}.`
     : "Welcome to the forum.";
 
-  // Synchronize search state with URL parameters
+  // Synchronize search and date state with URL parameters
   useEffect(() => {
     if (urlSemantic) {
       setSearchQuery(urlSemantic);
@@ -124,57 +161,87 @@ export default function Dashboard() {
     }
   }, [urlKeyword, urlSemantic]);
 
+  useEffect(() => {
+    setStartDateInput(urlStartDate);
+    setEndDateInput(urlEndDate);
+    setDateError("");
+  }, [urlStartDate, urlEndDate]);
+
   // Fetch questions
-  const fetchQuestions = useCallback(async (query, mode) => {
-    setIsLoading(true);
-    setError(null);
+  const fetchQuestions = useCallback(
+    async (query, mode, startStr = "", endStr = "") => {
+      setIsLoading(true);
+      setError(null);
 
-    try {
-      let data = [];
-      const trimmedQuery = query?.trim() || "";
+      try {
+        let data = [];
+        const trimmedQuery = query?.trim() || "";
+        const startIso = toLocalDayBoundaryIso(startStr, "start");
+        const endIso = toLocalDayBoundaryIso(endStr, "end");
+        const hasDates = Boolean(startIso || endIso);
 
-      if (trimmedQuery) {
-        if (mode === "semantic") {
-          if (typeof questionService.searchSemantic === "function") {
-            data = await questionService.searchSemantic(trimmedQuery);
-          } else {
-            data = await questionService.searchQuestionsSemantic(trimmedQuery);
-          }
-        } else {
-          if (typeof questionService.searchByKeyword === "function") {
+        if (trimmedQuery) {
+          if (mode === "semantic") {
+            if (typeof questionService.searchSemantic === "function") {
+              data = await questionService.searchSemantic(trimmedQuery);
+            } else {
+              data = await questionService.searchQuestionsSemantic(trimmedQuery);
+            }
+
+            if (hasDates && Array.isArray(data)) {
+              const startMs = startIso ? Date.parse(startIso) : null;
+              const endMs = endIso ? Date.parse(endIso) : null;
+              data = data.filter((q) => {
+                const createdMs = Date.parse(q.createdAt);
+                if (Number.isNaN(createdMs)) return false;
+                if (startMs !== null && createdMs < startMs) return false;
+                if (endMs !== null && createdMs > endMs) return false;
+                return true;
+              });
+            }
+          } else if (!hasDates && typeof questionService.searchByKeyword === "function") {
             data = await questionService.searchByKeyword(trimmedQuery);
           } else {
             data = await questionService.getQuestions({
               search: trimmedQuery,
+              ...(startIso ? { startDate: startIso } : {}),
+              ...(endIso ? { endDate: endIso } : {}),
             });
           }
+        } else if (hasDates) {
+          data = await questionService.getQuestions({
+            limit: 100,
+            ...(startIso ? { startDate: startIso } : {}),
+            ...(endIso ? { endDate: endIso } : {}),
+          });
+        } else {
+          // Default feed: fetch newest questions
+          data = await questionService.getAllQuestions(100);
         }
-      } else {
-        // Default feed: fetch newest questions
-        data = await questionService.getAllQuestions(100);
+
+        setQuestions(Array.isArray(data) ? data : []);
+        setCurrentPage(1);
+      } catch (err) {
+        console.error("Failed to load questions:", err);
+        setError("Failed to load questions.");
+        setQuestions([]);
+      } finally {
+        setIsLoading(false);
       }
+    },
+    [],
+  );
 
-      setQuestions(Array.isArray(data) ? data : []);
-      setCurrentPage(1);
-    } catch (err) {
-      console.error("Failed to load questions:", err);
-      setError("Failed to load questions.");
-      setQuestions([]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  // Fetch questions when URL search parameters change
+  // Fetch questions when URL search or date parameters change
   useEffect(() => {
     if (urlSemantic) {
-      fetchQuestions(urlSemantic, "semantic");
+      fetchQuestions(urlSemantic, "semantic", urlStartDate, urlEndDate);
     } else if (urlKeyword) {
-      fetchQuestions(urlKeyword, "keyword");
+      fetchQuestions(urlKeyword, "keyword", urlStartDate, urlEndDate);
     } else {
-      fetchQuestions("", "keyword");
+      fetchQuestions("", "keyword", urlStartDate, urlEndDate);
     }
-  }, [urlKeyword, urlSemantic, fetchQuestions]);
+  }, [urlKeyword, urlSemantic, urlStartDate, urlEndDate, fetchQuestions]);
 
   // Load saved question hashes so bookmark icons reflect current state
   useEffect(() => {
@@ -224,21 +291,25 @@ export default function Dashboard() {
     }
   };
 
-  // Search submission
+  // Search submission (preserves active date filters if any)
   const handleSearchSubmit = (e) => {
     e?.preventDefault();
 
     const trimmed = searchQuery.trim();
+    const next = new URLSearchParams();
 
     if (trimmed) {
       if (searchMode === "semantic") {
-        setSearchParams({ semantic: trimmed });
+        next.set("semantic", trimmed);
       } else {
-        setSearchParams({ q: trimmed });
+        next.set("q", trimmed);
       }
-    } else {
-      setSearchParams({});
     }
+
+    if (urlStartDate) next.set("start", urlStartDate);
+    if (urlEndDate) next.set("end", urlEndDate);
+
+    setSearchParams(next);
   };
 
   // Search mode switcher
@@ -248,12 +319,47 @@ export default function Dashboard() {
     const trimmed = searchQuery.trim();
 
     if (trimmed) {
+      const next = new URLSearchParams();
       if (mode === "semantic") {
-        setSearchParams({ semantic: trimmed });
+        next.set("semantic", trimmed);
       } else {
-        setSearchParams({ q: trimmed });
+        next.set("q", trimmed);
       }
+      if (urlStartDate) next.set("start", urlStartDate);
+      if (urlEndDate) next.set("end", urlEndDate);
+      setSearchParams(next);
     }
+  };
+
+  // Apply inclusive date range filter
+  const handleDateFilterApply = () => {
+    if (startDateInput && endDateInput && startDateInput > endDateInput) {
+      setDateError("Start date cannot be after end date.");
+      return;
+    }
+
+    setDateError("");
+    const next = new URLSearchParams(searchParams);
+
+    if (startDateInput) next.set("start", startDateInput);
+    else next.delete("start");
+
+    if (endDateInput) next.set("end", endDateInput);
+    else next.delete("end");
+
+    setSearchParams(next);
+  };
+
+  // Clear date range filter and restore default feed
+  const handleDateFilterReset = () => {
+    setStartDateInput("");
+    setEndDateInput("");
+    setDateError("");
+
+    const next = new URLSearchParams(searchParams);
+    next.delete("start");
+    next.delete("end");
+    setSearchParams(next);
   };
 
   // Feed statistics
@@ -288,17 +394,24 @@ export default function Dashboard() {
     urlKeyword || (searchQuery && searchMode === "keyword"),
   );
 
+  const hasAppliedDateFilter = Boolean(urlStartDate || urlEndDate);
+  const hasDateFilterInput = Boolean(startDateInput || endDateInput);
+
   const feedModeBadge = isSemanticActive
     ? "AI SEMANTIC SEARCH"
     : isKeywordActive
       ? "KEYWORD SEARCH"
-      : "NEWEST THREADS";
+      : hasAppliedDateFilter
+        ? "DATE FILTER"
+        : "NEWEST THREADS";
 
   const emptyMessage = isSemanticActive
     ? `No semantic matches found for "${urlSemantic || searchQuery}".`
     : isKeywordActive
       ? `No questions matched "${urlKeyword || searchQuery}".`
-      : "No questions found. Be the first to ask!";
+      : hasAppliedDateFilter
+        ? "No questions found within the selected date range."
+        : "No questions found. Be the first to ask!";
 
   return (
     <div className={styles.dashboard}>
@@ -509,8 +622,116 @@ export default function Dashboard() {
             >
               Search
             </button>
+
+            <button
+              type="button"
+              className={`${styles.filterToggleButton} ${
+                isDateFilterOpen || hasAppliedDateFilter
+                  ? styles.filterToggleButtonActive
+                  : ""
+              }`}
+              onClick={() => setIsDateFilterOpen((prev) => !prev)}
+              aria-expanded={isDateFilterOpen}
+              aria-controls="home-date-filter-panel"
+            >
+              <SlidersHorizontal size={14} aria-hidden="true" />
+              <span>Filter</span>
+            </button>
           </div>
         </form>
+
+        {/* Collapsible Date Range Filter Panel */}
+        {isDateFilterOpen && (
+          <div
+            id="home-date-filter-panel"
+            className={styles.dateFilterSection}
+            role="group"
+            aria-label="Filter questions by creation date"
+          >
+            <div className={styles.dateFilterRow}>
+              <div className={styles.dateInputsGroup}>
+                <label
+                  className={styles.dateInputWrap}
+                  htmlFor="filter-start-date"
+                >
+                  <Calendar
+                    size={15}
+                    className={styles.dateIcon}
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="filter-start-date"
+                    type="date"
+                    aria-label="Start date"
+                    className={styles.dateInput}
+                    value={startDateInput}
+                    max={endDateInput || undefined}
+                    onChange={(e) => {
+                      setStartDateInput(e.target.value);
+                      if (dateError) setDateError("");
+                    }}
+                  />
+                </label>
+
+                <span className={styles.dateSeparator} aria-hidden="true">
+                  —
+                </span>
+
+                <label
+                  className={styles.dateInputWrap}
+                  htmlFor="filter-end-date"
+                >
+                  <Calendar
+                    size={15}
+                    className={styles.dateIcon}
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="filter-end-date"
+                    type="date"
+                    aria-label="End date"
+                    className={styles.dateInput}
+                    value={endDateInput}
+                    min={startDateInput || undefined}
+                    onChange={(e) => {
+                      setEndDateInput(e.target.value);
+                      if (dateError) setDateError("");
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div className={styles.dateActionsGroup}>
+                <button
+                  type="button"
+                  className={styles.dateSearchButton}
+                  onClick={handleDateFilterApply}
+                  aria-label="Apply date range filter"
+                  title="Search by date range"
+                >
+                  <Search size={15} aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  className={styles.dateResetButton}
+                  onClick={handleDateFilterReset}
+                  disabled={!hasDateFilterInput && !hasAppliedDateFilter}
+                  aria-label="Reset date range filter"
+                  title="Reset date filter"
+                >
+                  <RotateCcw size={15} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {dateError && (
+              <p className={styles.dateError} role="alert">
+                {dateError}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Loading, Error, Empty and Question List States */}
         {isLoading ? (
@@ -592,12 +813,44 @@ export default function Dashboard() {
                     </div>
 
                     <div className={styles.questionMeta}>
-                      <span className={styles.metaReplies}>
-                        <MessageSquare size={13} />
-                        {question.answerCount}
+                      <span
+                        className={styles.metaStat}
+                        title="Unique views"
+                        aria-label={`${question.viewCount ?? 0} views`}
+                      >
+                        <Eye size={13} aria-hidden="true" />
+                        <span>{question.viewCount ?? 0}</span>
                       </span>
 
-                      <span className={styles.metaDot}>•</span>
+                      <span className={styles.metaDot} aria-hidden="true">
+                        •
+                      </span>
+
+                      <span
+                        className={styles.metaReplies}
+                        title="Answers"
+                        aria-label={`${question.answerCount ?? 0} answers`}
+                      >
+                        <MessageSquare size={13} aria-hidden="true" />
+                        <span>{question.answerCount ?? 0}</span>
+                      </span>
+
+                      <span className={styles.metaDot} aria-hidden="true">
+                        •
+                      </span>
+
+                      <span
+                        className={styles.metaLikes}
+                        title="Likes"
+                        aria-label={`${question.likesCount ?? 0} likes`}
+                      >
+                        <Heart size={13} aria-hidden="true" />
+                        <span>{question.likesCount ?? 0}</span>
+                      </span>
+
+                      <span className={styles.metaDot} aria-hidden="true">
+                        •
+                      </span>
 
                       <span>{timeAgo(question.createdAt)}</span>
 

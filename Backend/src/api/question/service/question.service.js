@@ -135,6 +135,39 @@ export const createQuestionWithVectorService = async (payload) => {
 // TASK: T-10 - List Questions Query Helpers
 // ============================================================================
 
+/**
+ * Parses a date-only (YYYY-MM-DD) or ISO-8601 datetime string into a Date
+ * representing the inclusive start or end boundary.
+ */
+export const parseDateBoundary = (value, boundary = "start") => {
+    if (value instanceof Date) {
+        return Number.isNaN(value.getTime()) ? null : value;
+    }
+    if (typeof value !== "string") return null;
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+
+    const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+    if (dateOnlyMatch) {
+        const [, year, month, day] = dateOnlyMatch.map(Number);
+        const dt =
+            boundary === "end"
+                ? new Date(year, month - 1, day, 23, 59, 59, 999)
+                : new Date(year, month - 1, day, 0, 0, 0, 0);
+        if (
+            dt.getFullYear() !== year ||
+            dt.getMonth() !== month - 1 ||
+            dt.getDate() !== day
+        ) {
+            return null;
+        }
+        return dt;
+    }
+
+    const parsed = new Date(trimmed);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
 export const parseListQuestionsQuery = (rawQuery = {}) => {
     const keywordParam = rawQuery.search ?? rawQuery.q;
     const keyword = typeof keywordParam === "string" ? keywordParam.trim() : "";
@@ -142,8 +175,10 @@ export const parseListQuestionsQuery = (rawQuery = {}) => {
 
     const page = Number.parseInt(rawQuery.page, 10);
     const limit = Number.parseInt(rawQuery.limit, 10);
+    const startDate = parseDateBoundary(rawQuery.startDate, "start");
+    const endDate = parseDateBoundary(rawQuery.endDate, "end");
 
-    return {
+    const parsed = {
         keyword,
         mine,
         page: Number.isInteger(page) && page > 0 ? page : 1,
@@ -152,6 +187,15 @@ export const parseListQuestionsQuery = (rawQuery = {}) => {
                 ? Math.min(limit, LIST_QUESTIONS_MAX_LIMIT)
                 : LIST_QUESTIONS_DEFAULT_LIMIT,
     };
+
+    if (startDate) {
+        parsed.startDate = startDate;
+    }
+    if (endDate) {
+        parsed.endDate = endDate;
+    }
+
+    return parsed;
 };
 
 export const escapeLike = (value) =>
@@ -161,6 +205,8 @@ export const buildListQuestionsQuery = ({
     keyword = "",
     mine = false,
     userId,
+    startDate = null,
+    endDate = null,
     page = 1,
     limit = LIST_QUESTIONS_DEFAULT_LIMIT,
 }) => {
@@ -176,6 +222,18 @@ export const buildListQuestionsQuery = ({
         const pattern = `%${escapeLike(keyword)}%`;
         conditions.push("(q.title LIKE ? OR q.content LIKE ?)");
         params.push(pattern, pattern);
+    }
+
+    const parsedStart = parseDateBoundary(startDate, "start");
+    if (parsedStart) {
+        conditions.push("q.created_at >= ?");
+        params.push(parsedStart);
+    }
+
+    const parsedEnd = parseDateBoundary(endDate, "end");
+    if (parsedEnd) {
+        conditions.push("q.created_at <= ?");
+        params.push(parsedEnd);
     }
 
     const whereClause = conditions.length
@@ -198,7 +256,11 @@ export const buildListQuestionsQuery = ({
             u.last_name,
             u.avatar,
             (SELECT COUNT(*) FROM answers a
-             WHERE a.question_id = q.question_id) AS answer_count
+             WHERE a.question_id = q.question_id) AS answer_count,
+            (SELECT COUNT(*) FROM question_views qv
+             WHERE qv.question_id = q.question_id) AS view_count,
+            (SELECT COUNT(*) FROM question_likes ql
+             WHERE ql.question_id = q.question_id) AS likes_count
         FROM questions q
         INNER JOIN users u ON u.user_id = q.user_id
         ${whereClause}
@@ -233,6 +295,14 @@ export const mapQuestionRow = (row) => {
         },
     };
 
+    if (row.view_count !== undefined) {
+        result.viewCount = Number(row.view_count || 0);
+    }
+
+    if (row.likes_count !== undefined) {
+        result.likesCount = Number(row.likes_count || 0);
+    }
+
     if (row.id !== undefined || row.question_id !== undefined) {
         result.id = row.id ?? row.question_id;
     }
@@ -256,13 +326,22 @@ export const listQuestionsService = async ({
     keyword = "",
     mine = false,
     userId,
+    startDate = null,
+    endDate = null,
     page = 1,
     limit = LIST_QUESTIONS_DEFAULT_LIMIT,
 }) => {
+    await Promise.all([
+        ensureQuestionViewsTable(),
+        ensureQuestionLikesTable(),
+    ]);
+
     const { listSql, countSql, params } = buildListQuestionsQuery({
         keyword,
         mine,
         userId,
+        startDate,
+        endDate,
         page,
         limit,
     });
@@ -306,6 +385,25 @@ export const getQuestionsService = listQuestionsService;
 let _answerReactionsTableReady = false;
 let _answerCommentsTableReady = false;
 let _questionBookmarksTableReady = false;
+let _questionViewsTableReady = false;
+
+// Ensure question_views table exists before querying
+const ensureQuestionViewsTable = async () => {
+  if (_questionViewsTableReady) return;
+  await safeExecute(
+    `CREATE TABLE IF NOT EXISTS question_views (
+      user_id INT NOT NULL,
+      question_id INT NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, question_id),
+      FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+      FOREIGN KEY (question_id) REFERENCES questions(question_id) ON DELETE CASCADE,
+      INDEX idx_question_views_question_id (question_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    []
+  );
+  _questionViewsTableReady = true;
+};
 
 // Ensure question_bookmarks table exists before querying
 const ensureQuestionBookmarksTable = async () => {
@@ -444,7 +542,21 @@ export const getSingleQuestionService = async (paramInput) => {
     }
   }
 
-  // 4. Check whether the current user bookmarked this question
+  // 4. Record unique authenticated view & compute viewCount
+  await ensureQuestionViewsTable();
+  if (userId) {
+    await safeExecute(
+      `INSERT IGNORE INTO question_views (user_id, question_id) VALUES (?, ?)`,
+      [userId, questionId]
+    );
+  }
+  const viewRows = await safeExecute(
+    `SELECT COUNT(*) AS viewCount FROM question_views WHERE question_id = ?`,
+    [questionId]
+  );
+  const viewCount = Number(viewRows?.[0]?.viewCount || 0);
+
+  // 5. Check whether the current user bookmarked this question
   await ensureQuestionBookmarksTable();
   let isBookmarked = false;
   if (userId) {
@@ -462,6 +574,7 @@ export const getSingleQuestionService = async (paramInput) => {
       title: question.title,
       content: question.content,
       answerCount: Number(question.answerCount || 0),
+      viewCount,
       isBookmarked,
       createdAt: question.createdAt,
       updatedAt: question.updatedAt,
@@ -755,6 +868,10 @@ export const searchQuestionsSemanticService = async (
     }
 
     // 5. Fetch full question details, including author avatar.
+    await Promise.all([
+        ensureQuestionViewsTable(),
+        ensureQuestionLikesTable(),
+    ]);
     const questionIds = best.map((item) => item.questionId);
     const marks = questionIds.map(() => "?").join(", ");
 
@@ -771,7 +888,11 @@ export const searchQuestionsSemanticService = async (
             u.last_name,
             u.avatar,
             (SELECT COUNT(*) FROM answers a
-             WHERE a.question_id = q.question_id) AS answer_count
+             WHERE a.question_id = q.question_id) AS answer_count,
+            (SELECT COUNT(*) FROM question_views qv
+             WHERE qv.question_id = q.question_id) AS view_count,
+            (SELECT COUNT(*) FROM question_likes ql
+             WHERE ql.question_id = q.question_id) AS likes_count
          FROM questions q
          JOIN users u ON u.user_id = q.user_id
          WHERE q.question_id IN (${marks})`,
@@ -795,6 +916,8 @@ export const searchQuestionsSemanticService = async (
                 title: question.title,
                 content: question.content,
                 answerCount: Number(question.answer_count || 0),
+                viewCount: Number(question.view_count || 0),
+                likesCount: Number(question.likes_count || 0),
                 createdAt: question.created_at,
                 updatedAt: question.updated_at,
                 author: {
@@ -891,10 +1014,13 @@ export const updateQuestionService = async ({
     };
 };
 
+let _questionLikesTableReady = false;
+
 /**
  * Helper to ensure question_likes table exists.
  */
 const ensureQuestionLikesTable = async () => {
+    if (_questionLikesTableReady) return;
     await safeExecute(
         `CREATE TABLE IF NOT EXISTS question_likes (
             user_id INT NOT NULL,
@@ -904,6 +1030,7 @@ const ensureQuestionLikesTable = async () => {
         )`,
         [],
     );
+    _questionLikesTableReady = true;
 };
 
 /**
@@ -1066,6 +1193,7 @@ export const toggleQuestionBookmarkService = async ({ questionHash, userId }) =>
 // Fetch all questions saved/bookmarked by the authenticated user
 export const getSavedQuestionsService = async ({ userId }) => {
     await ensureQuestionBookmarksTable();
+    await ensureQuestionViewsTable();
 
     const savedRows = await safeExecute(
         `SELECT
@@ -1086,6 +1214,7 @@ export const getSavedQuestionsService = async ({ userId }) => {
             u.avatar,
             COALESCE(u.reputation, 0) AS reputation,
             (SELECT COUNT(*) FROM answers a WHERE a.question_id = q.question_id) AS answer_count,
+            (SELECT COUNT(*) FROM question_views qv WHERE qv.question_id = q.question_id) AS view_count,
             (SELECT COUNT(*) > 0 FROM answers a WHERE a.question_id = q.question_id AND a.is_accepted = 1) AS has_accepted_answer,
             (SELECT COUNT(*) FROM question_likes ql WHERE ql.question_id = q.question_id) AS likes_count
          FROM question_bookmarks qb
