@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Dashboard from './Dashboard';
@@ -8,6 +8,7 @@ import { useAuth } from '../../contexts/AuthContext';
 vi.mock('../../services/questions/question.service', () => ({
   questionService: {
     getAllQuestions: vi.fn(),
+    getQuestions: vi.fn(),
     searchByKeyword: vi.fn(),
     searchSemantic: vi.fn(),
   },
@@ -194,5 +195,70 @@ describe('Dashboard', () => {
     expect(screen.getByText('AI SEMANTIC SEARCH')).toBeInTheDocument();
   });
 
+  it('displays view count, answer count, and likes count statistics on question cards', async () => {
+    questionService.getAllQuestions.mockResolvedValueOnce([
+      {
+        ...mockQuestions[0],
+        questionHash: 'hash1234567890ab',
+        viewCount: 12,
+        answerCount: 3,
+        likesCount: 7,
+      },
+    ]);
 
+    renderDashboard();
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('12 views')).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText('3 answers')).toBeInTheDocument();
+    expect(screen.getByLabelText('7 likes')).toBeInTheDocument();
+  });
+
+  it('toggles Filter panel to display date inputs, filters inclusively, and resets', async () => {
+    questionService.getAllQuestions.mockResolvedValue([
+      { ...mockQuestions[0], questionHash: 'hash1234567890ab', viewCount: 4, likesCount: 2 },
+      { ...mockQuestions[1], questionHash: 'hash9876543210zy', viewCount: 1, likesCount: 0 },
+    ]);
+    questionService.getQuestions.mockResolvedValueOnce([
+      { ...mockQuestions[0], questionHash: 'hash1234567890ab', viewCount: 4, likesCount: 2 },
+    ]);
+
+    renderDashboard();
+
+    await waitFor(() => {
+      expect(questionService.getAllQuestions).toHaveBeenCalledWith(100);
+    });
+
+    // Date inputs are hidden until Filter button is clicked
+    expect(screen.queryByLabelText('Start date')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Filter/i }));
+
+    const startInput = screen.getByLabelText('Start date');
+    const endInput = screen.getByLabelText('End date');
+    fireEvent.change(startInput, { target: { value: '2026-12-01' } });
+    fireEvent.change(endInput, { target: { value: '2026-12-02' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Apply date range filter/i }));
+
+    await waitFor(() => {
+      expect(questionService.getQuestions).toHaveBeenCalledWith(
+        expect.objectContaining({
+          limit: 100,
+          startDate: expect.any(String),
+          endDate: expect.any(String),
+        }),
+      );
+    });
+    expect(screen.getByText('DATE FILTER')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Reset date range filter/i }));
+
+    await waitFor(() => {
+      expect(questionService.getAllQuestions).toHaveBeenCalledTimes(2);
+    });
+    expect(startInput).toHaveValue('');
+    expect(endInput).toHaveValue('');
+  });
 });

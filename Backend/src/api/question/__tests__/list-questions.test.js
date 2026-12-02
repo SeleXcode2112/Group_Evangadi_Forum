@@ -106,6 +106,21 @@ describe('buildListQuestionsQuery', () => {
     });
     assert.doesNotMatch(listSql, /DROP TABLE/);
   });
+
+  test('date range adds inclusive created_at >= ? and <= ? conditions', () => {
+    const { listSql, countSql, params } = buildListQuestionsQuery({
+      startDate: '2026-12-01',
+      endDate: '2026-12-02',
+      page: 1,
+      limit: 20,
+    });
+    assert.match(listSql, /q\.created_at >= \? AND q\.created_at <= \?/);
+    assert.match(countSql, /q\.created_at >= \? AND q\.created_at <= \?/);
+    assert.equal(params.length, 2);
+    assert.ok(params[0] instanceof Date);
+    assert.ok(params[1] instanceof Date);
+    assert.ok(params[0] < params[1]);
+  });
 });
 
 describe('mapQuestionRow', () => {
@@ -174,6 +189,9 @@ describe('GET /api/questions (auth + validation)', () => {
     ['page = 0', 'page=0'],
     ['limit too large', 'limit=500'],
     ['keyword too long', `q=${'a'.repeat(201)}`],
+    ['invalid startDate format', 'startDate=not-a-date'],
+    ['invalid calendar date', 'endDate=2026-02-31'],
+    ['startDate after endDate', 'startDate=2026-12-05&endDate=2026-12-01'],
   ]) {
     test(`returns 400 for ${label}`, async () => {
       const res = await fetch(`${baseUrl}?${qs}`, {
