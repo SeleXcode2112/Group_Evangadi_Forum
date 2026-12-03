@@ -272,29 +272,29 @@ This section documents the forum engagement and content lifecycle features imple
 
 ### 1. Overview & Architecture
 
-* **Like / Unlike Engagement**: Any authenticated member can express appreciation for questions and answers. Clicking the like button toggles between liked and unliked states in real time, preventing duplicate votes.
+* **Like / Dislike Engagement**: Authenticated members can react to both questions and answers in real time—using a **Heart Like / Unlike** toggle on questions and a **ThumbsUp Like / ThumbsDown Dislike** reaction toggle on community answers, preventing duplicate votes.
 * **Author-Restricted Edit & Update**: Authors retain full control over their contributed questions (title and content) and answers (content), with intuitive inline editing controls.
 * **Author-Restricted Deletion**: Authors can safely delete their questions (with automated database cascade deletion for answers, vector embeddings, and likes) and answers.
 * **Defense-in-Depth Security**: Ownership restrictions are not only reflected in the UI, but strictly validated at the backend controller and service layers. Non-authors attempting modification receive an immediate `HTTP 403 Forbidden` response.
-* **Consistent UI Icons**: Built with lightweight, accessible icons from `lucide-react` (`Heart`, `Pencil`, and `Trash2`).
+* **Consistent UI Icons**: Built with lightweight, accessible icons from `lucide-react` (`Heart` for question likes, `ThumbsUp` and `ThumbsDown` for answer reactions, `Pencil` for edit, and `Trash2` for delete).
 
 ---
 
 ### 2. Features Breakdown
 
-#### ❤️ Feature A: Like / Unlike System (Open to All Authenticated Users)
+#### ❤️ Feature A: Question Likes & Answer Like / Dislike System (Open to All Authenticated Users)
 
 * **Endpoints**:
-  * `POST /api/questions/:questionHash/like` & `GET /api/questions/:questionHash/likes`
-  * `POST /api/answers/:answerId/like` & `GET /api/answers/:answerId/likes`
+  * **Questions**: `POST /api/questions/:questionHash/like` & `GET /api/questions/:questionHash/likes`
+  * **Answers**: `POST /api/answers/:answerId/like`, `POST /api/answers/:answerId/dislike`, & `GET /api/answers/:answerId/likes`
 * **Access**: Protected (Bearer Token)
 * **What it does**:
-  1. **Atomic Toggle Logic**: If the user has not liked the item yet, a record is inserted into `question_likes` / `answer_likes` and `liked: true` is returned. If already liked, clicking removes the record and returns `liked: false`.
-  2. **Database Integrity**: Backed by a compound primary key `PRIMARY KEY (user_id, question_id)` in `question_likes` and `PRIMARY KEY (user_id, answer_id)` in `answer_likes` to structurally prevent duplicate likes.
-  3. **Active State Persistence**: The API returns both `liked` and `userLiked` alongside `likesCount`. Navigating across pages preserves the active red heart state and accurate counts.
+  1. **Question Atomic Toggle Logic**: Clicking `<Heart />` calls `toggleQuestionLikeService`, inserting or removing a row in `question_likes` (`PRIMARY KEY (user_id, question_id)`) and returning `liked`, `userLiked`, and `likesCount`.
+  2. **Answer Reaction Toggle & Switching**: Clicking `<ThumbsUp />` or `<ThumbsDown />` calls `toggleAnswerReactionService` backed by `answer_reactions` (`PRIMARY KEY (user_id, answer_id)` with `reaction ENUM('like', 'dislike')`). Clicking the same button removes the reaction; clicking the opposite button atomically switches between `like` and `dislike`.
+  3. **Optimistic UI & State Persistence**: `QuestionDetail.jsx` applies instant optimistic updates with automatic rollback on failure. The backend returns `liked`, `disliked`, `userLiked`, `userDisliked`, `likesCount`, and `dislikesCount` so active states persist across page navigations.
   4. **Multi-Page Integration**:
-     * **Question Detail Page (`/questions/:questionHash`)**: Likes displayed in the bottom action bar for the question, and in the top header for each community answer.
-     * **My Questions Page (`/my-questions`)**: Interactive like button rendered directly after the replies counter.
+     * **Question Detail Page (`/questions/:questionHash`)**: Question heart like in the bottom `.question-footer`; answer `<ThumbsUp />` like and `<ThumbsDown />` dislike in the top `.answer-header` of each community answer.
+     * **My Questions Page (`/my-questions`)**: Interactive `<Heart />` like button rendered directly after the replies counter.
 
 #### ✏️ Feature B: Edit & Update System (Author Only)
 
@@ -303,9 +303,9 @@ This section documents the forum engagement and content lifecycle features imple
   * `PUT /api/answers/:answerId`
 * **Access**: Protected (Original Author Only)
 * **What it does**:
-  1. **Input Validation**: Questions require `title` (5–255 characters) and `content` (minimum 10 characters). Answers require `content` (minimum 20 characters).
+  1. **Input Validation**: Questions require `title` (5–255 characters) and `content` (minimum 10 characters, checked against extracted plain text from rich-text HTML). Answers require `content` (minimum 20 characters; frontend enforces max 5000 characters).
   2. **Ownership Guard**: Backend compares `question.user_id` / `answer.user_id` against authenticated `req.user.id`.
-  3. **Inline Editor UI**: Clicking `<Pencil /> Edit` toggles an inline input/textarea form directly within the post card, with **Save Changes** and **Cancel** buttons.
+  3. **Inline Editor UI**: Clicking `<Pencil /> Edit` toggles an inline input/textarea form (`.edit-question-box` / `.edit-answer-box`) directly within the card, with **Save Changes** and **Cancel** buttons.
 
 #### 🗑️ Feature C: Delete System (Author Only)
 
@@ -315,9 +315,9 @@ This section documents the forum engagement and content lifecycle features imple
 * **Access**: Protected (Original Author Only)
 * **What it does**:
   1. **Ownership Guard**: Strictly restricted to the author who created the content. Non-authors are blocked with `HTTP 403 Forbidden`.
-  2. **Cascade Clean-up**: Deleting a question utilizes MySQL `ON DELETE CASCADE` to automatically and safely clean up all child answers, vector embeddings in `question_vectors`, and records in `question_likes`.
-  3. **User Confirmation**: Triggers a confirmation dialog to guard against accidental deletion.
-  4. **UI Integration**: Accessible via the `<Trash2 />` icon on Question Detail and as a quick action on My Questions.
+  2. **Cascade Clean-up**: Deleting a question utilizes MySQL `ON DELETE CASCADE` to automatically and safely clean up all child answers and vector embeddings in `question_vectors`.
+  3. **User Confirmation**: Triggers a `window.confirm` dialog to guard against accidental deletion.
+  4. **UI Integration**: Accessible via `<Trash2 />` on Question Detail (question footer & answer header) and as a quick action on My Questions.
 
 ---
 
@@ -326,7 +326,7 @@ This section documents the forum engagement and content lifecycle features imple
 | Action                           | Authenticated User | Content Author |    Non-Author Attempt    | Response on Violation                       |
 | :------------------------------- | :----------------: | :------------: | :-----------------------: | :------------------------------------------ |
 | **Like / Unlike Question** |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                   |
-| **Like / Unlike Answer**   |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                   |
+| **Like / Dislike Answer**  |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                   |
 | **Edit / Update Question** |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
 | **Delete Question**        |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
 | **Edit / Update Answer**   |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
@@ -337,12 +337,12 @@ This section documents the forum engagement and content lifecycle features imple
 ### 4. UI / UX Design Specifications
 
 * **Main Question Card (`QuestionDetail.jsx`)**:
-  * Title & content sit cleanly at the top.
-  * Like button (`<Heart />`), Edit button (`<Pencil />`), and Delete button (`<Trash2 />`) sit in the **bottom footer** (`.question-footer`) alongside author metadata for natural reading flow.
+  * Author header, title, and rich-text content sit cleanly at the top.
+  * Like button (`<Heart />`), Edit button (`<Pencil />`), and Delete button (`<Trash2 />`) sit in the **bottom footer** (`.question-footer` / `.question-actions`) alongside Share, Save, and Answer count.
 * **Community Answers List (`QuestionDetail.jsx`)**:
-  * Action buttons (Like, Edit, Delete) are positioned at the **top right header** (`.answer-header`) of each answer card for instant access.
+  * Action buttons (**Like `<ThumbsUp />`**, **Dislike `<ThumbsDown />`**, **Edit `<Pencil />`**, and **Delete `<Trash2 />`**) are positioned at the **top right header** (`.answer-header` / `.answer-actions`) of each answer card for instant access.
 * **My Questions Overview (`MyQuestions.jsx`)**:
-  * Like button with dynamic counter is positioned immediately **after the replies counter** in each card's metadata row.
+  * Delete button (`<Trash2 />`) sits in the card header row (`.myQuestions__headerRow`), and the Like button (`<Heart />`) with dynamic counter sits immediately **after the replies counter** in `.myQuestions__meta`.
 
 ---
 
@@ -491,8 +491,9 @@ Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowled
 | **Add-on** |  `GET`   | `/api/questions/:questionHash/likes`        | Protected | Fetch question like count and user like status            |
 | **Add-on** |  `PUT`   | `/api/questions/:questionHash`              | Protected | Update question title & content (author only)             |
 | **Add-on** | `DELETE` | `/api/questions/:questionHash`              | Protected | Delete question & cascade answers/vectors (author only)   |
-| **Add-on** |  `POST`  | `/api/answers/:answerId/like`               | Protected | Toggle like/unlike on answer (open to anyone)             |
-| **Add-on** |  `GET`   | `/api/answers/:answerId/likes`              | Protected | Fetch answer like count and user like status              |
+| **Add-on** |  `POST`  | `/api/answers/:answerId/like`               | Protected | Toggle like on answer (switches from dislike if active)   |
+| **Add-on** |  `POST`  | `/api/answers/:answerId/dislike`            | Protected | Toggle dislike on answer (switches from like if active)   |
+| **Add-on** |  `GET`   | `/api/answers/:answerId/likes`              | Protected | Fetch answer like/dislike counts and reaction status      |
 | **Add-on** |  `PUT`   | `/api/answers/:answerId`                    | Protected | Update answer content (author only)                       |
 | **Add-on** | `DELETE` | `/api/answers/:answerId`                    | Protected | Delete answer (author only)                               |
 | **M-3** |  `GET`  | `/api/rag/documents`                      | Protected | List all uploaded PDF documents for current user          |

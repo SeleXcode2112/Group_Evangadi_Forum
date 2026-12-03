@@ -35,43 +35,12 @@ export function normalizeQuestion(raw = {}) {
         null;
 
     // A question hash must be the 16-character hex string created by the backend.
-    // If not present as questionHash, fall back to string id (e.g. In mocks)
-    const rawHash = raw.questionHash ?? raw.question_hash ?? (typeof raw.id === "string" ? raw.id : null);
+    // Never fall back to a numeric id — sending a number to the backend will
+    // fail the `:questionHash` route validation and return a 422, which the
+    // QuestionDetail page shows as "Failed to load question".
+    const rawHash = raw.questionHash ?? raw.question_hash ?? null;
     const questionHash =
         typeof rawHash === "string" && rawHash.length > 0 ? rawHash : "";
-
-    // Parse or generate tags
-    let tags = [];
-    if (Array.isArray(raw.tags)) {
-        tags = raw.tags;
-    } else if (typeof raw.tags === "string" && raw.tags.trim()) {
-        tags = raw.tags
-            .split(",")
-            .map((t) => t.trim().toLowerCase())
-            .filter(Boolean);
-    }
-    if (tags.length === 0) {
-        const text = `${raw.title || ""} ${raw.content || ""} ${raw.contentPreview || ""}`.toLowerCase();
-        const techList = [
-            "javascript",
-            "react",
-            "css",
-            "html",
-            "node",
-            "express",
-            "sql",
-            "mysql",
-            "python",
-            "vite",
-            "jwt",
-            "api",
-            "cors",
-            "responsive-design",
-            "webpack-5",
-        ];
-        tags = techList.filter((k) => text.includes(k)).slice(0, 4);
-        if (tags.length === 0) tags = ["discussion"];
-    }
 
     return {
         id: questionHash,
@@ -94,20 +63,17 @@ export function normalizeQuestion(raw = {}) {
             raw.answerCount ?? raw.answer_count ?? raw.repliesCount ?? 0,
         ),
 
-        votes: Number(
-            raw.votes ?? raw.likesCount ?? raw.likes_count ?? raw.score ?? 0,
+        viewCount: Number(
+            raw.viewCount ?? raw.view_count ?? raw.viewsCount ?? raw.views ?? 0,
         ),
+
         likesCount: Number(
             raw.likesCount ?? raw.likes_count ?? raw.votes ?? 0,
         ),
-        views: Number(raw.views ?? 0),
-        hasAcceptedAnswer: Boolean(
-            raw.hasAcceptedAnswer ?? raw.has_accepted_answer,
-        ),
+
         // Bookmark state and saved timestamp for study library
         isBookmarked: Boolean(raw.isBookmarked ?? raw.is_bookmarked),
         savedAt: raw.savedAt ?? raw.saved_at ?? null,
-        tags,
 
         score: raw.score !== undefined ? Number(raw.score) : null,
 
@@ -116,12 +82,7 @@ export function normalizeQuestion(raw = {}) {
             firstName,
             lastName,
             fullName,
-            username:
-                raw.author?.username ??
-                raw.username ??
-                (firstName ? firstName.toLowerCase() : "user"),
             avatar,
-            reputation: Number(raw.author?.reputation ?? raw.reputation ?? 1),
         },
     };
 }
@@ -200,15 +161,10 @@ export const questionService = {
             search,
             q,
             mine,
+            startDate,
+            endDate,
             page,
             limit = 100,
-            sortBy,
-            tab,
-            noAnswers,
-            noAcceptedAnswers,
-            hasBounty,
-            daysOld,
-            tag,
         } = filters;
 
         const params = { limit };
@@ -224,36 +180,16 @@ export const questionService = {
             params.mine = mine;
         }
 
+        if (startDate) {
+            params.startDate = startDate;
+        }
+
+        if (endDate) {
+            params.endDate = endDate;
+        }
+
         if (page !== undefined) {
             params.page = page;
-        }
-
-        if (sortBy) {
-            params.sortBy = sortBy;
-        }
-
-        if (tab) {
-            params.tab = tab;
-        }
-
-        if (noAnswers !== undefined) {
-            params.noAnswers = noAnswers;
-        }
-
-        if (noAcceptedAnswers !== undefined) {
-            params.noAcceptedAnswers = noAcceptedAnswers;
-        }
-
-        if (hasBounty !== undefined) {
-            params.hasBounty = hasBounty;
-        }
-
-        if (daysOld !== undefined && daysOld !== null && daysOld !== "") {
-            params.daysOld = daysOld;
-        }
-
-        if (tag) {
-            params.tag = tag;
         }
 
         const response = await apiClient.get("/api/questions", {
@@ -273,8 +209,8 @@ export const questionService = {
     /**
      * Keyword search.
      */
-    async searchByKeyword(query) {
-        return this.getQuestions({ search: query });
+    async searchByKeyword(query, extraFilters = {}) {
+        return this.getQuestions({ search: query, ...extraFilters });
     },
 
     /**
@@ -507,11 +443,10 @@ export const questionService = {
 /**
  * TASK: Post Question
  */
-export async function createQuestion({ title, content, tags }) {
+export async function createQuestion({ title, content }) {
     const response = await apiClient.post("/api/questions", {
         title,
         content,
-        tags,
     });
 
     return response;

@@ -1,19 +1,23 @@
 /**
  * Dashboard page displaying the question feed, forum metrics, and search tools.
- * Supports keyword and AI semantic search, StackOverflow-style filters, and sorting.
+ * Supports keyword and AI semantic search.
  */
 
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   SquarePen,
   BarChart2,
   BookOpen,
+  Eye,
+  Heart,
+  MessageSquare,
   Search,
   Sparkles,
-  ChevronDown,
-  SlidersHorizontal,
   Bookmark,
+  Calendar,
+  RotateCcw,
+  SlidersHorizontal,
 } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
@@ -72,6 +76,30 @@ function AuthorAvatar({ author, mine }) {
   );
 }
 
+/**
+ * Converts a YYYY-MM-DD date string into an inclusive local-timezone ISO boundary
+ * ("start" = 00:00:00.000, "end" = 23:59:59.999) so server queries never drop
+ * boundary posts due to UTC vs local timezone offsets.
+ */
+function toLocalDayBoundaryIso(dateStr, boundary = "start") {
+  if (!dateStr || typeof dateStr !== "string") return undefined;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!match) return undefined;
+  const [, year, month, day] = match.map(Number);
+  const dt =
+    boundary === "end"
+      ? new Date(year, month - 1, day, 23, 59, 59, 999)
+      : new Date(year, month - 1, day, 0, 0, 0, 0);
+  if (
+    dt.getFullYear() !== year ||
+    dt.getMonth() !== month - 1 ||
+    dt.getDate() !== day
+  ) {
+    return undefined;
+  }
+  return dt.toISOString();
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -79,13 +107,8 @@ export default function Dashboard() {
   // URL search query parameters
   const urlKeyword = searchParams.get("q")?.trim() || "";
   const urlSemantic = searchParams.get("semantic")?.trim() || "";
-  const urlTab = searchParams.get("tab")?.trim() || "newest";
-  const urlSortBy = searchParams.get("sortBy")?.trim() || "";
-  const urlTag = searchParams.get("tag")?.trim() || "";
-  const urlNoAnswers = searchParams.get("noAnswers") === "true";
-  const urlNoAccepted = searchParams.get("noAcceptedAnswers") === "true";
-  const urlHasBounty = searchParams.get("hasBounty") === "true";
-  const urlDaysOld = searchParams.get("daysOld")?.trim() || "";
+  const urlStartDate = searchParams.get("start")?.trim() || "";
+  const urlEndDate = searchParams.get("end")?.trim() || "";
 
   // State management
   const [questions, setQuestions] = useState([]);
@@ -95,31 +118,17 @@ export default function Dashboard() {
   const [searchMode, setSearchMode] = useState(
     urlSemantic ? "semantic" : "keyword",
   );
+  const [startDateInput, setStartDateInput] = useState(urlStartDate);
+  const [endDateInput, setEndDateInput] = useState(urlEndDate);
+  const [isDateFilterOpen, setIsDateFilterOpen] = useState(
+    Boolean(urlStartDate || urlEndDate),
+  );
+  const [dateError, setDateError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // StackOverflow UI state
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [isMoreDropdownOpen, setIsMoreDropdownOpen] = useState(false);
-  const moreMenuRef = useRef(null);
-
-  // Filter panel state
-  const [filterNoAnswers, setFilterNoAnswers] = useState(urlNoAnswers);
-  const [filterNoAccepted, setFilterNoAccepted] = useState(urlNoAccepted);
-  const [filterNoStaging, setFilterNoStaging] = useState(false);
-  const [filterHasBounty, setFilterHasBounty] = useState(
-    urlHasBounty || urlTab === "bountied",
-  );
-  const [filterDaysOld, setFilterDaysOld] = useState(urlDaysOld);
-  const [filterSortBy, setFilterSortBy] = useState(
-    urlSortBy || (urlTab === "active" ? "active" : "newest"),
-  );
-  const [filterTagMode, setFilterTagMode] = useState("specified");
-  const [filterTagInput, setFilterTagInput] = useState(urlTag);
-
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
-
   // Track bookmarked question hashes for the current user
   const [savedHashes, setSavedHashes] = useState(() => new Set());
   const questionsPerPage = 5;
@@ -139,49 +148,7 @@ export default function Dashboard() {
     ? `Good to see you, ${firstName}.`
     : "Welcome to the forum.";
 
-  // Close "More" dropdown when clicking outside or pressing Escape
-  useEffect(() => {
-    if (!isMoreDropdownOpen) return;
-
-    const handleClickOutside = (event) => {
-      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target)) {
-        setIsMoreDropdownOpen(false);
-      }
-    };
-
-    const handleEscape = (event) => {
-      if (event.key === "Escape") {
-        setIsMoreDropdownOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [isMoreDropdownOpen]);
-
-  // Synchronize filter state with URL parameters
-  useEffect(() => {
-    setFilterNoAnswers(urlNoAnswers);
-    setFilterNoAccepted(urlNoAccepted);
-    setFilterHasBounty(urlHasBounty || urlTab === "bountied");
-    setFilterDaysOld(urlDaysOld);
-    setFilterSortBy(urlSortBy || urlTab || "newest");
-    setFilterTagInput(urlTag);
-  }, [
-    urlNoAnswers,
-    urlNoAccepted,
-    urlHasBounty,
-    urlTab,
-    urlDaysOld,
-    urlSortBy,
-    urlTag,
-  ]);
-
-  // Synchronize search state with URL parameters
+  // Synchronize search and date state with URL parameters
   useEffect(() => {
     if (urlSemantic) {
       setSearchQuery(urlSemantic);
@@ -194,15 +161,24 @@ export default function Dashboard() {
     }
   }, [urlKeyword, urlSemantic]);
 
+  useEffect(() => {
+    setStartDateInput(urlStartDate);
+    setEndDateInput(urlEndDate);
+    setDateError("");
+  }, [urlStartDate, urlEndDate]);
+
   // Fetch questions
   const fetchQuestions = useCallback(
-    async (query, mode) => {
+    async (query, mode, startStr = "", endStr = "") => {
       setIsLoading(true);
       setError(null);
 
       try {
         let data = [];
         const trimmedQuery = query?.trim() || "";
+        const startIso = toLocalDayBoundaryIso(startStr, "start");
+        const endIso = toLocalDayBoundaryIso(endStr, "end");
+        const hasDates = Boolean(startIso || endIso);
 
         if (trimmedQuery) {
           if (mode === "semantic") {
@@ -211,41 +187,36 @@ export default function Dashboard() {
             } else {
               data = await questionService.searchQuestionsSemantic(trimmedQuery);
             }
-          } else {
-            if (typeof questionService.searchByKeyword === "function") {
-              data = await questionService.searchByKeyword(trimmedQuery);
-            } else {
-              data = await questionService.getQuestions({
-                search: trimmedQuery,
+
+            if (hasDates && Array.isArray(data)) {
+              const startMs = startIso ? Date.parse(startIso) : null;
+              const endMs = endIso ? Date.parse(endIso) : null;
+              data = data.filter((q) => {
+                const createdMs = Date.parse(q.createdAt);
+                if (Number.isNaN(createdMs)) return false;
+                if (startMs !== null && createdMs < startMs) return false;
+                if (endMs !== null && createdMs > endMs) return false;
+                return true;
               });
             }
-          }
-        } else {
-          // If no custom sort/filter flags are in the URL, use getAllQuestions for default compatibility
-          const hasFilters = Boolean(
-            urlSortBy ||
-              urlTab !== "newest" ||
-              urlTag ||
-              urlNoAnswers ||
-              urlNoAccepted ||
-              urlHasBounty ||
-              urlDaysOld,
-          );
-
-          if (!hasFilters) {
-            data = await questionService.getAllQuestions(100);
+          } else if (!hasDates && typeof questionService.searchByKeyword === "function") {
+            data = await questionService.searchByKeyword(trimmedQuery);
           } else {
             data = await questionService.getQuestions({
-              limit: 100,
-              sortBy: urlSortBy || urlTab || "newest",
-              tab: urlTab,
-              tag: urlTag,
-              noAnswers: urlNoAnswers,
-              noAcceptedAnswers: urlNoAccepted,
-              hasBounty: urlHasBounty,
-              daysOld: urlDaysOld,
+              search: trimmedQuery,
+              ...(startIso ? { startDate: startIso } : {}),
+              ...(endIso ? { endDate: endIso } : {}),
             });
           }
+        } else if (hasDates) {
+          data = await questionService.getQuestions({
+            limit: 100,
+            ...(startIso ? { startDate: startIso } : {}),
+            ...(endIso ? { endDate: endIso } : {}),
+          });
+        } else {
+          // Default feed: fetch newest questions
+          data = await questionService.getAllQuestions(100);
         }
 
         setQuestions(Array.isArray(data) ? data : []);
@@ -258,31 +229,25 @@ export default function Dashboard() {
         setIsLoading(false);
       }
     },
-    [
-      urlSortBy,
-      urlTab,
-      urlTag,
-      urlNoAnswers,
-      urlNoAccepted,
-      urlHasBounty,
-      urlDaysOld,
-    ],
+    [],
   );
 
-  // Fetch questions when URL search parameters change
+  // Fetch questions when URL search or date parameters change
   useEffect(() => {
     if (urlSemantic) {
-      fetchQuestions(urlSemantic, "semantic");
+      fetchQuestions(urlSemantic, "semantic", urlStartDate, urlEndDate);
     } else if (urlKeyword) {
-      fetchQuestions(urlKeyword, "keyword");
+      fetchQuestions(urlKeyword, "keyword", urlStartDate, urlEndDate);
     } else {
-      fetchQuestions("", "keyword");
+      fetchQuestions("", "keyword", urlStartDate, urlEndDate);
     }
-  }, [urlKeyword, urlSemantic, fetchQuestions]);
+  }, [urlKeyword, urlSemantic, urlStartDate, urlEndDate, fetchQuestions]);
 
   // Load saved question hashes so bookmark icons reflect current state
   useEffect(() => {
-    if (!user) return undefined;
+    if (!user || typeof questionService.getSavedQuestions !== "function") {
+      return undefined;
+    }
     let isMounted = true;
 
     questionService
@@ -326,21 +291,25 @@ export default function Dashboard() {
     }
   };
 
-  // Search submission
+  // Search submission (preserves active date filters if any)
   const handleSearchSubmit = (e) => {
     e?.preventDefault();
 
     const trimmed = searchQuery.trim();
+    const next = new URLSearchParams();
 
     if (trimmed) {
       if (searchMode === "semantic") {
-        setSearchParams({ semantic: trimmed });
+        next.set("semantic", trimmed);
       } else {
-        setSearchParams({ q: trimmed });
+        next.set("q", trimmed);
       }
-    } else {
-      setSearchParams({});
     }
+
+    if (urlStartDate) next.set("start", urlStartDate);
+    if (urlEndDate) next.set("end", urlEndDate);
+
+    setSearchParams(next);
   };
 
   // Search mode switcher
@@ -350,87 +319,52 @@ export default function Dashboard() {
     const trimmed = searchQuery.trim();
 
     if (trimmed) {
+      const next = new URLSearchParams();
       if (mode === "semantic") {
-        setSearchParams({ semantic: trimmed });
+        next.set("semantic", trimmed);
       } else {
-        setSearchParams({ q: trimmed });
+        next.set("q", trimmed);
       }
+      if (urlStartDate) next.set("start", urlStartDate);
+      if (urlEndDate) next.set("end", urlEndDate);
+      setSearchParams(next);
     }
   };
 
-  // Tab switching
-  const handleTabChange = (tabKey) => {
-    const next = new URLSearchParams(searchParams);
-    next.set("tab", tabKey);
-    next.delete("q");
-    next.delete("semantic");
-    next.delete("noAnswers");
-    next.delete("noAcceptedAnswers");
-    next.delete("hasBounty");
-    next.delete("daysOld");
-
-    if (tabKey === "active") {
-      next.set("sortBy", "active");
-    } else if (tabKey === "newest") {
-      next.set("sortBy", "newest");
-    } else {
-      next.set("sortBy", tabKey);
-      if (tabKey === "bountied") {
-        next.set("hasBounty", "true");
-      }
+  // Apply inclusive date range filter
+  const handleDateFilterApply = () => {
+    if (startDateInput && endDateInput && startDateInput > endDateInput) {
+      setDateError("Start date cannot be after end date.");
+      return;
     }
+
+    setDateError("");
+    const next = new URLSearchParams(searchParams);
+
+    if (startDateInput) next.set("start", startDateInput);
+    else next.delete("start");
+
+    if (endDateInput) next.set("end", endDateInput);
+    else next.delete("end");
+
     setSearchParams(next);
   };
 
-  // Apply custom filter panel settings
-  const applyCustomFilter = () => {
+  // Clear date range filter and restore default feed
+  const handleDateFilterReset = () => {
+    setStartDateInput("");
+    setEndDateInput("");
+    setDateError("");
+
     const next = new URLSearchParams(searchParams);
-    if (filterNoAnswers) next.set("noAnswers", "true");
-    else next.delete("noAnswers");
-
-    if (filterNoAccepted) next.set("noAcceptedAnswers", "true");
-    else next.delete("noAcceptedAnswers");
-
-    if (filterHasBounty) next.set("hasBounty", "true");
-    else next.delete("hasBounty");
-
-    if (filterDaysOld) next.set("daysOld", filterDaysOld);
-    else next.delete("daysOld");
-
-    if (filterSortBy) {
-      next.set("sortBy", filterSortBy);
-      next.set("tab", filterSortBy);
-    } else {
-      next.delete("sortBy");
-    }
-
-    if (filterTagMode === "specified" && filterTagInput.trim()) {
-      next.set("tag", filterTagInput.trim());
-    } else {
-      next.delete("tag");
-    }
-
-    setSearchParams(next);
-    setIsFilterOpen(false);
-  };
-
-  // Clear all active filters and tabs
-  const clearAllFilters = () => {
-    setSearchParams({});
-    setIsFilterOpen(false);
-    setIsMoreDropdownOpen(false);
-  };
-
-  // Tag click helper
-  const handleTagClick = (tag) => {
-    const next = new URLSearchParams(searchParams);
-    next.set("tag", tag);
+    next.delete("start");
+    next.delete("end");
     setSearchParams(next);
   };
 
   // Feed statistics
   const stats = useMemo(() => {
-    const totalCount = questions.length;
+    const totalQuestions = questions.length;
 
     const totalReplies = questions.reduce(
       (sum, q) => sum + (Number(q.answerCount) || 0),
@@ -444,7 +378,7 @@ export default function Dashboard() {
     const yours = questions.filter((q) => isAuthoredByUser(q, user)).length;
 
     return {
-      totalQuestions: totalCount,
+      totalQuestions,
       totalReplies,
       unanswered,
       yours,
@@ -460,80 +394,24 @@ export default function Dashboard() {
     urlKeyword || (searchQuery && searchMode === "keyword"),
   );
 
-  const hasAnyActiveFilter = Boolean(
-    urlTag ||
-      urlNoAnswers ||
-      urlNoAccepted ||
-      urlHasBounty ||
-      urlDaysOld ||
-      (urlTab && urlTab !== "newest") ||
-      (urlSortBy && urlSortBy !== "newest"),
-  );
+  const hasAppliedDateFilter = Boolean(urlStartDate || urlEndDate);
+  const hasDateFilterInput = Boolean(startDateInput || endDateInput);
 
   const feedModeBadge = isSemanticActive
     ? "AI SEMANTIC SEARCH"
     : isKeywordActive
       ? "KEYWORD SEARCH"
-      : urlTab !== "newest"
-        ? urlTab.toUpperCase()
-        : urlTag
-          ? `TAG: ${urlTag.toUpperCase()}`
-          : "NEWEST THREADS";
+      : hasAppliedDateFilter
+        ? "DATE FILTER"
+        : "NEWEST THREADS";
 
   const emptyMessage = isSemanticActive
     ? `No semantic matches found for "${urlSemantic || searchQuery}".`
     : isKeywordActive
       ? `No questions matched "${urlKeyword || searchQuery}".`
-      : urlTab === "bountied" || urlHasBounty
-        ? "No bountied questions found right now."
-        : urlTag
-          ? `No questions found with tag "${urlTag}".`
-          : hasAnyActiveFilter
-            ? "No questions found matching these filters."
-            : "No questions found. Be the first to ask!";
-
-  // Dynamic header title matching StackOverflow tabs
-  const getHeaderTitle = () => {
-    if (urlTag) return `[${urlTag}] Questions`;
-    if (urlTab === "active" || urlSortBy === "active" || urlSortBy === "recent activity") {
-      return "Recently Active Questions";
-    }
-    if (urlTab === "unanswered" || urlNoAnswers) {
-      return "Unanswered Questions";
-    }
-    if (urlTab === "score" || urlSortBy === "score" || urlSortBy === "highest score") {
-      return "Highest Scored Questions";
-    }
-    if (urlTab === "frequent" || urlSortBy === "frequent" || urlSortBy === "most frequent") {
-      return "Most Frequent Questions";
-    }
-    if (urlTab === "trending" || urlSortBy === "trending") {
-      return "Trending Questions";
-    }
-    if (urlTab === "bountied" || urlSortBy === "bountied") {
-      return "Bountied Questions";
-    }
-    if (urlTab === "week") {
-      return "Top Questions This Week";
-    }
-    if (urlTab === "month") {
-      return "Top Questions This Month";
-    }
-    return "Newest Questions";
-  };
-
-  const moreOptions = [
-    { key: "bountied", label: "Bountied" },
-    { key: "unanswered", label: "Unanswered" },
-    { key: "frequent", label: "Frequent" },
-    { key: "score", label: "Score" },
-    { key: "trending", label: "Trending" },
-    { key: "week", label: "Week" },
-    { key: "month", label: "Month" },
-  ];
-
-  const activeMoreOption = moreOptions.find((opt) => opt.key === urlTab);
-  const isMoreTabActive = Boolean(activeMoreOption);
+      : hasAppliedDateFilter
+        ? "No questions found within the selected date range."
+        : "No questions found. Be the first to ask!";
 
   return (
     <div className={styles.dashboard}>
@@ -630,241 +508,14 @@ export default function Dashboard() {
 
       {/* Discussion Feed */}
       <section className={styles.feedCard}>
-        {/* StackOverflow Style Main Header */}
-        <div className={styles.soHeader}>
-          <h1 className={styles.soTitle}>{getHeaderTitle()}</h1>
-
-          <Link to="/questions/ask" className={styles.askButton}>
-            Ask Question
-          </Link>
-        </div>
-
-        {/* Sub-header Bar: Question Count + Tabs + Filter Button */}
-        <div className={styles.soSubHeader}>
-          <div className={styles.soQuestionCount}>
-            {totalQuestions.toLocaleString()} questions
+        <div className={styles.feedHeader}>
+          <div>
+            <h2 className={styles.feedTitle}>Discussion feed</h2>
+            <p className={styles.feedSubtitle}>
+              Your threads use a slim left accent in this list.
+            </p>
           </div>
 
-          <div className={styles.soControls}>
-            <div className={styles.soTabGroup}>
-              <button
-                type="button"
-                className={`${styles.soTab} ${urlTab === "newest" && !isMoreTabActive ? styles.soTabActive : ""}`}
-                onClick={() => handleTabChange("newest")}
-              >
-                Newest
-              </button>
-
-              <button
-                type="button"
-                className={`${styles.soTab} ${urlTab === "active" ? styles.soTabActive : ""}`}
-                onClick={() => handleTabChange("active")}
-              >
-                Active
-              </button>
-
-              <div className={styles.moreDropdownContainer} ref={moreMenuRef}>
-                <button
-                  type="button"
-                  aria-haspopup="menu"
-                  aria-expanded={isMoreDropdownOpen}
-                  className={`${styles.soTab} ${styles.moreTabButton} ${isMoreTabActive ? styles.soTabActive : ""}`}
-                  onClick={() => setIsMoreDropdownOpen((prev) => !prev)}
-                >
-                  {activeMoreOption ? activeMoreOption.label : "More"}{" "}
-                  <ChevronDown size={14} />
-                </button>
-
-                {isMoreDropdownOpen && (
-                  <div className={styles.moreDropdownMenu} role="menu">
-                    {moreOptions.map((opt) => (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        role="menuitem"
-                        className={`${styles.moreDropdownItem} ${urlTab === opt.key ? styles.moreDropdownItemActive : ""}`}
-                        onClick={() => {
-                          handleTabChange(opt.key);
-                          setIsMoreDropdownOpen(false);
-                        }}
-                      >
-                        <span>{opt.label}</span>
-                        {opt.badge && (
-                          <span className={styles.moreBadge}>{opt.badge}</span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className={`${styles.filterToggleButton} ${isFilterOpen ? styles.filterToggleButtonActive : ""}`}
-              onClick={() => setIsFilterOpen(!isFilterOpen)}
-            >
-              <SlidersHorizontal size={14} />
-              Filter
-            </button>
-          </div>
-        </div>
-
-        {/* Collapsible Filter Panel (Matching Image 1) */}
-        {isFilterOpen && (
-          <div className={styles.filterPanel}>
-            <div className={styles.filterGrid}>
-              {/* Column 1: Filter by */}
-              <div className={styles.filterColumn}>
-                <h4 className={styles.filterHeading}>Filter by</h4>
-
-                <label className={styles.filterCheckbox}>
-                  <input
-                    type="checkbox"
-                    checked={filterNoAnswers}
-                    onChange={(e) => setFilterNoAnswers(e.target.checked)}
-                  />
-                  <span>No answers</span>
-                </label>
-
-                <label className={styles.filterCheckbox}>
-                  <input
-                    type="checkbox"
-                    checked={filterNoAccepted}
-                    onChange={(e) => setFilterNoAccepted(e.target.checked)}
-                  />
-                  <span>No upvoted or accepted answers</span>
-                </label>
-
-                <label className={styles.filterCheckbox}>
-                  <input
-                    type="checkbox"
-                    checked={filterNoStaging}
-                    onChange={(e) => setFilterNoStaging(e.target.checked)}
-                  />
-                  <span>No Staging Ground</span>
-                </label>
-
-                <label className={styles.filterCheckbox}>
-                  <input
-                    type="checkbox"
-                    checked={filterHasBounty}
-                    onChange={(e) => setFilterHasBounty(e.target.checked)}
-                  />
-                  <span>Has bounty</span>
-                </label>
-
-                <div className={styles.filterDaysOldRow}>
-                  <input
-                    type="number"
-                    className={styles.daysOldInput}
-                    value={filterDaysOld}
-                    onChange={(e) => setFilterDaysOld(e.target.value)}
-                    placeholder=""
-                    min="1"
-                  />
-                  <span>Days old</span>
-                </div>
-              </div>
-
-              {/* Column 2: Sorted by */}
-              <div className={styles.filterColumn}>
-                <h4 className={styles.filterHeading}>Sorted by</h4>
-
-                {[
-                  { key: "newest", label: "Newest" },
-                  { key: "active", label: "Recent activity" },
-                  { key: "score", label: "Highest score" },
-                  { key: "frequent", label: "Most frequent" },
-                  { key: "bounty_ending", label: "Bounty ending soon" },
-                  { key: "trending", label: "Trending" },
-                  { key: "most_activity", label: "Most activity" },
-                ].map((item) => (
-                  <label key={item.key} className={styles.filterRadio}>
-                    <input
-                      type="radio"
-                      name="filterSortBy"
-                      value={item.key}
-                      checked={filterSortBy === item.key}
-                      onChange={() => setFilterSortBy(item.key)}
-                    />
-                    <span>{item.label}</span>
-                  </label>
-                ))}
-              </div>
-
-              {/* Column 3: Tagged with */}
-              <div className={styles.filterColumn}>
-                <h4 className={styles.filterHeading}>Tagged with</h4>
-
-                <label className={styles.filterRadio}>
-                  <input
-                    type="radio"
-                    name="filterTagMode"
-                    value="watched"
-                    checked={filterTagMode === "watched"}
-                    onChange={() => setFilterTagMode("watched")}
-                  />
-                  <span>My watched tags</span>
-                </label>
-
-                <label className={styles.filterRadio}>
-                  <input
-                    type="radio"
-                    name="filterTagMode"
-                    value="specified"
-                    checked={filterTagMode === "specified"}
-                    onChange={() => setFilterTagMode("specified")}
-                  />
-                  <span>The following tags:</span>
-                </label>
-
-                <input
-                  type="text"
-                  className={styles.filterTagInput}
-                  placeholder="e.g. javascript or python"
-                  value={filterTagInput}
-                  onChange={(e) => setFilterTagInput(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className={styles.filterActions}>
-              <button
-                type="button"
-                className={styles.applyFilterButton}
-                onClick={applyCustomFilter}
-              >
-                Apply filter
-              </button>
-
-              <button
-                type="button"
-                className={styles.cancelFilterButton}
-                onClick={() => setIsFilterOpen(false)}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Existing Mode Badge & Active Filter Clear */}
-        <div className={styles.feedNoticeRow}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "13px", color: "#6a737c" }}>
-              Discussion feed: your threads use a blue indicator.
-            </span>
-            {hasAnyActiveFilter && (
-              <button
-                type="button"
-                className={styles.clearFiltersButton}
-                onClick={clearAllFilters}
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
           <span className={styles.feedBadge}>{feedModeBadge}</span>
         </div>
 
@@ -971,8 +622,116 @@ export default function Dashboard() {
             >
               Search
             </button>
+
+            <button
+              type="button"
+              className={`${styles.filterToggleButton} ${
+                isDateFilterOpen || hasAppliedDateFilter
+                  ? styles.filterToggleButtonActive
+                  : ""
+              }`}
+              onClick={() => setIsDateFilterOpen((prev) => !prev)}
+              aria-expanded={isDateFilterOpen}
+              aria-controls="home-date-filter-panel"
+            >
+              <SlidersHorizontal size={14} aria-hidden="true" />
+              <span>Filter</span>
+            </button>
           </div>
         </form>
+
+        {/* Collapsible Date Range Filter Panel */}
+        {isDateFilterOpen && (
+          <div
+            id="home-date-filter-panel"
+            className={styles.dateFilterSection}
+            role="group"
+            aria-label="Filter questions by creation date"
+          >
+            <div className={styles.dateFilterRow}>
+              <div className={styles.dateInputsGroup}>
+                <label
+                  className={styles.dateInputWrap}
+                  htmlFor="filter-start-date"
+                >
+                  <Calendar
+                    size={15}
+                    className={styles.dateIcon}
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="filter-start-date"
+                    type="date"
+                    aria-label="Start date"
+                    className={styles.dateInput}
+                    value={startDateInput}
+                    max={endDateInput || undefined}
+                    onChange={(e) => {
+                      setStartDateInput(e.target.value);
+                      if (dateError) setDateError("");
+                    }}
+                  />
+                </label>
+
+                <span className={styles.dateSeparator} aria-hidden="true">
+                  —
+                </span>
+
+                <label
+                  className={styles.dateInputWrap}
+                  htmlFor="filter-end-date"
+                >
+                  <Calendar
+                    size={15}
+                    className={styles.dateIcon}
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="filter-end-date"
+                    type="date"
+                    aria-label="End date"
+                    className={styles.dateInput}
+                    value={endDateInput}
+                    min={startDateInput || undefined}
+                    onChange={(e) => {
+                      setEndDateInput(e.target.value);
+                      if (dateError) setDateError("");
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div className={styles.dateActionsGroup}>
+                <button
+                  type="button"
+                  className={styles.dateSearchButton}
+                  onClick={handleDateFilterApply}
+                  aria-label="Apply date range filter"
+                  title="Search by date range"
+                >
+                  <Search size={15} aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  className={styles.dateResetButton}
+                  onClick={handleDateFilterReset}
+                  disabled={!hasDateFilterInput && !hasAppliedDateFilter}
+                  aria-label="Reset date range filter"
+                  title="Reset date filter"
+                >
+                  <RotateCcw size={15} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {dateError && (
+              <p className={styles.dateError} role="alert">
+                {dateError}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Loading, Error, Empty and Question List States */}
         {isLoading ? (
@@ -997,54 +756,30 @@ export default function Dashboard() {
           <div className={styles.questionList}>
             {paginatedQuestions.map((question) => {
               const mine = isAuthoredByUser(question, user);
-              const targetHash =
-                question.questionHash ||
-                (typeof question.id === "string" ? question.id : "");
+              // questionHash must be the 16-char hex string; never fall back to
+              // a numeric id — the backend validation would reject it with a 422.
+              const targetHash = question.questionHash;
 
-              // Skip rendering questions whose hash is missing
+              // Skip rendering questions whose hash is missing to avoid broken links.
               if (!targetHash) return null;
 
               return (
-                <div
+                <Link
                   key={targetHash}
-                  className={`${styles.soQuestionItem} ${
-                    mine ? styles.soQuestionItemMine : ""
+                  to={`/questions/${targetHash}`}
+                  className={`${styles.questionRow} ${
+                    mine ? styles.questionRowMine : ""
                   }`}
                 >
-                  {/* Left Stats Column (Votes, Answers, Views) */}
-                  <div className={styles.soStatsCol}>
-                    <div className={styles.soStatVotes}>
-                      <strong>{question.votes ?? question.likesCount ?? 0}</strong> votes
-                    </div>
+                  {/* Author Avatar */}
+                  <AuthorAvatar author={question.author} mine={mine} />
 
-                    <div
-                      className={`${styles.soStatAnswers} ${
-                        question.hasAcceptedAnswer
-                          ? styles.soStatAnswersAccepted
-                          : question.answerCount > 0
-                            ? styles.soStatAnswersHas
-                            : ""
-                      }`}
-                    >
-                      <strong>{question.answerCount ?? 0}</strong> answers
-                    </div>
+                  {/* Question Content */}
+                  <div className={styles.questionContent}>
+                    <div className={styles.questionTop}>
+                      <h3 className={styles.questionTitle}>{question.title}</h3>
 
-                    <div className={styles.soStatViews}>
-                      <strong>{question.views ?? 0}</strong> views
-                    </div>
-                  </div>
-
-                  {/* Right Content Column */}
-                  <div className={styles.soContentCol}>
-                    <div className={styles.soTitleRow}>
-                      <Link
-                        to={`/questions/${targetHash}`}
-                        className={styles.soQuestionLink}
-                      >
-                        {question.title}
-                      </Link>
-
-                      <div className={styles.soTitleActions}>
+                      <div className={styles.titleActions}>
                         {mine && <span className={styles.yoursBadge}>YOURS</span>}
                         <button
                           type="button"
@@ -1073,55 +808,56 @@ export default function Dashboard() {
                       </div>
                     </div>
 
-                    <div className={styles.soSnippet}>
+                    <div className={styles.questionExcerpt}>
                       <RichTextContent content={question.content} />
                     </div>
 
-                    <div className={styles.soBottomRow}>
-                      {/* Tag Pills */}
-                      <div className={styles.soTagList}>
-                        {Array.isArray(question.tags) && question.tags.length > 0 ? (
-                          question.tags.map((tag, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              className={styles.soTagPill}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                handleTagClick(tag);
-                              }}
-                            >
-                              {tag}
-                            </button>
-                          ))
-                        ) : (
-                          <span className={styles.soTagPill}>discussion</span>
-                        )}
-                      </div>
+                    <div className={styles.questionMeta}>
+                      <span
+                        className={styles.metaStat}
+                        title="Unique views"
+                        aria-label={`${question.viewCount ?? 0} views`}
+                      >
+                        <Eye size={13} aria-hidden="true" />
+                        <span>{question.viewCount ?? 0}</span>
+                      </span>
 
-                      {/* Author Signature Block */}
-                      <div className={styles.soAuthorSignature}>
-                        <AuthorAvatar author={question.author} mine={mine} />
+                      <span className={styles.metaDot} aria-hidden="true">
+                        •
+                      </span>
 
-                        <span className={styles.soAuthorName}>
-                          {question.author?.username ||
-                            question.author?.fullName ||
-                            "Anonymous"}
-                        </span>
+                      <span
+                        className={styles.metaReplies}
+                        title="Answers"
+                        aria-label={`${question.answerCount ?? 0} answers`}
+                      >
+                        <MessageSquare size={13} aria-hidden="true" />
+                        <span>{question.answerCount ?? 0}</span>
+                      </span>
 
-                        <span className={styles.soAuthorReputation}>
-                          {(
-                            question.author?.reputation || 1
-                          ).toLocaleString()}
-                        </span>
+                      <span className={styles.metaDot} aria-hidden="true">
+                        •
+                      </span>
 
-                        <span className={styles.soAskedTime}>
-                          asked {timeAgo(question.createdAt)}
-                        </span>
-                      </div>
+                      <span
+                        className={styles.metaLikes}
+                        title="Likes"
+                        aria-label={`${question.likesCount ?? 0} likes`}
+                      >
+                        <Heart size={13} aria-hidden="true" />
+                        <span>{question.likesCount ?? 0}</span>
+                      </span>
+
+                      <span className={styles.metaDot} aria-hidden="true">
+                        •
+                      </span>
+
+                      <span>{timeAgo(question.createdAt)}</span>
+
+                      <span>by {question.author?.fullName || "Anonymous"}</span>
                     </div>
                   </div>
-                </div>
+                </Link>
               );
             })}
           </div>

@@ -46,15 +46,6 @@ export const createQuestionValidation = [
         .isLength({ min: 10 })
         .withMessage("Content must be at least 10 characters long"),
 
-    body("tags")
-        .optional()
-        .isString()
-        .withMessage("Tags must be a string")
-        .bail()
-        .trim()
-        .isLength({ max: 255 })
-        .withMessage("Tags must be at most 255 characters long"),
-
     validationErrorHandler,
 ];
 
@@ -152,6 +143,31 @@ export default getSimilarQuestionsValidation;
 export const LIST_QUESTIONS_MAX_LIMIT = 100;
 export const KEYWORD_MAX_LENGTH = 200;
 
+const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATETIME_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+
+function isValidCalendarOrIsoDate(value) {
+    if (typeof value !== "string") return false;
+    const trimmed = value.trim();
+    if (!trimmed) return true;
+
+    if (DATE_ONLY_REGEX.test(trimmed)) {
+        const [y, m, d] = trimmed.split("-").map(Number);
+        const parsed = new Date(y, m - 1, d);
+        return (
+            parsed.getFullYear() === y &&
+            parsed.getMonth() === m - 1 &&
+            parsed.getDate() === d
+        );
+    }
+
+    if (ISO_DATETIME_REGEX.test(trimmed)) {
+        return !Number.isNaN(Date.parse(trimmed));
+    }
+
+    return false;
+}
+
 export const listQuestionsValidation = [
     query("q")
         .optional()
@@ -190,36 +206,36 @@ export const listQuestionsValidation = [
             `limit must be an integer between 1 and ${LIST_QUESTIONS_MAX_LIMIT}`,
         ),
 
-    query("sortBy")
-        .optional()
+    query("startDate")
+        .optional({ values: "falsy" })
         .isString()
-        .trim(),
+        .withMessage("startDate must be a string")
+        .bail()
+        .custom(isValidCalendarOrIsoDate)
+        .withMessage("startDate must be a valid YYYY-MM-DD or ISO-8601 date"),
 
-    query("tab")
-        .optional()
+    query("endDate")
+        .optional({ values: "falsy" })
         .isString()
-        .trim(),
-
-    query("noAnswers")
-        .optional()
-        .isIn(["true", "false", true, false]),
-
-    query("noAcceptedAnswers")
-        .optional()
-        .isIn(["true", "false", true, false]),
-
-    query("hasBounty")
-        .optional()
-        .isIn(["true", "false", true, false]),
-
-    query("daysOld")
-        .optional(),
-
-    query("tag")
-        .optional()
-        .isString()
-        .trim()
-        .isLength({ max: 100 }),
+        .withMessage("endDate must be a string")
+        .bail()
+        .custom(isValidCalendarOrIsoDate)
+        .withMessage("endDate must be a valid YYYY-MM-DD or ISO-8601 date")
+        .bail()
+        .custom((endVal, { req }) => {
+            const startVal = req.query?.startDate;
+            if (!startVal || !endVal) return true;
+            const startTime = DATE_ONLY_REGEX.test(startVal.trim())
+                ? new Date(`${startVal.trim()}T00:00:00`).getTime()
+                : Date.parse(startVal.trim());
+            const endTime = DATE_ONLY_REGEX.test(endVal.trim())
+                ? new Date(`${endVal.trim()}T23:59:59.999`).getTime()
+                : Date.parse(endVal.trim());
+            if (startTime > endTime) {
+                throw new Error("startDate cannot be after endDate");
+            }
+            return true;
+        }),
 
     validationErrorHandler,
 ];
@@ -368,15 +384,6 @@ export const updateQuestionValidation = [
         .trim()
         .isLength({ min: 10 })
         .withMessage("Content must be at least 10 characters long"),
-
-    body("tags")
-        .optional()
-        .isString()
-        .withMessage("Tags must be a string")
-        .bail()
-        .trim()
-        .isLength({ max: 255 })
-        .withMessage("Tags must be at most 255 characters long"),
 
     validationErrorHandler,
 ];

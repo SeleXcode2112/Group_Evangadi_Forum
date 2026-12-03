@@ -56,40 +56,7 @@ export const runSchemaMigrations = async () => {
       console.log('Added reputation column to users table.');
     }
 
-    // 3. Ensure `views` column exists on questions table
-    const [viewCols] = await db.execute(
-      `SHOW COLUMNS FROM questions LIKE 'views'`
-    );
-    if (!viewCols || viewCols.length === 0) {
-      await db.execute(
-        `ALTER TABLE questions ADD COLUMN views INT DEFAULT 0 AFTER content`
-      );
-      console.log('Added views column to questions table.');
-    }
-
-    // 4. Ensure `tags` column exists on questions table
-    const [tagCols] = await db.execute(
-      `SHOW COLUMNS FROM questions LIKE 'tags'`
-    );
-    if (!tagCols || tagCols.length === 0) {
-      await db.execute(
-        `ALTER TABLE questions ADD COLUMN tags VARCHAR(255) DEFAULT '' AFTER content`
-      );
-      console.log('Added tags column to questions table.');
-    }
-
-    // 5. Ensure `bounty` column exists on questions table
-    const [bountyCols] = await db.execute(
-      `SHOW COLUMNS FROM questions LIKE 'bounty'`
-    );
-    if (!bountyCols || bountyCols.length === 0) {
-      await db.execute(
-        `ALTER TABLE questions ADD COLUMN bounty INT DEFAULT 0 AFTER views`
-      );
-      console.log('Added bounty column to questions table.');
-    }
-
-    // 6. Ensure `answer_comments` table exists for follow-up replies
+    // 3. Ensure `answer_comments` table exists for follow-up replies
     await db.execute(
       `CREATE TABLE IF NOT EXISTS answer_comments (
         comment_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -105,7 +72,7 @@ export const runSchemaMigrations = async () => {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
     );
 
-    // 7. Ensure `question_bookmarks` table exists for saved threads
+    // 4. Ensure `question_bookmarks` table exists for saved threads
     await db.execute(
       `CREATE TABLE IF NOT EXISTS question_bookmarks (
         user_id INT NOT NULL,
@@ -115,6 +82,19 @@ export const runSchemaMigrations = async () => {
         FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
         FOREIGN KEY (question_id) REFERENCES questions(question_id) ON DELETE CASCADE,
         INDEX idx_question_bookmarks_user_id (user_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+    );
+
+    // 5. Ensure `question_views` table exists for unique authenticated user view tracking
+    await db.execute(
+      `CREATE TABLE IF NOT EXISTS question_views (
+        user_id INT NOT NULL,
+        question_id INT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, question_id),
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+        FOREIGN KEY (question_id) REFERENCES questions(question_id) ON DELETE CASCADE,
+        INDEX idx_question_views_question_id (question_id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
     );
   } catch (err) {

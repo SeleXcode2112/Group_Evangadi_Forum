@@ -47,16 +47,11 @@ const generateQuestionHash = () => {
 };
 
 export const createQuestionWithVectorService = async (payload) => {
-    const { userId, title, content, tags } = payload;
-    const formattedTags = Array.isArray(tags)
-        ? tags.join(", ")
-        : typeof tags === "string"
-        ? tags.trim()
-        : "";
+    const { userId, title, content } = payload;
 
     const insertQuestionSql = `
-        INSERT INTO questions (question_hash, user_id, title, content, tags)
-        VALUES (?, ?, ?, ?, ?);
+        INSERT INTO questions (question_hash, user_id, title, content)
+        VALUES (?, ?, ?, ?);
     `;
 
     const questionHash = generateQuestionHash();
@@ -69,7 +64,6 @@ export const createQuestionWithVectorService = async (payload) => {
             userId,
             title,
             content,
-            formattedTags,
         ]);
     } catch (error) {
         if (error?.code === "ER_NO_REFERENCED_ENTRY") {
@@ -86,8 +80,6 @@ export const createQuestionWithVectorService = async (payload) => {
         questionHash,
         title,
         content,
-        tags: formattedTags,
-        views: 0,
         userId,
     };
 
@@ -143,41 +135,67 @@ export const createQuestionWithVectorService = async (payload) => {
 // TASK: T-10 - List Questions Query Helpers
 // ============================================================================
 
+/**
+ * Parses a date-only (YYYY-MM-DD) or ISO-8601 datetime string into a Date
+ * representing the inclusive start or end boundary.
+ */
+export const parseDateBoundary = (value, boundary = "start") => {
+    if (value instanceof Date) {
+        return Number.isNaN(value.getTime()) ? null : value;
+    }
+    if (typeof value !== "string") return null;
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+
+    const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+    if (dateOnlyMatch) {
+        const [, year, month, day] = dateOnlyMatch.map(Number);
+        const dt =
+            boundary === "end"
+                ? new Date(year, month - 1, day, 23, 59, 59, 999)
+                : new Date(year, month - 1, day, 0, 0, 0, 0);
+        if (
+            dt.getFullYear() !== year ||
+            dt.getMonth() !== month - 1 ||
+            dt.getDate() !== day
+        ) {
+            return null;
+        }
+        return dt;
+    }
+
+    const parsed = new Date(trimmed);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
 export const parseListQuestionsQuery = (rawQuery = {}) => {
     const keywordParam = rawQuery.search ?? rawQuery.q;
     const keyword = typeof keywordParam === "string" ? keywordParam.trim() : "";
     const mine = rawQuery.mine === "true" || rawQuery.mine === true;
-    const sortBy =
-        typeof rawQuery.sortBy === "string"
-            ? rawQuery.sortBy.trim().toLowerCase()
-            : typeof rawQuery.tab === "string"
-            ? rawQuery.tab.trim().toLowerCase()
-            : "newest";
-    const noAnswers = rawQuery.noAnswers === "true" || rawQuery.noAnswers === true;
-    const noAcceptedAnswers =
-        rawQuery.noAcceptedAnswers === "true" || rawQuery.noAcceptedAnswers === true;
-    const hasBounty = rawQuery.hasBounty === "true" || rawQuery.hasBounty === true;
-    const daysOld = Number.parseInt(rawQuery.daysOld, 10);
-    const tag = typeof rawQuery.tag === "string" ? rawQuery.tag.trim() : "";
 
     const page = Number.parseInt(rawQuery.page, 10);
     const limit = Number.parseInt(rawQuery.limit, 10);
+    const startDate = parseDateBoundary(rawQuery.startDate, "start");
+    const endDate = parseDateBoundary(rawQuery.endDate, "end");
 
-    return {
+    const parsed = {
         keyword,
         mine,
-        sortBy,
-        noAnswers,
-        noAcceptedAnswers,
-        hasBounty,
-        daysOld: Number.isInteger(daysOld) && daysOld > 0 ? daysOld : null,
-        tag,
         page: Number.isInteger(page) && page > 0 ? page : 1,
         limit:
             Number.isInteger(limit) && limit > 0
                 ? Math.min(limit, LIST_QUESTIONS_MAX_LIMIT)
                 : LIST_QUESTIONS_DEFAULT_LIMIT,
     };
+
+    if (startDate) {
+        parsed.startDate = startDate;
+    }
+    if (endDate) {
+        parsed.endDate = endDate;
+    }
+
+    return parsed;
 };
 
 export const escapeLike = (value) =>
@@ -187,12 +205,8 @@ export const buildListQuestionsQuery = ({
     keyword = "",
     mine = false,
     userId,
-    sortBy = "newest",
-    noAnswers = false,
-    noAcceptedAnswers = false,
-    hasBounty = false,
-    daysOld = null,
-    tag = "",
+    startDate = null,
+    endDate = null,
     page = 1,
     limit = LIST_QUESTIONS_DEFAULT_LIMIT,
 }) => {
@@ -206,41 +220,20 @@ export const buildListQuestionsQuery = ({
 
     if (keyword) {
         const pattern = `%${escapeLike(keyword)}%`;
-        conditions.push("(q.title LIKE ? OR q.content LIKE ? OR q.tags LIKE ?)");
-        params.push(pattern, pattern, pattern);
+        conditions.push("(q.title LIKE ? OR q.content LIKE ?)");
+        params.push(pattern, pattern);
     }
 
-    if (tag) {
-        const tagPattern = `%${escapeLike(tag)}%`;
-        conditions.push("(q.tags LIKE ? OR q.title LIKE ? OR q.content LIKE ?)");
-        params.push(tagPattern, tagPattern, tagPattern);
+    const parsedStart = parseDateBoundary(startDate, "start");
+    if (parsedStart) {
+        conditions.push("q.created_at >= ?");
+        params.push(parsedStart);
     }
 
-    if (noAnswers || sortBy === "unanswered") {
-        conditions.push(
-            "(SELECT COUNT(*) FROM answers a WHERE a.question_id = q.question_id) = 0",
-        );
-    }
-
-    if (noAcceptedAnswers) {
-        conditions.push(
-            "NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.question_id AND a.is_accepted = 1)",
-        );
-    }
-
-    if (hasBounty || sortBy === "bountied" || sortBy === "bounty_ending") {
-        conditions.push("COALESCE(q.bounty, 0) > 0");
-    }
-
-    if (daysOld && Number.isInteger(daysOld) && daysOld > 0) {
-        conditions.push("q.created_at >= NOW() - INTERVAL ? DAY");
-        params.push(daysOld);
-    }
-
-    if (sortBy === "week") {
-        conditions.push("q.created_at >= NOW() - INTERVAL 7 DAY");
-    } else if (sortBy === "month") {
-        conditions.push("q.created_at >= NOW() - INTERVAL 30 DAY");
+    const parsedEnd = parseDateBoundary(endDate, "end");
+    if (parsedEnd) {
+        conditions.push("q.created_at <= ?");
+        params.push(parsedEnd);
     }
 
     const whereClause = conditions.length
@@ -249,66 +242,29 @@ export const buildListQuestionsQuery = ({
 
     const offset = (page - 1) * limit;
 
-    // Sorting strategies matching StackOverflow tabs and filter panel
-    let orderClause = "ORDER BY q.created_at DESC, q.question_id DESC";
-    if (
-        sortBy === "active" ||
-        sortBy === "recent activity" ||
-        sortBy === "recent_activity"
-    ) {
-        orderClause =
-            "ORDER BY COALESCE((SELECT MAX(a.created_at) FROM answers a WHERE a.question_id = q.question_id), q.updated_at, q.created_at) DESC, q.question_id DESC";
-    } else if (
-        sortBy === "score" ||
-        sortBy === "highest score" ||
-        sortBy === "highest_score"
-    ) {
-        orderClause =
-            "ORDER BY (SELECT COUNT(*) FROM question_likes ql WHERE ql.question_id = q.question_id) DESC, q.created_at DESC";
-    } else if (
-        sortBy === "frequent" ||
-        sortBy === "most frequent" ||
-        sortBy === "most_frequent" ||
-        sortBy === "most activity" ||
-        sortBy === "most_activity"
-    ) {
-        orderClause =
-            "ORDER BY (SELECT COUNT(*) FROM answers a WHERE a.question_id = q.question_id) DESC, q.views DESC, q.created_at DESC";
-    } else if (sortBy === "trending") {
-        orderClause =
-            "ORDER BY ((SELECT COUNT(*) FROM answers a WHERE a.question_id = q.question_id) * 2 + (SELECT COUNT(*) FROM question_likes ql WHERE ql.question_id = q.question_id) * 3 + COALESCE(q.views, 0)) DESC, q.created_at DESC";
-    } else if (sortBy === "week" || sortBy === "month") {
-        orderClause =
-            "ORDER BY (SELECT COUNT(*) FROM question_likes ql WHERE ql.question_id = q.question_id) DESC, (SELECT COUNT(*) FROM answers a WHERE a.question_id = q.question_id) DESC, q.created_at DESC";
-    }
-
     const listSql = `
         SELECT
             q.question_id AS id,
             q.question_hash,
             q.title,
             q.content,
-            q.tags,
-            COALESCE(q.views, 0) AS views,
             LEFT(q.content, ${CONTENT_PREVIEW_LENGTH}) AS content_preview,
             q.created_at,
             q.updated_at,
             u.user_id,
             u.first_name,
             u.last_name,
-            u.username,
             u.avatar,
-            COALESCE(u.reputation, 0) AS reputation,
             (SELECT COUNT(*) FROM answers a
              WHERE a.question_id = q.question_id) AS answer_count,
-            (SELECT COUNT(*) > 0 FROM answers a
-             WHERE a.question_id = q.question_id AND a.is_accepted = 1) AS has_accepted_answer,
+            (SELECT COUNT(*) FROM question_views qv
+             WHERE qv.question_id = q.question_id) AS view_count,
             (SELECT COUNT(*) FROM question_likes ql
              WHERE ql.question_id = q.question_id) AS likes_count
         FROM questions q
         INNER JOIN users u ON u.user_id = q.user_id
         ${whereClause}
-        ${orderClause}
+        ORDER BY q.created_at DESC, q.question_id DESC
         LIMIT ${limit} OFFSET ${offset}
     `;
 
@@ -325,51 +281,27 @@ export const buildListQuestionsQuery = ({
  * Maps database rows into the API response format.
  */
 export const mapQuestionRow = (row) => {
-    // Parse tags: split comma separated or auto-generate tags if empty
-    let tagsList = [];
-    if (typeof row.tags === "string" && row.tags.trim()) {
-        tagsList = row.tags
-            .split(",")
-            .map((t) => t.trim().toLowerCase().replace(/[^a-z0-9\-_]/g, ""))
-            .filter(Boolean);
-    }
-    if (tagsList.length === 0) {
-        // Fallback auto-tags from title and content
-        const textToScan = `${row.title || ""} ${row.content || ""}`.toLowerCase();
-        const commonTechTags = [
-            "javascript", "react", "node", "express", "sql", "mysql", "css",
-            "html", "python", "jwt", "api", "cors", "vite", "frontend", "backend"
-        ];
-        tagsList = commonTechTags.filter((tag) => textToScan.includes(tag)).slice(0, 4);
-        if (tagsList.length === 0) {
-            tagsList = ["discussion"];
-        }
-    }
-
     const result = {
         questionHash: row.question_hash,
         title: row.title,
         answerCount: Number(row.answer_count || 0),
-        votes: Number(row.likes_count || 0),
-        likesCount: Number(row.likes_count || 0),
-        views: Number(row.views || 0),
-        tags: tagsList,
-        hasAcceptedAnswer: Boolean(row.has_accepted_answer),
         createdAt: row.created_at,
         updatedAt: row.updated_at,
         author: {
             id: row.user_id,
             firstName: row.first_name,
             lastName: row.last_name,
-            fullName:
-                [row.first_name, row.last_name].filter(Boolean).join(" ").trim() ||
-                row.username ||
-                "Anonymous",
-            username: row.username || null,
             avatar: row.avatar,
-            reputation: Number(row.reputation || 1),
         },
     };
+
+    if (row.view_count !== undefined) {
+        result.viewCount = Number(row.view_count || 0);
+    }
+
+    if (row.likes_count !== undefined) {
+        result.likesCount = Number(row.likes_count || 0);
+    }
 
     if (row.id !== undefined || row.question_id !== undefined) {
         result.id = row.id ?? row.question_id;
@@ -394,25 +326,22 @@ export const listQuestionsService = async ({
     keyword = "",
     mine = false,
     userId,
-    sortBy = "newest",
-    noAnswers = false,
-    noAcceptedAnswers = false,
-    hasBounty = false,
-    daysOld = null,
-    tag = "",
+    startDate = null,
+    endDate = null,
     page = 1,
     limit = LIST_QUESTIONS_DEFAULT_LIMIT,
 }) => {
+    await Promise.all([
+        ensureQuestionViewsTable(),
+        ensureQuestionLikesTable(),
+    ]);
+
     const { listSql, countSql, params } = buildListQuestionsQuery({
         keyword,
         mine,
         userId,
-        sortBy,
-        noAnswers,
-        noAcceptedAnswers,
-        hasBounty,
-        daysOld,
-        tag,
+        startDate,
+        endDate,
         page,
         limit,
     });
@@ -437,7 +366,7 @@ export const listQuestionsService = async ({
         meta: {
             limit,
             total,
-            sortBy,
+            sortBy: "newest",
             sortOrder: "desc",
         },
     };
@@ -456,6 +385,25 @@ export const getQuestionsService = listQuestionsService;
 let _answerReactionsTableReady = false;
 let _answerCommentsTableReady = false;
 let _questionBookmarksTableReady = false;
+let _questionViewsTableReady = false;
+
+// Ensure question_views table exists before querying
+const ensureQuestionViewsTable = async () => {
+  if (_questionViewsTableReady) return;
+  await safeExecute(
+    `CREATE TABLE IF NOT EXISTS question_views (
+      user_id INT NOT NULL,
+      question_id INT NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, question_id),
+      FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+      FOREIGN KEY (question_id) REFERENCES questions(question_id) ON DELETE CASCADE,
+      INDEX idx_question_views_question_id (question_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    []
+  );
+  _questionViewsTableReady = true;
+};
 
 // Ensure question_bookmarks table exists before querying
 const ensureQuestionBookmarksTable = async () => {
@@ -489,16 +437,12 @@ export const getSingleQuestionService = async (paramInput) => {
             q.question_hash AS questionHash,
             q.title,
             q.content,
-            q.tags AS tags,
-            COALESCE(q.views, 0) AS views,
             q.created_at AS createdAt,
             q.updated_at AS updatedAt,
             u.user_id AS userId,
             u.first_name AS firstName,
             u.last_name AS lastName,
-            u.username AS username,
             u.avatar AS avatar,
-            COALESCE(u.reputation, 0) AS reputation,
             COUNT(DISTINCT a.answer_id) AS answerCount
         FROM questions q
         JOIN users u ON u.user_id = q.user_id
@@ -506,9 +450,6 @@ export const getSingleQuestionService = async (paramInput) => {
         WHERE q.question_hash = ?
         GROUP BY q.question_id, u.user_id
     `;
-
-    // Increment question views counter asynchronously
-    safeExecute("UPDATE questions SET views = COALESCE(views, 0) + 1 WHERE question_hash = ?", [questionHash]).catch(() => {});
 
     const questionRows = await safeExecute(questionSql, [questionHash]);
 
@@ -601,7 +542,21 @@ export const getSingleQuestionService = async (paramInput) => {
     }
   }
 
-  // 4. Check whether the current user bookmarked this question
+  // 4. Record unique authenticated view & compute viewCount
+  await ensureQuestionViewsTable();
+  if (userId) {
+    await safeExecute(
+      `INSERT IGNORE INTO question_views (user_id, question_id) VALUES (?, ?)`,
+      [userId, questionId]
+    );
+  }
+  const viewRows = await safeExecute(
+    `SELECT COUNT(*) AS viewCount FROM question_views WHERE question_id = ?`,
+    [questionId]
+  );
+  const viewCount = Number(viewRows?.[0]?.viewCount || 0);
+
+  // 5. Check whether the current user bookmarked this question
   await ensureQuestionBookmarksTable();
   let isBookmarked = false;
   if (userId) {
@@ -619,6 +574,7 @@ export const getSingleQuestionService = async (paramInput) => {
       title: question.title,
       content: question.content,
       answerCount: Number(question.answerCount || 0),
+      viewCount,
       isBookmarked,
       createdAt: question.createdAt,
       updatedAt: question.updatedAt,
@@ -912,6 +868,10 @@ export const searchQuestionsSemanticService = async (
     }
 
     // 5. Fetch full question details, including author avatar.
+    await Promise.all([
+        ensureQuestionViewsTable(),
+        ensureQuestionLikesTable(),
+    ]);
     const questionIds = best.map((item) => item.questionId);
     const marks = questionIds.map(() => "?").join(", ");
 
@@ -928,7 +888,11 @@ export const searchQuestionsSemanticService = async (
             u.last_name,
             u.avatar,
             (SELECT COUNT(*) FROM answers a
-             WHERE a.question_id = q.question_id) AS answer_count
+             WHERE a.question_id = q.question_id) AS answer_count,
+            (SELECT COUNT(*) FROM question_views qv
+             WHERE qv.question_id = q.question_id) AS view_count,
+            (SELECT COUNT(*) FROM question_likes ql
+             WHERE ql.question_id = q.question_id) AS likes_count
          FROM questions q
          JOIN users u ON u.user_id = q.user_id
          WHERE q.question_id IN (${marks})`,
@@ -952,6 +916,8 @@ export const searchQuestionsSemanticService = async (
                 title: question.title,
                 content: question.content,
                 answerCount: Number(question.answer_count || 0),
+                viewCount: Number(question.view_count || 0),
+                likesCount: Number(question.likes_count || 0),
                 createdAt: question.created_at,
                 updatedAt: question.updated_at,
                 author: {
@@ -1048,10 +1014,13 @@ export const updateQuestionService = async ({
     };
 };
 
+let _questionLikesTableReady = false;
+
 /**
  * Helper to ensure question_likes table exists.
  */
 const ensureQuestionLikesTable = async () => {
+    if (_questionLikesTableReady) return;
     await safeExecute(
         `CREATE TABLE IF NOT EXISTS question_likes (
             user_id INT NOT NULL,
@@ -1061,6 +1030,7 @@ const ensureQuestionLikesTable = async () => {
         )`,
         [],
     );
+    _questionLikesTableReady = true;
 };
 
 /**
@@ -1223,6 +1193,7 @@ export const toggleQuestionBookmarkService = async ({ questionHash, userId }) =>
 // Fetch all questions saved/bookmarked by the authenticated user
 export const getSavedQuestionsService = async ({ userId }) => {
     await ensureQuestionBookmarksTable();
+    await ensureQuestionViewsTable();
 
     const savedRows = await safeExecute(
         `SELECT
@@ -1243,6 +1214,7 @@ export const getSavedQuestionsService = async ({ userId }) => {
             u.avatar,
             COALESCE(u.reputation, 0) AS reputation,
             (SELECT COUNT(*) FROM answers a WHERE a.question_id = q.question_id) AS answer_count,
+            (SELECT COUNT(*) FROM question_views qv WHERE qv.question_id = q.question_id) AS view_count,
             (SELECT COUNT(*) > 0 FROM answers a WHERE a.question_id = q.question_id AND a.is_accepted = 1) AS has_accepted_answer,
             (SELECT COUNT(*) FROM question_likes ql WHERE ql.question_id = q.question_id) AS likes_count
          FROM question_bookmarks qb
