@@ -11,6 +11,7 @@ import {
   MessageSquare,
   Pencil,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { userService } from "../../services/user/user.service";
@@ -45,6 +46,7 @@ export default function MemberProfile() {
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState("questions");
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [modalInitialTab, setModalInitialTab] = useState("profile");
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   const loadProfile = async (idToFetch, isCancelled) => {
@@ -189,14 +191,31 @@ export default function MemberProfile() {
         </div>
 
         {isOwnProfile && (
-          <button
-            type="button"
-            onClick={() => setEditModalOpen(true)}
-            className={styles.editProfileBtn}
-          >
-            <Pencil size={15} />
-            <span>Edit Profile</span>
-          </button>
+          <div className={styles.heroActions}>
+            <button
+              type="button"
+              onClick={() => {
+                setModalInitialTab("profile");
+                setEditModalOpen(true);
+              }}
+              className={styles.editProfileBtn}
+            >
+              <Pencil size={15} />
+              <span>Edit Profile</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setModalInitialTab("delete");
+                setEditModalOpen(true);
+              }}
+              className={styles.deleteAccountBtn}
+            >
+              <Trash2 size={15} />
+              <span>Delete Account</span>
+            </button>
+          </div>
         )}
       </section>
 
@@ -359,6 +378,7 @@ export default function MemberProfile() {
       {editModalOpen && (
         <ProfileModal
           user={currentUser}
+          initialTab={modalInitialTab}
           onClose={() => setEditModalOpen(false)}
           onUpdate={(updatedUser) => {
             updateUser(updatedUser);

@@ -5,6 +5,7 @@ import {
     updatePasswordService,
     updateAvatarService,
     getPublicMemberProfileService,
+    deleteAccountService,
 } from "../service/user.service.js";
 
 /**
@@ -97,6 +98,25 @@ export const getPublicMemberProfileController = async (req, res, next) => {
     try {
         const data = await getPublicMemberProfileService(req.params.userId);
         res.status(StatusCodes.OK).json({ success: true, data });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * DELETE /api/users/profile
+ * Permanently deletes the authenticated user's account after password verification.
+ */
+export const deleteAccountController = async (req, res, next) => {
+    try {
+        const result = await deleteAccountService(req.user.id, {
+            password: req.body?.password,
+        });
+        res.status(StatusCodes.OK).json({
+            success: true,
+            message: "Your account has been permanently deleted.",
+            data: result,
+        });
     } catch (error) {
         next(error);
     }

@@ -6,11 +6,13 @@ import {
     updatePasswordController,
     updateAvatarController,
     getPublicMemberProfileController,
+    deleteAccountController,
 } from "../controller/user.controller.js";
 import {
     updateProfileValidation,
     updatePasswordValidation,
     memberIdParamValidation,
+    deleteAccountValidation,
 } from "../validations/user.validation.js";
 import { uploadAvatar } from "../config/user.upload.config.js";
 
@@ -32,6 +34,13 @@ router.get("/profile", getProfileController);
  * @access Private
  */
 router.put("/profile", updateProfileValidation, updateProfileController);
+
+/**
+ * @route  DELETE /api/users/profile
+ * @desc   Permanently delete the authenticated user's account
+ * @access Private
+ */
+router.delete("/profile", deleteAccountValidation, deleteAccountController);
 
 /**
  * @route  PUT /api/users/password

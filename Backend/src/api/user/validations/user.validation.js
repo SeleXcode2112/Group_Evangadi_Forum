@@ -48,3 +48,10 @@ export const memberIdParamValidation = [
         .withMessage("Valid member ID is required"),
     validationErrorHandler,
 ];
+
+export const deleteAccountValidation = [
+    body("password")
+        .notEmpty()
+        .withMessage("Current password is required to delete your account."),
+    validationErrorHandler,
+];
