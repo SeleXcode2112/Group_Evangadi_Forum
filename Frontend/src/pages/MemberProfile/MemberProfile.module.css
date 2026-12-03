@@ -130,18 +130,6 @@
   font-weight: 700;
 }
 
-.rankBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: 9999px;
-  background-color: #fef3c7;
-  color: #b45309;
-  font-size: 12px;
-  font-weight: 700;
-}
-
 .memberBio {
   margin: 0;
   font-size: 14px;

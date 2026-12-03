@@ -236,7 +236,7 @@ export const getPublicMemberProfileService = async (memberId) => {
     const u = userRows[0];
     const reputation = Number(u.reputation || 0);
 
-    const [statsRows, rankRows, questionRows, answerRows] = await Promise.all([
+    const [statsRows, questionRows, answerRows] = await Promise.all([
         safeExecute(
             `SELECT
                 (SELECT COUNT(*) FROM questions q WHERE q.user_id = ?) AS questionsAsked,
@@ -252,15 +252,6 @@ export const getPublicMemberProfileService = async (memberId) => {
                  INNER JOIN answers a ON a.answer_id = ar.answer_id
                  WHERE a.user_id = ? AND ar.reaction = 'like') AS answerLikesReceived`,
             [numericId, numericId, numericId, numericId, numericId, numericId],
-        ),
-        safeExecute(
-            `SELECT
-                (SELECT COUNT(*) FROM users) AS totalMembers,
-                (SELECT COUNT(*) + 1
-                 FROM users other
-                 WHERE COALESCE(other.reputation, 0) > ?
-                    OR (COALESCE(other.reputation, 0) = ? AND other.user_id < ?)) AS cohortRank`,
-            [reputation, reputation, numericId],
         ),
         safeExecute(
             `SELECT
@@ -298,7 +289,6 @@ export const getPublicMemberProfileService = async (memberId) => {
     ]);
 
     const s = statsRows[0] || {};
-    const r = rankRows[0] || {};
 
     const questions = questionRows.map((q) => ({
         id: q.id,
@@ -341,8 +331,6 @@ export const getPublicMemberProfileService = async (memberId) => {
         },
         stats: {
             reputation,
-            cohortRank: Number(r.cohortRank || 1),
-            totalMembers: Number(r.totalMembers || 1),
             questionsAsked: Number(s.questionsAsked || 0),
             answersPosted: Number(s.answersPosted || 0),
             acceptedSolutions: Number(s.acceptedSolutions || 0),

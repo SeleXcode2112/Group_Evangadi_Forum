@@ -11,7 +11,6 @@ import {
   MessageSquare,
   Pencil,
   Sparkles,
-  Trophy,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { userService } from "../../services/user/user.service";
@@ -150,10 +149,6 @@ export default function MemberProfile() {
             <div className={styles.nameRow}>
               <h1 className={styles.memberName}>{member.fullName}</h1>
               {isOwnProfile && <span className={styles.youBadge}>You</span>}
-              <span className={styles.rankBadge} title="Cohort reputation rank">
-                <Trophy size={13} />
-                Rank #{stats.cohortRank} of {stats.totalMembers}
-              </span>
             </div>
 
             <p className={styles.memberBio}>
