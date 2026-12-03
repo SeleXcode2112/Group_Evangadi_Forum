@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
+  AlertCircle,
   ArrowLeft,
   Award,
   Calendar,
@@ -12,6 +13,7 @@ import {
   Pencil,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { userService } from "../../services/user/user.service";
@@ -58,6 +60,18 @@ export default function MemberProfile() {
   const [activeActivityTab, setActiveActivityTab] = useState("questions");
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [profileModalTab, setProfileModalTab] = useState("profile");
+  const [deleteAccountError, setDeleteAccountError] = useState("");
+
+  // Auto-dismiss account deletion error banner after 5 seconds
+  useEffect(() => {
+    if (!deleteAccountError) return;
+
+    const timerId = setTimeout(() => {
+      setDeleteAccountError("");
+    }, 5000);
+
+    return () => clearTimeout(timerId);
+  }, [deleteAccountError]);
 
   // Fetch the member's public profile, contribution counts, and recent posts
   useEffect(() => {
@@ -166,6 +180,24 @@ export default function MemberProfile() {
         </Link>
       </div>
 
+      {/* Inline error banner shown if account deletion fails (e.g. incorrect password) */}
+      {deleteAccountError && (
+        <div className={styles.deleteErrorBanner} role="alert">
+          <div className={styles.deleteErrorContent}>
+            <AlertCircle size={17} />
+            <span>{deleteAccountError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDeleteAccountError("")}
+            className={styles.deleteErrorClose}
+            aria-label="Dismiss error message"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
       {/* Hero identity card: avatar, name, bio, active topics, and owner actions */}
       <section className={styles.heroCard}>
         <div className={styles.heroIdentity}>
@@ -244,6 +276,7 @@ export default function MemberProfile() {
             <button
               type="button"
               onClick={() => {
+                setDeleteAccountError("");
                 setProfileModalTab("delete");
                 setIsProfileModalOpen(true);
               }}
@@ -422,6 +455,7 @@ export default function MemberProfile() {
           user={currentUser}
           initialTab={profileModalTab}
           onClose={() => setIsProfileModalOpen(false)}
+          onDeleteError={(message) => setDeleteAccountError(message)}
           onUpdate={handleProfileUpdated}
         />
       )}

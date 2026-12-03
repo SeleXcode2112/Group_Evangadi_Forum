@@ -69,6 +69,7 @@ export default function ProfileModal({
     user,
     onClose,
     onUpdate,
+    onDeleteError,
     initialTab = "profile",
 }) {
     const { logout } = useAuth();
@@ -368,12 +369,19 @@ export default function ProfileModal({
             onClose();
             logout();
         } catch (requestError) {
-            setError(
+            const deleteErrorMessage =
                 requestError.response?.data?.msg ||
-                    requestError.response?.data?.message ||
-                    requestError.message ||
-                    "Could not delete account. Please check your password.",
-            );
+                requestError.response?.data?.message ||
+                requestError.message ||
+                "Could not delete account. Please check your password.";
+
+            // Dismiss the delete account modal and surface the existing error banner on the parent view
+            if (onDeleteError) {
+                onDeleteError(deleteErrorMessage);
+                onClose();
+            } else {
+                setError(deleteErrorMessage);
+            }
         } finally {
             setLoading(false);
         }

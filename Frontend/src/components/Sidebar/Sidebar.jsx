@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
     LayoutDashboard,
@@ -9,6 +9,8 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     Plus,
+    AlertCircle,
+    X,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import evangadiForumLogo from "../../assets/Logo.png";
@@ -32,6 +34,18 @@ export default function Sidebar({
     const navigate = useNavigate();
     const { user, logout, updateUser } = useAuth();
     const [profileOpen, setProfileOpen] = useState(false);
+    const [deleteAccountError, setDeleteAccountError] = useState("");
+
+    // Auto-dismiss sidebar deletion error toast after 5 seconds
+    useEffect(() => {
+        if (!deleteAccountError) return;
+
+        const timerId = setTimeout(() => {
+            setDeleteAccountError("");
+        }, 5000);
+
+        return () => clearTimeout(timerId);
+    }, [deleteAccountError]);
 
     return (
         <aside
@@ -182,7 +196,10 @@ export default function Sidebar({
                             <button
                                 type="button"
                                 className={styles.sidebar__info}
-                                onClick={() => setProfileOpen(true)}
+                                onClick={() => {
+                                    setDeleteAccountError("");
+                                    setProfileOpen(true);
+                                }}
                                 title="Edit your profile"
                                 aria-label="Open profile settings"
                             >
@@ -217,10 +234,27 @@ export default function Sidebar({
                 <ProfileModal
                     user={user}
                     onClose={() => setProfileOpen(false)}
+                    onDeleteError={(message) => setDeleteAccountError(message)}
                     onUpdate={(updatedUser) => {
                         updateUser(updatedUser);
                     }}
                 />
+            )}
+
+            {/* Floating error toast if account deletion fails from the sidebar modal */}
+            {deleteAccountError && (
+                <div className={styles.sidebar__deleteToast} role="alert">
+                    <AlertCircle size={16} />
+                    <span>{deleteAccountError}</span>
+                    <button
+                        type="button"
+                        onClick={() => setDeleteAccountError("")}
+                        className={styles.sidebar__deleteToastClose}
+                        aria-label="Dismiss error message"
+                    >
+                        <X size={14} />
+                    </button>
+                </div>
             )}
         </aside>
     );
