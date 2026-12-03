@@ -1346,12 +1346,13 @@ export default function QuestionDetail() {
                 placeholder="Question title (min 5 characters)"
               />
 
-              <textarea
-                className={styles["edit-textarea"]}
+              <RichTextEditor
+                id="edit-question-editor"
                 value={editContent}
-                onChange={(e) => setEditContent(e.target.value)}
+                onChange={setEditContent}
+                minLength={10}
+                ariaLabel="Edit question description"
                 placeholder="Question description (min 10 characters)"
-                rows={6}
               />
 
               <div className={styles["edit-actions"]}>
@@ -1936,12 +1937,13 @@ export default function QuestionDetail() {
                   // ------------------------------------------------
 
                   <div className={styles["edit-answer-box"]}>
-                    <textarea
-                      className={styles["edit-textarea"]}
+                    <RichTextEditor
+                      id={`edit-answer-editor-${answerId}`}
                       value={editAnswerText}
-                      onChange={(e) => setEditAnswerText(e.target.value)}
+                      onChange={setEditAnswerText}
+                      minLength={MIN_ANSWER_LENGTH}
+                      ariaLabel="Edit answer"
                       placeholder="Update your answer (minimum 20 characters)..."
-                      rows={4}
                     />
 
                     <div className={styles["edit-actions"]}>
