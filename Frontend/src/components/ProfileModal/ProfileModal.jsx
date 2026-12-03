@@ -351,9 +351,9 @@ export default function ProfileModal({
         }
     };
 
-    // Permanently delete account after current password verification
-    const handleDeleteAccount = async (e) => {
-        e.preventDefault();
+    // Validate current password and permanently delete account
+    const handleDeleteAccount = async (submitEvent) => {
+        submitEvent.preventDefault();
         clearStatus();
 
         if (!deletePassword) {
@@ -367,11 +367,11 @@ export default function ProfileModal({
             await userService.deleteAccount(deletePassword);
             onClose();
             logout();
-        } catch (err) {
+        } catch (requestError) {
             setError(
-                err.response?.data?.msg ||
-                    err.response?.data?.message ||
-                    err.message ||
+                requestError.response?.data?.msg ||
+                    requestError.response?.data?.message ||
+                    requestError.message ||
                     "Could not delete account. Please check your password.",
             );
         } finally {
@@ -781,12 +781,13 @@ export default function ProfileModal({
                         </form>
                     )}
 
-                    {/* Delete Account (Danger Zone) tab */}
+                    {/* Delete Account (Danger Zone) tab: warning banner and password verification */}
                     {activeTab === "delete" && (
                         <form
                             className={styles.modal__form}
                             onSubmit={handleDeleteAccount}
                         >
+                            {/* Styled warning banner explaining permanent data removal */}
                             <div
                                 className={styles.dangerWarningCard}
                                 role="region"
@@ -810,6 +811,7 @@ export default function ProfileModal({
                                 </p>
                             </div>
 
+                            {/* Password verification field required before deleting account */}
                             <div className={styles.modal__row}>
                                 <label
                                     className={styles.modal__label}
@@ -827,8 +829,8 @@ export default function ProfileModal({
                                         }
                                         className={styles.modal__input}
                                         value={deletePassword}
-                                        onChange={(e) =>
-                                            setDeletePassword(e.target.value)
+                                        onChange={(inputEvent) =>
+                                            setDeletePassword(inputEvent.target.value)
                                         }
                                         placeholder="Enter your current password"
                                         autoComplete="current-password"
@@ -839,7 +841,10 @@ export default function ProfileModal({
                                         type="button"
                                         className={styles["modal__pw-toggle"]}
                                         onClick={() =>
-                                            setShowDeletePassword((v) => !v)
+                                            setShowDeletePassword(
+                                                (previousVisibility) =>
+                                                    !previousVisibility,
+                                            )
                                         }
                                         aria-label={
                                             showDeletePassword ? "Hide" : "Show"

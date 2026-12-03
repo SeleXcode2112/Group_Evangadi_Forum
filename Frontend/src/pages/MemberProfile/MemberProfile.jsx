@@ -19,18 +19,25 @@ import ProfileModal from "../../components/ProfileModal/ProfileModal.jsx";
 import { timeAgo } from "../../lib/utils";
 import styles from "./MemberProfile.module.css";
 
-function getInitials(member) {
+// Build two-letter fallback initials when a member has no profile photo
+function getMemberInitials(member) {
   if (!member) return "U";
-  const first = member.firstName?.trim()?.[0] || "";
-  const last = member.lastName?.trim()?.[0] || "";
-  return `${first}${last}`.toUpperCase() || "U";
+
+  const firstInitial = member.firstName?.trim()?.[0] || "";
+  const lastInitial = member.lastName?.trim()?.[0] || "";
+  const combinedInitials = `${firstInitial}${lastInitial}`.toUpperCase();
+
+  return combinedInitials || "U";
 }
 
+// Format the user's registration timestamp into a readable join label
 function formatJoinedDate(dateValue) {
   if (!dateValue) return "Cohort Member";
-  const parsed = new Date(dateValue);
-  if (Number.isNaN(parsed.getTime())) return "Cohort Member";
-  return `Joined ${parsed.toLocaleDateString("en-US", {
+
+  const parsedDate = new Date(dateValue);
+  if (Number.isNaN(parsedDate.getTime())) return "Cohort Member";
+
+  return `Joined ${parsedDate.toLocaleDateString("en-US", {
     month: "short",
     year: "numeric",
   })}`;
@@ -41,50 +48,54 @@ export default function MemberProfile() {
   const navigate = useNavigate();
   const { user: currentUser, updateUser } = useAuth();
 
+  // Member profile payload and page status state
   const [profileData, setProfileData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState("questions");
-  const [editModalOpen, setEditModalOpen] = useState(false);
-  const [modalInitialTab, setModalInitialTab] = useState("profile");
-  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [hasAvatarLoadError, setHasAvatarLoadError] = useState(false);
 
-  const loadProfile = async (idToFetch, isCancelled) => {
-    try {
-      setLoading(true);
-      setError("");
-      setAvatarFailed(false);
-      const data = await userService.getMemberProfile(idToFetch);
-      if (!isCancelled()) {
-        setProfileData(data);
-      }
-    } catch (err) {
-      if (!isCancelled()) {
-        setError(
-          err?.response?.data?.message ||
-            err?.response?.data?.msg ||
-            "Could not load member profile.",
-        );
-      }
-    } finally {
-      if (!isCancelled()) {
-        setLoading(false);
-      }
-    }
-  };
+  // Activity tab switcher and profile settings modal state
+  const [activeActivityTab, setActiveActivityTab] = useState("questions");
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [profileModalTab, setProfileModalTab] = useState("profile");
 
+  // Fetch the member's public profile, contribution counts, and recent posts
   useEffect(() => {
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      void loadProfile(userId, () => cancelled);
+    let isCancelled = false;
+
+    const timerId = setTimeout(async () => {
+      try {
+        setIsLoading(true);
+        setErrorMessage("");
+        setHasAvatarLoadError(false);
+
+        const memberProfileData = await userService.getMemberProfile(userId);
+        if (!isCancelled) {
+          setProfileData(memberProfileData);
+        }
+      } catch (requestError) {
+        if (!isCancelled) {
+          setErrorMessage(
+            requestError?.response?.data?.message ||
+              requestError?.response?.data?.msg ||
+              "Could not load member profile.",
+          );
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsLoading(false);
+        }
+      }
     }, 0);
+
     return () => {
-      cancelled = true;
-      clearTimeout(timer);
+      isCancelled = true;
+      clearTimeout(timerId);
     };
   }, [userId]);
 
-  if (loading) {
+  // Loading state while waiting for API response
+  if (isLoading) {
     return (
       <div className={styles.page}>
         <div className={styles.stateCard}>Loading member portfolio...</div>
@@ -92,11 +103,12 @@ export default function MemberProfile() {
     );
   }
 
-  if (error || !profileData) {
+  // Error or missing member fallback
+  if (errorMessage || !profileData) {
     return (
       <div className={styles.page}>
         <div className={`${styles.stateCard} ${styles.stateError}`}>
-          <p>{error || "Member not found."}</p>
+          <p>{errorMessage || "Member not found."}</p>
           <button
             type="button"
             onClick={() => navigate("/dashboard")}
@@ -113,8 +125,32 @@ export default function MemberProfile() {
   const { member, stats, topTopics = [], questions = [], answers = [] } = profileData;
   const isOwnProfile = Number(currentUser?.id) === Number(member.id);
 
+  // Keep hero profile summary synchronized immediately after saving changes in ProfileModal
+  const handleProfileUpdated = (updatedUser) => {
+    updateUser(updatedUser);
+    setProfileData((previousProfile) => {
+      if (!previousProfile) return previousProfile;
+
+      const updatedFullName =
+        `${updatedUser.firstName || ""} ${updatedUser.lastName || ""}`.trim();
+
+      return {
+        ...previousProfile,
+        member: {
+          ...previousProfile.member,
+          firstName: updatedUser.firstName,
+          lastName: updatedUser.lastName,
+          fullName: updatedFullName,
+          bio: updatedUser.bio || "",
+          avatar: updatedUser.avatar || previousProfile.member.avatar,
+        },
+      };
+    });
+  };
+
   return (
     <div className={styles.page}>
+      {/* Top navigation bar: previous page & main forum feed */}
       <div className={styles.topBar}>
         <button
           type="button"
@@ -130,20 +166,20 @@ export default function MemberProfile() {
         </Link>
       </div>
 
-      {/* Member Hero Card */}
+      {/* Hero identity card: avatar, name, bio, active topics, and owner actions */}
       <section className={styles.heroCard}>
         <div className={styles.heroIdentity}>
           <div className={styles.avatarCircle}>
-            {member.avatar && !avatarFailed ? (
+            {member.avatar && !hasAvatarLoadError ? (
               <img
                 src={member.avatar}
                 alt={member.fullName}
                 className={styles.avatarImg}
-                onError={() => setAvatarFailed(true)}
+                onError={() => setHasAvatarLoadError(true)}
                 referrerPolicy="no-referrer"
               />
             ) : (
-              <span>{getInitials(member)}</span>
+              <span>{getMemberInitials(member)}</span>
             )}
           </div>
 
@@ -190,13 +226,14 @@ export default function MemberProfile() {
           </div>
         </div>
 
+        {/* Owner-only actions to edit profile details or delete account */}
         {isOwnProfile && (
           <div className={styles.heroActions}>
             <button
               type="button"
               onClick={() => {
-                setModalInitialTab("profile");
-                setEditModalOpen(true);
+                setProfileModalTab("profile");
+                setIsProfileModalOpen(true);
               }}
               className={styles.editProfileBtn}
             >
@@ -207,8 +244,8 @@ export default function MemberProfile() {
             <button
               type="button"
               onClick={() => {
-                setModalInitialTab("delete");
-                setEditModalOpen(true);
+                setProfileModalTab("delete");
+                setIsProfileModalOpen(true);
               }}
               className={styles.deleteAccountBtn}
             >
@@ -219,7 +256,7 @@ export default function MemberProfile() {
         )}
       </section>
 
-      {/* Contribution KPI Grid */}
+      {/* Contribution summary KPI cards */}
       <section className={styles.kpiGrid} aria-label="Member contribution metrics">
         <div className={styles.kpiCard}>
           <div className={styles.kpiIconOrange}>
@@ -270,16 +307,16 @@ export default function MemberProfile() {
         </div>
       </section>
 
-      {/* Activity Tabs */}
+      {/* Tabbed activity history: Questions Asked vs Answers & Solutions */}
       <section className={styles.activityCard}>
         <div className={styles.tabsHeader} role="tablist" aria-label="Member activity">
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === "questions"}
-            onClick={() => setActiveTab("questions")}
+            aria-selected={activeActivityTab === "questions"}
+            onClick={() => setActiveActivityTab("questions")}
             className={`${styles.tabBtn} ${
-              activeTab === "questions" ? styles.tabBtnActive : ""
+              activeActivityTab === "questions" ? styles.tabBtnActive : ""
             }`}
           >
             Questions Asked ({stats.questionsAsked})
@@ -288,32 +325,32 @@ export default function MemberProfile() {
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === "answers"}
-            onClick={() => setActiveTab("answers")}
+            aria-selected={activeActivityTab === "answers"}
+            onClick={() => setActiveActivityTab("answers")}
             className={`${styles.tabBtn} ${
-              activeTab === "answers" ? styles.tabBtnActive : ""
+              activeActivityTab === "answers" ? styles.tabBtnActive : ""
             }`}
           >
             Answers & Solutions ({stats.answersPosted})
           </button>
         </div>
 
-        {activeTab === "questions" ? (
+        {activeActivityTab === "questions" ? (
           questions.length === 0 ? (
             <p className={styles.emptyMsg}>
               {member.firstName} has not asked any questions yet.
             </p>
           ) : (
             <div className={styles.activityList}>
-              {questions.map((q) => (
+              {questions.map((question) => (
                 <Link
-                  key={q.questionHash}
-                  to={`/questions/${q.questionHash}`}
+                  key={question.questionHash}
+                  to={`/questions/${question.questionHash}`}
                   className={styles.activityItem}
                 >
                   <div className={styles.itemTop}>
-                    <h3 className={styles.itemTitle}>{q.title}</h3>
-                    {q.hasAcceptedAnswer && (
+                    <h3 className={styles.itemTitle}>{question.title}</h3>
+                    {question.hasAcceptedAnswer && (
                       <span className={styles.solvedPill}>
                         <CheckCircle2 size={12} />
                         Solved
@@ -321,19 +358,21 @@ export default function MemberProfile() {
                     )}
                   </div>
 
-                  {q.preview && <p className={styles.itemPreview}>{q.preview}</p>}
+                  {question.preview && (
+                    <p className={styles.itemPreview}>{question.preview}</p>
+                  )}
 
                   <div className={styles.itemMeta}>
                     <span>
-                      <MessageSquare size={13} /> {q.answerCount} answers
+                      <MessageSquare size={13} /> {question.answerCount} answers
                     </span>
                     <span>
-                      <Heart size={13} /> {q.likesCount} likes
+                      <Heart size={13} /> {question.likesCount} likes
                     </span>
                     <span>
-                      <Eye size={13} /> {q.viewCount} views
+                      <Eye size={13} /> {question.viewCount} views
                     </span>
-                    <span>{timeAgo(q.createdAt)}</span>
+                    <span>{timeAgo(question.createdAt)}</span>
                   </div>
                 </Link>
               ))}
@@ -345,15 +384,15 @@ export default function MemberProfile() {
           </p>
         ) : (
           <div className={styles.activityList}>
-            {answers.map((ans) => (
+            {answers.map((answer) => (
               <Link
-                key={ans.id}
-                to={`/questions/${ans.questionHash}`}
+                key={answer.id}
+                to={`/questions/${answer.questionHash}`}
                 className={styles.activityItem}
               >
                 <div className={styles.itemTop}>
-                  <h3 className={styles.itemTitle}>{ans.questionTitle}</h3>
-                  {ans.isAccepted && (
+                  <h3 className={styles.itemTitle}>{answer.questionTitle}</h3>
+                  {answer.isAccepted && (
                     <span className={styles.solvedPill}>
                       <CheckCircle2 size={12} />
                       Accepted Solution
@@ -361,13 +400,15 @@ export default function MemberProfile() {
                   )}
                 </div>
 
-                {ans.preview && <p className={styles.itemPreview}>{ans.preview}</p>}
+                {answer.preview && (
+                  <p className={styles.itemPreview}>{answer.preview}</p>
+                )}
 
                 <div className={styles.itemMeta}>
                   <span>
-                    <Heart size={13} /> {ans.likesCount} likes
+                    <Heart size={13} /> {answer.likesCount} likes
                   </span>
-                  <span>Answered {timeAgo(ans.createdAt)}</span>
+                  <span>Answered {timeAgo(answer.createdAt)}</span>
                 </div>
               </Link>
             ))}
@@ -375,29 +416,13 @@ export default function MemberProfile() {
         )}
       </section>
 
-      {editModalOpen && (
+      {/* Profile edit & permanent account deletion modal */}
+      {isProfileModalOpen && (
         <ProfileModal
           user={currentUser}
-          initialTab={modalInitialTab}
-          onClose={() => setEditModalOpen(false)}
-          onUpdate={(updatedUser) => {
-            updateUser(updatedUser);
-            setProfileData((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    member: {
-                      ...prev.member,
-                      firstName: updatedUser.firstName,
-                      lastName: updatedUser.lastName,
-                      fullName: `${updatedUser.firstName || ""} ${updatedUser.lastName || ""}`.trim(),
-                      bio: updatedUser.bio || "",
-                      avatar: updatedUser.avatar || prev.member.avatar,
-                    },
-                  }
-                : prev,
-            );
-          }}
+          initialTab={profileModalTab}
+          onClose={() => setIsProfileModalOpen(false)}
+          onUpdate={handleProfileUpdated}
         />
       )}
     </div>

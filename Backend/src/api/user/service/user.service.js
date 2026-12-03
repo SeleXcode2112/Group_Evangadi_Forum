@@ -129,7 +129,7 @@ export const updateAvatarService = async (userId, avatarUrl) => {
   return getProfileService(userId);
 };
 
-// Known technical topic keywords surfaced as expertise badges from authored posts
+// Technical topic keywords used to summarize a member's recurring Q&A areas
 const TOPIC_KEYWORDS = [
   "javascript",
   "react",
@@ -148,37 +148,49 @@ const TOPIC_KEYWORDS = [
   "typescript",
 ];
 
-// Extract plain snippet text from stored rich HTML content
-const toPlainPreview = (html = "", maxLen = 170) => {
-  const clean = String(html || "")
+// Convert stored rich-text HTML into a short plain-text preview for profile lists
+const toPlainPreview = (htmlContent = "", maximumLength = 170) => {
+  const plainText = String(htmlContent || "")
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
-  return clean.length > maxLen ? `${clean.slice(0, maxLen)}…` : clean;
+
+  if (plainText.length <= maximumLength) {
+    return plainText;
+  }
+
+  return `${plainText.slice(0, maximumLength)}…`;
 };
 
-// Infer top recurring cohort topics across a member's questions and answers
-const extractTopTopics = (items = [], limit = 6) => {
-  const counts = {};
-  for (const item of items) {
-    const text = `${item.title || ""} ${item.content || ""}`
+// Count recurring coding topics across the member's questions and answers
+const extractTopTopics = (postItems = [], maximumTopics = 6) => {
+  const topicCounts = {};
+
+  for (const postItem of postItems) {
+    const combinedText = `${postItem.title || ""} ${postItem.content || ""}`
       .replace(/<[^>]*>/g, " ")
       .toLowerCase();
-    for (const topic of TOPIC_KEYWORDS) {
-      const pattern = new RegExp(`\\b${topic}\\b`, "i");
-      if (pattern.test(text)) {
-        counts[topic] = (counts[topic] || 0) + 1;
+
+    for (const topicKeyword of TOPIC_KEYWORDS) {
+      const keywordPattern = new RegExp(`\\b${topicKeyword}\\b`, "i");
+      if (keywordPattern.test(combinedText)) {
+        topicCounts[topicKeyword] = (topicCounts[topicKeyword] || 0) + 1;
       }
     }
   }
-  return Object.entries(counts)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, limit)
+
+  return Object.entries(topicCounts)
+    .sort(
+      (firstEntry, secondEntry) =>
+        secondEntry[1] - firstEntry[1] ||
+        firstEntry[0].localeCompare(secondEntry[0]),
+    )
+    .slice(0, maximumTopics)
     .map(([name, count]) => ({ name, count }));
 };
 
-// Guarantee reaction/like tables exist before counting likes on a fresh DB
+// Create reaction and like tables if they do not exist yet on a fresh database
 const ensureEngagementTables = async () => {
   await safeExecute(
     `CREATE TABLE IF NOT EXISTS question_likes (
@@ -207,13 +219,15 @@ const ensureEngagementTables = async () => {
 };
 
 /**
- * Returns a member's public portfolio: bio, reputation, cohort rank,
- * contribution metrics, inferred expertise topics, and recent Q&A activity.
- * Email and sensitive credentials are never returned.
- * @param {number} memberId
+ * Returns a member's public portfolio: basic identity, bio, reputation,
+ * contribution metrics, recurring active topics, and recent questions/answers.
+ * Email and password credentials are never exposed.
+ * @param {number|string} memberId
  */
 export const getPublicMemberProfileService = async (memberId) => {
-  const numericId = Number(memberId);
+  const numericMemberId = Number(memberId);
+
+  // 1. Fetch public profile fields for the requested member
   const userRows = await safeExecute(
     `SELECT
             user_id,
@@ -226,19 +240,21 @@ export const getPublicMemberProfileService = async (memberId) => {
          FROM users
          WHERE user_id = ?
          LIMIT 1`,
-    [numericId],
+    [numericMemberId],
   );
 
   if (!userRows || userRows.length === 0) {
     throw new NotFoundError("Member not found.");
   }
 
+  // Ensure like/reaction tables exist before running aggregate counts
   await ensureEngagementTables();
 
-  const u = userRows[0];
-  const reputation = Number(u.reputation || 0);
+  const userRecord = userRows[0];
+  const reputation = Number(userRecord.reputation || 0);
 
-  const [statsRows, questionRows, answerRows] = await Promise.all([
+  // 2. Fetch contribution counts, recent questions, and recent answers in parallel
+  const [statisticsRows, questionRows, answerRows] = await Promise.all([
     safeExecute(
       `SELECT
                 (SELECT COUNT(*) FROM questions q WHERE q.user_id = ?) AS questionsAsked,
@@ -253,7 +269,14 @@ export const getPublicMemberProfileService = async (memberId) => {
                  FROM answer_reactions ar
                  INNER JOIN answers a ON a.answer_id = ar.answer_id
                  WHERE a.user_id = ? AND ar.reaction = 'like') AS answerLikesReceived`,
-      [numericId, numericId, numericId, numericId, numericId, numericId],
+      [
+        numericMemberId,
+        numericMemberId,
+        numericMemberId,
+        numericMemberId,
+        numericMemberId,
+        numericMemberId,
+      ],
     ),
     safeExecute(
       `SELECT
@@ -270,7 +293,7 @@ export const getPublicMemberProfileService = async (memberId) => {
              WHERE q.user_id = ?
              ORDER BY q.created_at DESC
              LIMIT 15`,
-      [numericId],
+      [numericMemberId],
     ),
     safeExecute(
       `SELECT
@@ -286,60 +309,71 @@ export const getPublicMemberProfileService = async (memberId) => {
              WHERE a.user_id = ?
              ORDER BY COALESCE(a.is_accepted, 0) DESC, a.created_at DESC
              LIMIT 15`,
-      [numericId],
+      [numericMemberId],
     ),
   ]);
 
-  const s = statsRows[0] || {};
+  const contributionCounts = statisticsRows[0] || {};
 
-  const questions = questionRows.map((q) => ({
-    id: q.id,
-    questionHash: q.questionHash,
-    title: q.title,
-    preview: toPlainPreview(q.content),
-    createdAt: q.createdAt,
-    answerCount: Number(q.answerCount || 0),
-    hasAcceptedAnswer: Boolean(q.hasAcceptedAnswer),
-    likesCount: Number(q.likesCount || 0),
-    viewCount: Number(q.viewCount || 0),
+  // 3. Format question and answer previews for the frontend activity tabs
+  const questions = questionRows.map((questionRow) => ({
+    id: questionRow.id,
+    questionHash: questionRow.questionHash,
+    title: questionRow.title,
+    preview: toPlainPreview(questionRow.content),
+    createdAt: questionRow.createdAt,
+    answerCount: Number(questionRow.answerCount || 0),
+    hasAcceptedAnswer: Boolean(questionRow.hasAcceptedAnswer),
+    likesCount: Number(questionRow.likesCount || 0),
+    viewCount: Number(questionRow.viewCount || 0),
   }));
 
-  const answers = answerRows.map((a) => ({
-    id: a.id,
-    questionHash: a.questionHash,
-    questionTitle: a.questionTitle,
-    preview: toPlainPreview(a.content),
-    isAccepted: Boolean(a.isAccepted),
-    likesCount: Number(a.likesCount || 0),
-    createdAt: a.createdAt,
+  const answers = answerRows.map((answerRow) => ({
+    id: answerRow.id,
+    questionHash: answerRow.questionHash,
+    questionTitle: answerRow.questionTitle,
+    preview: toPlainPreview(answerRow.content),
+    isAccepted: Boolean(answerRow.isAccepted),
+    likesCount: Number(answerRow.likesCount || 0),
+    createdAt: answerRow.createdAt,
   }));
 
+  // Summarize top recurring topics across both authored questions and answers
   const topTopics = extractTopTopics([
-    ...questionRows.map((q) => ({ title: q.title, content: q.content })),
-    ...answerRows.map((a) => ({ title: a.questionTitle, content: a.content })),
+    ...questionRows.map((questionRow) => ({
+      title: questionRow.title,
+      content: questionRow.content,
+    })),
+    ...answerRows.map((answerRow) => ({
+      title: answerRow.questionTitle,
+      content: answerRow.content,
+    })),
   ]);
 
-  const fullName = [u.first_name, u.last_name].filter(Boolean).join(" ").trim();
+  const fullName = [userRecord.first_name, userRecord.last_name]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
 
   return {
     member: {
-      id: u.user_id,
-      firstName: u.first_name,
-      lastName: u.last_name,
+      id: userRecord.user_id,
+      firstName: userRecord.first_name,
+      lastName: userRecord.last_name,
       fullName: fullName || "Community Member",
-      avatar: u.avatar || null,
-      bio: u.bio || "",
-      joinedAt: u.created_at,
+      avatar: userRecord.avatar || null,
+      bio: userRecord.bio || "",
+      joinedAt: userRecord.created_at,
     },
     stats: {
       reputation,
-      questionsAsked: Number(s.questionsAsked || 0),
-      answersPosted: Number(s.answersPosted || 0),
-      acceptedSolutions: Number(s.acceptedSolutions || 0),
-      commentsPosted: Number(s.commentsPosted || 0),
+      questionsAsked: Number(contributionCounts.questionsAsked || 0),
+      answersPosted: Number(contributionCounts.answersPosted || 0),
+      acceptedSolutions: Number(contributionCounts.acceptedSolutions || 0),
+      commentsPosted: Number(contributionCounts.commentsPosted || 0),
       likesReceived:
-        Number(s.questionLikesReceived || 0) +
-        Number(s.answerLikesReceived || 0),
+        Number(contributionCounts.questionLikesReceived || 0) +
+        Number(contributionCounts.answerLikesReceived || 0),
     },
     topTopics,
     questions,
@@ -348,54 +382,60 @@ export const getPublicMemberProfileService = async (memberId) => {
 };
 
 /**
- * Permanently deletes the authenticated user's account and associated files
- * after verifying their current password. Database rows cascade automatically.
+ * Permanently deletes the authenticated user's account and uploaded files
+ * after verifying their current password. Related DB rows cascade automatically.
  * @param {number} userId
  * @param {{ password: string }} params
  */
 export const deleteAccountService = async (userId, { password }) => {
-  const numericId = Number(userId);
-  const rows = await safeExecute(
+  const numericUserId = Number(userId);
+
+  // 1. Load user credentials and avatar path for password check and cleanup
+  const userRows = await safeExecute(
     "SELECT user_id, password_hash, avatar FROM users WHERE user_id = ? LIMIT 1",
-    [numericId],
+    [numericUserId],
   );
 
-  if (!rows || rows.length === 0) {
+  if (!userRows || userRows.length === 0) {
     throw new NotFoundError("User not found.");
   }
 
-  const user = rows[0];
-  const isMatch = await bcrypt.compare(
+  const userRecord = userRows[0];
+
+  // 2. Verify current password (returns 400 BadRequestError on mismatch so active session stays intact)
+  const isPasswordValid = await bcrypt.compare(
     String(password || ""),
-    user.password_hash,
+    userRecord.password_hash,
   );
-  if (!isMatch) {
-    throw new UnauthenticatedError(
+  if (!isPasswordValid) {
+    throw new BadRequestError(
       "Incorrect password. Account deletion cancelled.",
     );
   }
 
-  const docRows = await safeExecute(
+  // 3. Collect user's uploaded Knowledge Base PDF paths before deleting the user row
+  const userDocumentRows = await safeExecute(
     "SELECT storage_path FROM documents WHERE user_id = ?",
-    [numericId],
+    [numericUserId],
   );
 
-  await safeExecute("DELETE FROM users WHERE user_id = ?", [numericId]);
+  // 4. Delete the user row (foreign keys with ON DELETE CASCADE remove child records)
+  await safeExecute("DELETE FROM users WHERE user_id = ?", [numericUserId]);
 
-  // Remove uploaded local files owned by this user best-effort
+  // 5. Remove local uploaded avatar and PDF files best-effort
   if (
-    typeof user.avatar === "string" &&
-    user.avatar.includes("/uploads/avatars/")
+    typeof userRecord.avatar === "string" &&
+    userRecord.avatar.includes("/uploads/avatars/")
   ) {
-    const avatarFile = path.basename(user.avatar.split("?")[0]);
-    if (avatarFile) {
-      await fs.unlink(path.join(AVATARS_DIR, avatarFile)).catch(() => {});
+    const avatarFilename = path.basename(userRecord.avatar.split("?")[0]);
+    if (avatarFilename) {
+      await fs.unlink(path.join(AVATARS_DIR, avatarFilename)).catch(() => {});
     }
   }
 
-  for (const doc of docRows || []) {
-    if (doc?.storage_path) {
-      await fs.unlink(doc.storage_path).catch(() => {});
+  for (const documentRow of userDocumentRows || []) {
+    if (documentRow?.storage_path) {
+      await fs.unlink(documentRow.storage_path).catch(() => {});
     }
   }
 
