@@ -137,6 +137,17 @@
     color: #1e293b;
 }
 
+.author-link {
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+.author-link:hover {
+    color: #ff6b00;
+    text-decoration: underline;
+}
+
 .posted-date {
     font-size: 12px;
     color: #94a3b8;

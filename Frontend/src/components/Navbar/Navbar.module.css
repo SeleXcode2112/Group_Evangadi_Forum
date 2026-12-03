@@ -168,6 +168,16 @@
   display: none;
 }
 
+.navbar__user-link {
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.navbar__user-link:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
 @media (min-width: 1024px) {
   .navbar__user-name {
     display: block;

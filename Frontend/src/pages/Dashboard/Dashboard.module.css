@@ -574,3 +574,27 @@
         padding-left: calc(var(--spacing-md) - 3px);
     }
 }
+
+.authorAvatarBtn {
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.authorMetaBtn {
+    background: transparent;
+    border: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    transition: color var(--transition-fast);
+}
+
+.authorMetaBtn:hover {
+    color: var(--primary);
+    text-decoration: underline;
+}

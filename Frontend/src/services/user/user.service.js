@@ -43,9 +43,19 @@ async function updateAvatar(file) {
     return response.data.user;
 }
 
+/**
+ * Fetches public portfolio, stats, and recent Q&A activity for any cohort member.
+ * @param {number|string} userId
+ */
+async function getMemberProfile(userId) {
+    const response = await apiClient.get(`/api/users/${userId}/public-profile`);
+    return response.data.data;
+}
+
 export const userService = {
     getProfile,
     updateProfile,
     updatePassword,
     updateAvatar,
+    getMemberProfile,
 };

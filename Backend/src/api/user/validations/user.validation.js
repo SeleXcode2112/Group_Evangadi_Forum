@@ -1,4 +1,4 @@
-import { body } from "express-validator";
+import { body, param } from "express-validator";
 import { validationErrorHandler } from "../../../middleware/validation-handler.js";
 
 export const updateProfileValidation = [
@@ -39,5 +39,12 @@ export const updatePasswordValidation = [
         .isLength({ min: 6 })
         .withMessage("New password must be at least 6 characters"),
 
+    validationErrorHandler,
+];
+
+export const memberIdParamValidation = [
+    param("userId")
+        .isInt({ min: 1 })
+        .withMessage("Valid member ID is required"),
     validationErrorHandler,
 ];

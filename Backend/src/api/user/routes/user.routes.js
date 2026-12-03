@@ -5,10 +5,12 @@ import {
     updateProfileController,
     updatePasswordController,
     updateAvatarController,
+    getPublicMemberProfileController,
 } from "../controller/user.controller.js";
 import {
     updateProfileValidation,
     updatePasswordValidation,
+    memberIdParamValidation,
 } from "../validations/user.validation.js";
 import { uploadAvatar } from "../config/user.upload.config.js";
 
@@ -44,5 +46,16 @@ router.put("/password", updatePasswordValidation, updatePasswordController);
  * @access Private
  */
 router.put("/avatar", uploadAvatar.single("avatar"), updateAvatarController);
+
+/**
+ * @route  GET /api/users/:userId/public-profile
+ * @desc   Get public profile & activity portfolio for any cohort member
+ * @access Private
+ */
+router.get(
+    "/:userId/public-profile",
+    memberIdParamValidation,
+    getPublicMemberProfileController,
+);
 
 export default router;

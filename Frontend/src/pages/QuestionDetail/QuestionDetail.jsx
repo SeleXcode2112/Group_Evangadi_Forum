@@ -1410,9 +1410,19 @@ export default function QuestionDetail() {
                 </div>
 
                 <div className={styles["author-meta"]}>
-                  <strong className={styles["author-name"]}>
-                    {getAuthorName(question.author, "Community Member")}
-                  </strong>
+                  {question.author?.id ? (
+                    <Link
+                      to={`/members/${question.author.id}`}
+                      className={`${styles["author-name"]} ${styles["author-link"]}`}
+                      title="View member profile"
+                    >
+                      {getAuthorName(question.author, "Community Member")}
+                    </Link>
+                  ) : (
+                    <strong className={styles["author-name"]}>
+                      {getAuthorName(question.author, "Community Member")}
+                    </strong>
+                  )}
 
                   <span className={styles["posted-date"]}>
                     Posted {timeAgo(question.createdAt)}
@@ -1726,7 +1736,17 @@ export default function QuestionDetail() {
 
                     <div className={styles["author-meta"]}>
                       <span className={styles["answer-author"]}>
-                        {getAuthorName(item.author)}
+                        {item.author?.id ? (
+                          <Link
+                            to={`/members/${item.author.id}`}
+                            className={styles["author-link"]}
+                            title="View member profile"
+                          >
+                            {getAuthorName(item.author)}
+                          </Link>
+                        ) : (
+                          getAuthorName(item.author)
+                        )}
                         {item.author?.reputation > 0 && (
                           <span
                             className={styles["author-reputation-badge"]}

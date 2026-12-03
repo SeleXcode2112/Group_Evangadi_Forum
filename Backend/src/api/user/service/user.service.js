@@ -126,3 +126,233 @@ export const updateAvatarService = async (userId, avatarUrl) => {
     ]);
     return getProfileService(userId);
 };
+
+// Known technical topic keywords surfaced as expertise badges from authored posts
+const TOPIC_KEYWORDS = [
+    "javascript",
+    "react",
+    "node",
+    "express",
+    "mysql",
+    "sql",
+    "css",
+    "html",
+    "python",
+    "git",
+    "jwt",
+    "api",
+    "vite",
+    "tailwind",
+    "typescript",
+];
+
+// Extract plain snippet text from stored rich HTML content
+const toPlainPreview = (html = "", maxLen = 170) => {
+    const clean = String(html || "")
+        .replace(/<[^>]*>/g, " ")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    return clean.length > maxLen ? `${clean.slice(0, maxLen)}…` : clean;
+};
+
+// Infer top recurring cohort topics across a member's questions and answers
+const extractTopTopics = (items = [], limit = 6) => {
+    const counts = {};
+    for (const item of items) {
+        const text = `${item.title || ""} ${item.content || ""}`
+            .replace(/<[^>]*>/g, " ")
+            .toLowerCase();
+        for (const topic of TOPIC_KEYWORDS) {
+            const pattern = new RegExp(`\\b${topic}\\b`, "i");
+            if (pattern.test(text)) {
+                counts[topic] = (counts[topic] || 0) + 1;
+            }
+        }
+    }
+    return Object.entries(counts)
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .slice(0, limit)
+        .map(([name, count]) => ({ name, count }));
+};
+
+// Guarantee reaction/like tables exist before counting likes on a fresh DB
+const ensureEngagementTables = async () => {
+    await safeExecute(
+        `CREATE TABLE IF NOT EXISTS question_likes (
+            user_id INT NOT NULL,
+            question_id INT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (user_id, question_id),
+            FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+            FOREIGN KEY (question_id) REFERENCES questions(question_id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+        [],
+    );
+    await safeExecute(
+        `CREATE TABLE IF NOT EXISTS answer_reactions (
+            user_id INT NOT NULL,
+            answer_id INT NOT NULL,
+            reaction ENUM('like', 'dislike') NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (user_id, answer_id),
+            FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+            FOREIGN KEY (answer_id) REFERENCES answers(answer_id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+        [],
+    );
+};
+
+/**
+ * Returns a member's public portfolio: bio, reputation, cohort rank,
+ * contribution metrics, inferred expertise topics, and recent Q&A activity.
+ * Email and sensitive credentials are never returned.
+ * @param {number} memberId
+ */
+export const getPublicMemberProfileService = async (memberId) => {
+    const numericId = Number(memberId);
+    const userRows = await safeExecute(
+        `SELECT
+            user_id,
+            first_name,
+            last_name,
+            avatar,
+            bio,
+            COALESCE(reputation, 0) AS reputation,
+            created_at
+         FROM users
+         WHERE user_id = ?
+         LIMIT 1`,
+        [numericId],
+    );
+
+    if (!userRows || userRows.length === 0) {
+        throw new NotFoundError("Member not found.");
+    }
+
+    await ensureEngagementTables();
+
+    const u = userRows[0];
+    const reputation = Number(u.reputation || 0);
+
+    const [statsRows, rankRows, questionRows, answerRows] = await Promise.all([
+        safeExecute(
+            `SELECT
+                (SELECT COUNT(*) FROM questions q WHERE q.user_id = ?) AS questionsAsked,
+                (SELECT COUNT(*) FROM answers a WHERE a.user_id = ?) AS answersPosted,
+                (SELECT COUNT(*) FROM answers a WHERE a.user_id = ? AND COALESCE(a.is_accepted, 0) = 1) AS acceptedSolutions,
+                (SELECT COUNT(*) FROM answer_comments c WHERE c.user_id = ?) AS commentsPosted,
+                (SELECT COUNT(*)
+                 FROM question_likes ql
+                 INNER JOIN questions q ON q.question_id = ql.question_id
+                 WHERE q.user_id = ?) AS questionLikesReceived,
+                (SELECT COUNT(*)
+                 FROM answer_reactions ar
+                 INNER JOIN answers a ON a.answer_id = ar.answer_id
+                 WHERE a.user_id = ? AND ar.reaction = 'like') AS answerLikesReceived`,
+            [numericId, numericId, numericId, numericId, numericId, numericId],
+        ),
+        safeExecute(
+            `SELECT
+                (SELECT COUNT(*) FROM users) AS totalMembers,
+                (SELECT COUNT(*) + 1
+                 FROM users other
+                 WHERE COALESCE(other.reputation, 0) > ?
+                    OR (COALESCE(other.reputation, 0) = ? AND other.user_id < ?)) AS cohortRank`,
+            [reputation, reputation, numericId],
+        ),
+        safeExecute(
+            `SELECT
+                q.question_id AS id,
+                q.question_hash AS questionHash,
+                q.title,
+                q.content,
+                q.created_at AS createdAt,
+                (SELECT COUNT(*) FROM answers a WHERE a.question_id = q.question_id) AS answerCount,
+                (SELECT COUNT(*) > 0 FROM answers a WHERE a.question_id = q.question_id AND COALESCE(a.is_accepted, 0) = 1) AS hasAcceptedAnswer,
+                (SELECT COUNT(*) FROM question_likes ql WHERE ql.question_id = q.question_id) AS likesCount,
+                (SELECT COUNT(*) FROM question_views qv WHERE qv.question_id = q.question_id) AS viewCount
+             FROM questions q
+             WHERE q.user_id = ?
+             ORDER BY q.created_at DESC
+             LIMIT 15`,
+            [numericId],
+        ),
+        safeExecute(
+            `SELECT
+                a.answer_id AS id,
+                a.content,
+                COALESCE(a.is_accepted, 0) AS isAccepted,
+                a.created_at AS createdAt,
+                q.question_hash AS questionHash,
+                q.title AS questionTitle,
+                (SELECT COUNT(*) FROM answer_reactions ar WHERE ar.answer_id = a.answer_id AND ar.reaction = 'like') AS likesCount
+             FROM answers a
+             INNER JOIN questions q ON q.question_id = a.question_id
+             WHERE a.user_id = ?
+             ORDER BY COALESCE(a.is_accepted, 0) DESC, a.created_at DESC
+             LIMIT 15`,
+            [numericId],
+        ),
+    ]);
+
+    const s = statsRows[0] || {};
+    const r = rankRows[0] || {};
+
+    const questions = questionRows.map((q) => ({
+        id: q.id,
+        questionHash: q.questionHash,
+        title: q.title,
+        preview: toPlainPreview(q.content),
+        createdAt: q.createdAt,
+        answerCount: Number(q.answerCount || 0),
+        hasAcceptedAnswer: Boolean(q.hasAcceptedAnswer),
+        likesCount: Number(q.likesCount || 0),
+        viewCount: Number(q.viewCount || 0),
+    }));
+
+    const answers = answerRows.map((a) => ({
+        id: a.id,
+        questionHash: a.questionHash,
+        questionTitle: a.questionTitle,
+        preview: toPlainPreview(a.content),
+        isAccepted: Boolean(a.isAccepted),
+        likesCount: Number(a.likesCount || 0),
+        createdAt: a.createdAt,
+    }));
+
+    const topTopics = extractTopTopics([
+        ...questionRows.map((q) => ({ title: q.title, content: q.content })),
+        ...answerRows.map((a) => ({ title: a.questionTitle, content: a.content })),
+    ]);
+
+    const fullName = [u.first_name, u.last_name].filter(Boolean).join(" ").trim();
+
+    return {
+        member: {
+            id: u.user_id,
+            firstName: u.first_name,
+            lastName: u.last_name,
+            fullName: fullName || "Community Member",
+            avatar: u.avatar || null,
+            bio: u.bio || "",
+            joinedAt: u.created_at,
+        },
+        stats: {
+            reputation,
+            cohortRank: Number(r.cohortRank || 1),
+            totalMembers: Number(r.totalMembers || 1),
+            questionsAsked: Number(s.questionsAsked || 0),
+            answersPosted: Number(s.answersPosted || 0),
+            acceptedSolutions: Number(s.acceptedSolutions || 0),
+            commentsPosted: Number(s.commentsPosted || 0),
+            likesReceived:
+                Number(s.questionLikesReceived || 0) +
+                Number(s.answerLikesReceived || 0),
+        },
+        topTopics,
+        questions,
+        answers,
+    };
+};
