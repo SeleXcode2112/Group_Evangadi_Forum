@@ -467,6 +467,19 @@ export default function Dashboard() {
               </p>
             </div>
           </Link>
+
+          <Link to="/saved-questions" className={styles.actionCard}>
+            <div className={styles.actionIcon}>
+              <Bookmark size={18} />
+            </div>
+
+            <div className={styles.actionBody}>
+              <h3 className={styles.actionTitle}>Saved threads</h3>
+              <p className={styles.actionDesc}>
+                Bookmarked questions saved for quick study review
+              </p>
+            </div>
+          </Link>
         </div>
 
         {/* Snapshot Statistics */}
