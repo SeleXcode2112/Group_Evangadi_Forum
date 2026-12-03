@@ -17,6 +17,7 @@ import QuestionPublished from "./pages/QuestionPublished/QuestionPublished.jsx";
 import QuestionDetail from "./pages/QuestionDetail/QuestionDetail";
 import MyQuestions from "./pages/MyQuestions/MyQuestions";
 import SavedQuestions from "./pages/SavedQuestions/SavedQuestions";
+import MemberProfile from "./pages/MemberProfile/MemberProfile";
 // import RagDocuments from "./pages/RagDocuments/RagDocuments";
 import RagDocuments from "./pages/RagDocuments/RagDocuments";
 
@@ -71,6 +72,15 @@ function App() {
               element={
                 <ProtectedRoute>
                   <SavedQuestions />
+                </ProtectedRoute>
+              }
+            />
+            {/* Public Member Activity & Contribution Profile */}
+            <Route
+              path="/members/:userId"
+              element={
+                <ProtectedRoute>
+                  <MemberProfile />
                 </ProtectedRoute>
               }
             />

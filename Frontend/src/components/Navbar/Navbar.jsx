@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Search, LogOut, Sparkles } from "lucide-react";
 import styles from "./Navbar.module.css";
 import ProfileModal from "../ProfileModal/ProfileModal.jsx";
@@ -113,15 +113,31 @@ export default function Navbar({
                 {user && <NotificationBell />}
                 {/* ===== END by RG: notifications ===== */}
                 <div className={styles.navbar__user}>
-                    <span className={styles["navbar__user-name"]}>
-                        {user ? `${user.firstName} ${user.lastName}` : "Guest"}
-                    </span>
+                    {user?.id ? (
+                        <Link
+                            to={`/members/${user.id}`}
+                            className={`${styles["navbar__user-name"]} ${styles["navbar__user-link"]}`}
+                            title="View your public profile"
+                        >
+                            {user.firstName} {user.lastName}
+                        </Link>
+                    ) : (
+                        <span className={styles["navbar__user-name"]}>
+                            Guest
+                        </span>
+                    )}
                     <button
                         type="button"
                         className={styles["navbar__user-avatar"]}
-                        onClick={() => setProfileOpen(true)}
-                        aria-label="Open profile settings"
-                        title="Edit your profile"
+                        onClick={() => {
+                            if (user?.id) {
+                                navigate(`/members/${user.id}`);
+                            } else {
+                                setProfileOpen(true);
+                            }
+                        }}
+                        aria-label="View your profile"
+                        title="View your profile"
                     >
                         <img
                             src={

@@ -263,3 +263,18 @@
   background-color: var(--primary-hover, #ea580c);
   color: #ffffff;
 }
+
+.authorBtn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.authorBtn:hover {
+  color: var(--primary, #f97316);
+  text-decoration: underline;
+}

@@ -16,10 +16,10 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
-  MessageSquare,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { validatePasswordStrength } from '../../utils/passwordValidator';
+import evangadiForumLogo from '../../assets/Logo.png';
 import styles from './Auth.module.css';
 
 export default function Auth() {
@@ -194,18 +194,16 @@ export default function Auth() {
                 }
               }}
             >
-              <div className={styles.auth__infoLogo} aria-hidden>
-                <MessageSquare
-                  className={styles.auth__infoLogoIcon}
-                  size={22}
+              <div className={styles.auth__infoLogo}>
+                <img
+                  src={evangadiForumLogo}
+                  alt="Evangadi Forum"
+                  className={styles.auth__infoLogoImg}
                 />
               </div>
-              <div className={styles.auth__infoBrandCopy}>
-                <p className={styles.auth__infoTitle}>Evangadi Forum</p>
-                <p className={styles.auth__infoTagline}>
-                  Learn together. Ask with context.
-                </p>
-              </div>
+              <p className={styles.auth__infoTagline}>
+                Learn together. Ask with context.
+              </p>
             </div>
             <p className={styles.auth__infoDescription}>
               Sign in to post technical questions, follow threads, and search

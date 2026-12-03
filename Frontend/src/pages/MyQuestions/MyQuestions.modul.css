@@ -136,18 +136,21 @@
 
 /* Author Avatar Circle */
 .myQuestions__avatar {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 2.25rem;
+    width: clamp(2rem, 4.5vw, 2.25rem);
+    height: clamp(2rem, 4.5vw, 2.25rem);
+    min-width: clamp(2rem, 4.5vw, 2.25rem);
+    aspect-ratio: 1 / 1;
+    box-sizing: border-box;
     border-radius: 50%;
     overflow: hidden;
     background-color: #06b6d4;
     color: var(--text-inverse);
     font-size: var(--text-xs);
     font-weight: var(--font-semibold);
+    line-height: 1;
     flex-shrink: 0;
     margin-top: 0.125rem;
 }
@@ -258,4 +261,17 @@
         padding-left: calc(var(--spacing-md) - 3px);
         padding-right: var(--spacing-md);
     }
+}
+
+.myQuestions__avatarBtn {
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    transition: box-shadow 0.15s ease;
+}
+
+.myQuestions__avatarBtn:hover,
+.myQuestions__avatarBtn:focus-visible {
+    box-shadow: 0 0 0 2px var(--primary, #f97316);
+    outline: none;
 }

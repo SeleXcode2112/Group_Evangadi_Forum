@@ -45,11 +45,12 @@
   margin-bottom: 2.5rem;
 }
 
-/* Brand row: matches app Sidebar hierarchy (logo + title + tagline). */
+/* Brand row: displays the Evangadi Forum logo lockup + tagline. */
 .auth__infoBranding {
-  display: flex;
+  display: inline-flex;
+  flex-direction: column;
   align-items: flex-start;
-  gap: var(--spacing-md);
+  gap: 0.625rem;
   cursor: pointer;
   padding: var(--spacing-sm);
   margin: calc(-1 * var(--spacing-sm)) calc(-1 * var(--spacing-sm)) 0;
@@ -71,36 +72,22 @@
 }
 
 .auth__infoLogo {
-  flex-shrink: 0;
-  width: 2.5rem;
-  height: 2.5rem;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  background-color: rgba(255, 255, 255, 0.96);
-  border-radius: var(--radius-md);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  padding: 0.625rem 0.95rem;
+  background-color: rgba(255, 255, 255, 0.97);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+  max-width: 100%;
 }
 
-.auth__infoLogoIcon {
-  color: var(--primary);
-}
-
-.auth__infoBrandCopy {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding-top: 0.125rem;
-}
-
-.auth__infoTitle {
-  margin: 0;
-  font-size: var(--text-2xl);
-  font-weight: var(--font-semibold);
-  line-height: 1.2;
-  color: var(--text-inverse);
-  letter-spacing: -0.02em;
+.auth__infoLogoImg {
+  display: block;
+  height: clamp(1.5rem, 3vw, 1.85rem);
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
 }
 
 .auth__infoTagline {

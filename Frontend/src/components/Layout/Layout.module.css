@@ -30,6 +30,7 @@
 /* Centers page content on very wide monitors while keeping the orange token theme. */
 .layout__mainInner {
     width: 100%;
+    min-width: 0;
     max-width: var(--app-content-max, 80rem);
     margin-left: auto;
     margin-right: auto;

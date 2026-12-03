@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   SquarePen,
   BarChart2,
@@ -102,6 +102,7 @@ function toLocalDayBoundaryIso(dateStr, boundary = "start") {
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // URL search query parameters
@@ -785,7 +786,23 @@ export default function Dashboard() {
                   }`}
                 >
                   {/* Author Avatar */}
-                  <AuthorAvatar author={question.author} mine={mine} />
+                  {question.author?.id ? (
+                    <button
+                      type="button"
+                      className={styles.authorAvatarBtn}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        navigate(`/members/${question.author.id}`);
+                      }}
+                      title={`View ${question.author?.fullName || "member"}'s profile`}
+                      aria-label={`View ${question.author?.fullName || "member"}'s profile`}
+                    >
+                      <AuthorAvatar author={question.author} mine={mine} />
+                    </button>
+                  ) : (
+                    <AuthorAvatar author={question.author} mine={mine} />
+                  )}
 
                   {/* Question Content */}
                   <div className={styles.questionContent}>
@@ -867,7 +884,22 @@ export default function Dashboard() {
 
                       <span>{timeAgo(question.createdAt)}</span>
 
-                      <span>by {question.author?.fullName || "Anonymous"}</span>
+                      {question.author?.id ? (
+                        <button
+                          type="button"
+                          className={styles.authorMetaBtn}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            navigate(`/members/${question.author.id}`);
+                          }}
+                          title={`View ${question.author?.fullName || "member"}'s profile`}
+                        >
+                          by {question.author?.fullName || "Anonymous"}
+                        </button>
+                      ) : (
+                        <span>by {question.author?.fullName || "Anonymous"}</span>
+                      )}
                     </div>
                   </div>
                 </Link>

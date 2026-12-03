@@ -222,10 +222,10 @@
     align-items: center;
     justify-content: center;
 
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 2.25rem;
-    flex: 0 0 2.25rem;
+    width: clamp(2rem, 4.5vw, 2.25rem);
+    height: clamp(2rem, 4.5vw, 2.25rem);
+    min-width: clamp(2rem, 4.5vw, 2.25rem);
+    flex: 0 0 auto;
 
     aspect-ratio: 1 / 1;
     box-sizing: border-box;
@@ -238,6 +238,7 @@
     font-weight: var(--font-semibold);
 
     margin-top: 0.125rem;
+    transition: box-shadow var(--transition-fast);
 }
 
 .avatarMine {
@@ -573,4 +574,47 @@
     .questionRowMine {
         padding-left: calc(var(--spacing-md) - 3px);
     }
+}
+
+.authorAvatarBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-start;
+    margin-top: 0.125rem;
+    background: transparent;
+    border: none;
+    padding: 0;
+    line-height: 0;
+    cursor: pointer;
+    border-radius: 9999px;
+    flex-shrink: 0;
+}
+
+.authorAvatarBtn .avatar {
+    margin-top: 0;
+}
+
+.authorAvatarBtn:hover .avatar,
+.authorAvatarBtn:focus-visible .avatar {
+    box-shadow: 0 0 0 2px var(--primary);
+}
+
+.authorAvatarBtn:focus-visible {
+    outline: none;
+}
+
+.authorMetaBtn {
+    background: transparent;
+    border: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    transition: color var(--transition-fast);
+}
+
+.authorMetaBtn:hover {
+    color: var(--primary);
+    text-decoration: underline;
 }
