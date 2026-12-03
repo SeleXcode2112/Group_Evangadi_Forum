@@ -78,8 +78,10 @@
 }
 
 .avatarCircle {
-  width: 78px;
-  height: 78px;
+  width: clamp(3.75rem, 8vw, 4.875rem);
+  height: clamp(3.75rem, 8vw, 4.875rem);
+  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
   border-radius: 50%;
   background: linear-gradient(135deg, #fff3eb, #fed7aa);
   border: 2px solid #fdba74;

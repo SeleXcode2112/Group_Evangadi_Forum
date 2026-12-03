@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Plus, MessageSquare, Trash2, Heart } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
@@ -78,6 +78,7 @@ function normalizeQuestions(data) {
 
 export default function MyQuestions() {
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   // -------------------------------------------------------------------------
   // STATE MANAGEMENT
@@ -320,7 +321,19 @@ export default function MyQuestions() {
                 >
                   {/* AUTHOR AVATAR */}
 
-                  <div className="myQuestions__avatar">
+                  <button
+                    type="button"
+                    className="myQuestions__avatar myQuestions__avatarBtn"
+                    onClick={(e) => {
+                      const targetId = authorDetails?.id || user?.id;
+                      if (!targetId) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      navigate(`/members/${targetId}`);
+                    }}
+                    title="View your profile"
+                    aria-label="View your profile"
+                  >
                     {authorDetails?.avatar && (
                       <img
                         src={authorDetails.avatar}
@@ -344,7 +357,7 @@ export default function MyQuestions() {
                     >
                       {getInitials(authorDetails)}
                     </span>
-                  </div>
+                  </button>
 
                   {/* QUESTION CONTENT */}
 

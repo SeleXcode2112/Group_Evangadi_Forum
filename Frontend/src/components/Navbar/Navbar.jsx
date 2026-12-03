@@ -129,9 +129,15 @@ export default function Navbar({
                     <button
                         type="button"
                         className={styles["navbar__user-avatar"]}
-                        onClick={() => setProfileOpen(true)}
-                        aria-label="Open profile settings"
-                        title="Edit your profile"
+                        onClick={() => {
+                            if (user?.id) {
+                                navigate(`/members/${user.id}`);
+                            } else {
+                                setProfileOpen(true);
+                            }
+                        }}
+                        aria-label="View your profile"
+                        title="View your profile"
                     >
                         <img
                             src={

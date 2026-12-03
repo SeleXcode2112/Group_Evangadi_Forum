@@ -151,14 +151,20 @@ export default function Sidebar({
                 </button>
 
                 <div className={styles.sidebar__user}>
-                    <button
-                        type="button"
-                        className={styles.sidebar__profile}
-                        onClick={() => setProfileOpen(true)}
-                        title="Edit your profile"
-                        aria-label="Open profile settings"
-                    >
-                        <div className={styles.sidebar__avatar}>
+                    <div className={styles.sidebar__profile}>
+                        <button
+                            type="button"
+                            className={styles.sidebar__avatar}
+                            onClick={() => {
+                                if (user?.id) {
+                                    navigate(`/members/${user.id}`);
+                                } else {
+                                    setProfileOpen(true);
+                                }
+                            }}
+                            title="View your profile"
+                            aria-label="View your profile"
+                        >
                             <img
                                 src={
                                     user?.avatar ||
@@ -170,10 +176,16 @@ export default function Sidebar({
                                 className={styles["sidebar__avatar-image"]}
                                 referrerPolicy="no-referrer"
                             />
-                        </div>
+                        </button>
 
                         {!isSidebarCollapsed && (
-                            <div className={styles.sidebar__info}>
+                            <button
+                                type="button"
+                                className={styles.sidebar__info}
+                                onClick={() => setProfileOpen(true)}
+                                title="Edit your profile"
+                                aria-label="Open profile settings"
+                            >
                                 <p className={styles.sidebar__name}>
                                     {user?.firstName} {user?.lastName}
                                 </p>
@@ -184,9 +196,9 @@ export default function Sidebar({
                                           (user.bio.length > 28 ? "…" : "")
                                         : "Edit your profile"}
                                 </p>
-                            </div>
+                            </button>
                         )}
-                    </button>
+                    </div>
 
                     <button
                         type="button"

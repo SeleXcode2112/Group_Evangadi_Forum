@@ -1383,31 +1383,64 @@ export default function QuestionDetail() {
               {/* QUESTION AUTHOR */}
 
               <div className={styles["question-header-top"]}>
-                <div className={styles["avatar-badge"]}>
-                  {question.author?.avatar && (
-                    <img
-                      src={question.author.avatar}
-                      alt={`${question.author.firstName || "User"} profile`}
-                      onError={(e) => {
-                        e.currentTarget.style.display = "none";
-
-                        if (e.currentTarget.nextElementSibling) {
-                          e.currentTarget.nextElementSibling.style.display =
-                            "flex";
-                        }
-                      }}
-                    />
-                  )}
-
-                  <span
-                    className={styles["avatar-fallback"]}
-                    style={{
-                      display: question.author?.avatar ? "none" : "flex",
-                    }}
+                {question.author?.id ? (
+                  <Link
+                    to={`/members/${question.author.id}`}
+                    className={`${styles["avatar-badge"]} ${styles["avatar-link"]}`}
+                    title={`View ${getAuthorName(question.author, "member")}'s profile`}
+                    aria-label={`View ${getAuthorName(question.author, "member")}'s profile`}
                   >
-                    {getInitials(question.author)}
-                  </span>
-                </div>
+                    {question.author?.avatar && (
+                      <img
+                        src={question.author.avatar}
+                        alt={`${question.author.firstName || "User"} profile`}
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+
+                          if (e.currentTarget.nextElementSibling) {
+                            e.currentTarget.nextElementSibling.style.display =
+                              "flex";
+                          }
+                        }}
+                      />
+                    )}
+
+                    <span
+                      className={styles["avatar-fallback"]}
+                      style={{
+                        display: question.author?.avatar ? "none" : "flex",
+                      }}
+                    >
+                      {getInitials(question.author)}
+                    </span>
+                  </Link>
+                ) : (
+                  <div className={styles["avatar-badge"]}>
+                    {question.author?.avatar && (
+                      <img
+                        src={question.author.avatar}
+                        alt={`${question.author.firstName || "User"} profile`}
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+
+                          if (e.currentTarget.nextElementSibling) {
+                            e.currentTarget.nextElementSibling.style.display =
+                              "flex";
+                          }
+                        }}
+                      />
+                    )}
+
+                    <span
+                      className={styles["avatar-fallback"]}
+                      style={{
+                        display: question.author?.avatar ? "none" : "flex",
+                      }}
+                    >
+                      {getInitials(question.author)}
+                    </span>
+                  </div>
+                )}
 
                 <div className={styles["author-meta"]}>
                   {question.author?.id ? (
@@ -1719,20 +1752,42 @@ export default function QuestionDetail() {
                   {/* AUTHOR INFORMATION */}
 
                   <div className={styles["answer-author-info"]}>
-                    <div className={styles["avatar-badge-answer"]}>
-                      {item.author?.avatar && (
-                        <img
-                          src={item.author.avatar}
-                          alt={`${getAuthorName(item.author)} profile`}
-                          className={styles["answer-avatar-image"]}
-                          onError={(e) => {
-                            e.currentTarget.style.display = "none";
-                          }}
-                        />
-                      )}
+                    {item.author?.id ? (
+                      <Link
+                        to={`/members/${item.author.id}`}
+                        className={`${styles["avatar-badge-answer"]} ${styles["avatar-link"]}`}
+                        title={`View ${getAuthorName(item.author)}'s profile`}
+                        aria-label={`View ${getAuthorName(item.author)}'s profile`}
+                      >
+                        {item.author?.avatar && (
+                          <img
+                            src={item.author.avatar}
+                            alt={`${getAuthorName(item.author)} profile`}
+                            className={styles["answer-avatar-image"]}
+                            onError={(e) => {
+                              e.currentTarget.style.display = "none";
+                            }}
+                          />
+                        )}
 
-                      <span>{getInitials(item.author)}</span>
-                    </div>
+                        <span>{getInitials(item.author)}</span>
+                      </Link>
+                    ) : (
+                      <div className={styles["avatar-badge-answer"]}>
+                        {item.author?.avatar && (
+                          <img
+                            src={item.author.avatar}
+                            alt={`${getAuthorName(item.author)} profile`}
+                            className={styles["answer-avatar-image"]}
+                            onError={(e) => {
+                              e.currentTarget.style.display = "none";
+                            }}
+                          />
+                        )}
+
+                        <span>{getInitials(item.author)}</span>
+                      </div>
+                    )}
 
                     <div className={styles["author-meta"]}>
                       <span className={styles["answer-author"]}>
@@ -1980,9 +2035,21 @@ export default function QuestionDetail() {
                                   </span>
                                   <span className={styles["comment-meta"]}>
                                     {" — "}
-                                    <strong>
-                                      {getAuthorName(comment.author)}
-                                    </strong>
+                                    {comment.author?.id ? (
+                                      <Link
+                                        to={`/members/${comment.author.id}`}
+                                        className={styles["author-link"]}
+                                        title="View member profile"
+                                      >
+                                        <strong>
+                                          {getAuthorName(comment.author)}
+                                        </strong>
+                                      </Link>
+                                    ) : (
+                                      <strong>
+                                        {getAuthorName(comment.author)}
+                                      </strong>
+                                    )}
                                     {isQuestionOwnerComment && (
                                       <span
                                         className={
