@@ -1,5 +1,8 @@
 .page {
+  width: 100%;
   max-width: 1080px;
+  min-width: 0;
+  box-sizing: border-box;
   margin: 0 auto;
   padding: 8px 0 36px;
   display: flex;
@@ -283,6 +286,7 @@
 }
 
 .activityCard {
+  width: 100%;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 14px;
@@ -363,6 +367,7 @@
   font-size: 15px;
   font-weight: 600;
   color: #0f172a;
+  overflow-wrap: anywhere;
 }
 
 .activityItem:hover .itemTitle {
@@ -387,6 +392,7 @@
   font-size: 13.5px;
   line-height: 1.5;
   color: #475569;
+  overflow-wrap: anywhere;
 }
 
 .itemMeta {
