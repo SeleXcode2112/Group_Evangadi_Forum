@@ -157,24 +157,34 @@ export const deleteDocumentController = async (req, res, next) => {
  * ============================================================================
  * TASK: T-24 - Get RAG Document Metadata Controller
  * Endpoint: GET /api/rag/documents/:documentId
+ *
+ * Workflow Steps:
+ * 1. Extract validated documentId from req.params and userId from req.user.id.
+ * 2. Call getDocumentMetaService to enforce ownership & fetch DB metadata.
+ * 3. Return HTTP 200 OK with standardized JSON envelope ({ success, message, data }).
+ * 4. Forward NotFoundError (404) or unexpected errors to global error handler.
  * ============================================================================
  */
 export const getDocumentMetaController = async (req, res, next) => {
   try {
+    // 1. Read validated documentId and authenticated user ID (never trust client userId)
     const { documentId } = req.params;
     const userId = req.user.id;
 
+    // 2. Query metadata & processing status owned by this user
     const document = await getDocumentMetaService({
       documentId,
       userId,
     });
 
+    // 3. Respond with HTTP 200 OK and formatted metadata payload
     res.status(StatusCodes.OK).json({
       success: true,
       message: "Document fetched successfully.",
       data: document,
     });
   } catch (error) {
+    // 4. Pass 404 NotFoundError or DB errors to global error handler
     next(error);
   }
 };

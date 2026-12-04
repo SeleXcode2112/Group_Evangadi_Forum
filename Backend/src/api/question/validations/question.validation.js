@@ -279,22 +279,27 @@ export const searchQuestionsSemanticValidation = [
 // ============================================================================
 // TASK: T-18 - AI Answer Fit Evaluation Validation
 // Endpoint: POST /api/questions/:questionHash/answer-fit
+// Description: Validates questionHash parameter and draft answer body before AI processing
 //
-// Accepts either answerText or answerContent.
-// At least one must contain 20 or more non-whitespace characters.
+// Workflow Steps:
+// 1. Verify questionHash exists in path parameter and conforms to 16-character hexadecimal format.
+// 2. Verify answer text exists (supports answerText or answerContent) and is >= 20 characters.
+// 3. Catch validation violations and format into clean HTTP 400 Bad Request error.
 // ============================================================================
 
 export const assessAnswerAgainstQuestionValidation = [
+    // 1. Validate route path parameter :questionHash (16-char hex prevents malformed/injection input)
     param("questionHash")
         .notEmpty()
         .withMessage("Question hash is required")
-        .bail()
+        .bail() // Stop running subsequent validation rules for this field if empty
         .isString()
         .withMessage("Question hash must be a string")
         .bail()
-        .matches(/^[0-9a-fA-F]{16}$/)
+        .matches(/^[0-9a-fA-F]{16}$/) // Enforce exact 16-character hexadecimal string
         .withMessage("Question hash must be a 16-character hexadecimal string"),
 
+    // 2. Validate request body: accept optional string for 'answerText'
     body("answerText")
         .optional()
         .isString()
@@ -305,7 +310,9 @@ export const assessAnswerAgainstQuestionValidation = [
     //     .isString()
     //     .withMessage("Answer content must be a string"),
 
+    // 3. Custom validator ensuring at least one valid draft string has >= 20 non-whitespace chars
     body().custom((value, { req }) => {
+        // Read whichever property the client sent (answerText or answerContent)
         const answerText = req.body?.answerText;
         const answerContent = req.body?.answerContent;
 
@@ -314,26 +321,31 @@ export const assessAnswerAgainstQuestionValidation = [
                 ? answerText
                 : answerContent;
 
+        // AI needs meaningful text to evaluate; short drafts waste Gemini quota
         if (typeof answer !== "string" || answer.trim().length < 20) {
             throw new Error(
                 "Answer content is required and must be at least 20 characters long",
             );
         }
 
-        return true;
+        return true; // Return true if validation passes
     }),
 
+    // 4. Intercept validation results; if any errors exist, respond with 400 Bad Request
     validationErrorHandler,
 ];
 
+// Export alias for flexible naming conventions across routes
 export const assessAnswerFitValidation = assessAnswerAgainstQuestionValidation;
 
 // ============================================================================
-// TASK: Delete Question Validation
+// ADDITIONAL FUNCTIONALITY: Delete Question Validation
 // Endpoint: DELETE /api/questions/:questionHash
+// Workflow: Verifies :questionHash is a non-empty 16-char hexadecimal string.
 // ============================================================================
 
 export const deleteQuestionValidation = [
+    // Validate 16-char hex questionHash before hitting service/DB layer
     param("questionHash")
         .notEmpty()
         .withMessage("Question hash is required")
@@ -348,11 +360,13 @@ export const deleteQuestionValidation = [
 ];
 
 // ============================================================================
-// TASK: Update Question Validation
+// ADDITIONAL FUNCTIONALITY: Update Question Validation
 // Endpoint: PUT /api/questions/:questionHash
+// Workflow: Validates 16-char hex hash, title (5-255 chars), and content (min 10 chars).
 // ============================================================================
 
 export const updateQuestionValidation = [
+    // 1. Verify target question identifier format
     param("questionHash")
         .notEmpty()
         .withMessage("Question hash is required")
@@ -363,6 +377,7 @@ export const updateQuestionValidation = [
         .matches(/^[0-9a-fA-F]{16}$/)
         .withMessage("Question hash must be a 16-character hexadecimal string"),
 
+    // 2. Enforce question title bounds (5 to 255 characters)
     body("title")
         .notEmpty()
         .withMessage("Title is required")
@@ -374,6 +389,7 @@ export const updateQuestionValidation = [
         .isLength({ min: 5, max: 255 })
         .withMessage("Title must be between 5 and 255 characters"),
 
+    // 3. Enforce minimum 10 characters for question body content
     body("content")
         .notEmpty()
         .withMessage("Content is required")
@@ -385,8 +401,9 @@ export const updateQuestionValidation = [
         .isLength({ min: 10 })
         .withMessage("Content must be at least 10 characters long"),
 
+    // 4. Forward any validation errors as HTTP 400 Bad Request
     validationErrorHandler,
 ];
 
-// Alias for like/status parameter validation.
+// Shared alias reused by like toggle, like status, summarize, and bookmark routes.
 export const questionHashParamValidation = deleteQuestionValidation;

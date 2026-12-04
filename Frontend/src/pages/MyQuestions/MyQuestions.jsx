@@ -151,10 +151,11 @@ export default function MyQuestions() {
   );
 
   // -------------------------------------------------------------------------
-  // LIKE / UNLIKE QUESTION
+  // LIKE / UNLIKE QUESTION (Calls POST /api/questions/:questionHash/like)
   // -------------------------------------------------------------------------
 
   const handleToggleLike = async (questionHash, e) => {
+    // Stop event bubbling so clicking Like does not navigate to QuestionDetail
     e.preventDefault();
     e.stopPropagation();
 
@@ -168,6 +169,7 @@ export default function MyQuestions() {
 
       const data = res.data || res;
 
+      // Update count and red heart highlight for this specific question hash
       setLikes((prev) => {
         const current = prev[questionHash] || {
           count: 0,
@@ -198,13 +200,15 @@ export default function MyQuestions() {
   };
 
   // -------------------------------------------------------------------------
-  // DELETE QUESTION
+  // DELETE QUESTION (Calls DELETE /api/questions/:questionHash with confirm)
   // -------------------------------------------------------------------------
 
   const handleDeleteQuestion = async (questionHash, e) => {
+    // Prevent outer Link card click from opening the question being deleted
     e.preventDefault();
     e.stopPropagation();
 
+    // Confirm before permanent cascade deletion on backend
     const confirmed = window.confirm(
       "Are you sure you want to delete this question? " +
         "All answers and associated data will be permanently removed.",
@@ -215,6 +219,7 @@ export default function MyQuestions() {
     try {
       await questionService.deleteQuestion(questionHash);
 
+      // Remove deleted card immediately from local state list
       setMyQuestions((prev) =>
         prev.filter((question) => getQuestionHash(question) !== questionHash),
       );

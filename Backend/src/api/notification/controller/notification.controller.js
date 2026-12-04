@@ -3,6 +3,8 @@ import {
     getNotificationsService,
     markNotificationReadService,
     markAllNotificationsReadService,
+    deleteNotificationService,
+    clearAllNotificationsService,
 } from "../service/notification.service.js";
 
 const getUserId = (req) => req.user.id;
@@ -44,6 +46,37 @@ export const markAllNotificationsReadController = async (req, res, next) => {
         res.status(200).json({
             success: true,
             message: "All notifications marked as read",
+            data,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const deleteNotificationController = async (req, res, next) => {
+    try {
+        const data = await deleteNotificationService({
+            notificationId: req.params.id,
+            userId: getUserId(req),
+        });
+        res.status(200).json({
+            success: true,
+            message: "Notification deleted",
+            data,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const clearAllNotificationsController = async (req, res, next) => {
+    try {
+        const data = await clearAllNotificationsService({
+            userId: getUserId(req),
+        });
+        res.status(200).json({
+            success: true,
+            message: "All notifications cleared",
             data,
         });
     } catch (error) {

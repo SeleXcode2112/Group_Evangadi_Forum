@@ -217,8 +217,10 @@ export default function QuestionDetail() {
   // 6. AI ANSWER FIT STATES (T-18)
   // ------------------------------------------------------------------------
 
+  // Tracks in-flight Gemini evaluation call so button disables and displays "Analyzing Fit..."
   const [isCheckingFit, setIsCheckingFit] = useState(false);
 
+  // Holds { level: "strong" | "partial" | "weak", note: string } returned by T-18 endpoint
   const [fitResult, setFitResult] = useState(null);
 
   // ------------------------------------------------------------------------
@@ -1041,11 +1043,19 @@ export default function QuestionDetail() {
   // 16. AI ANSWER FIT ASSESSMENT (T-18)
   // =========================================================================
 
+  /**
+   * Evaluates how strongly the user's draft answer addresses the question
+   * via POST /api/questions/:questionHash/answer-fit before posting.
+   * Validates plain text (min 20, max 5000 chars) and falls back locally
+   * if the AI service is temporarily unreachable.
+   */
   const handleCheckAnswerFit = async () => {
     const trimmed = answerText.trim();
 
+    // Extract plain text from Tiptap HTML so tags don't inflate character count
     const plainText = htmlToPlainText(trimmed);
 
+    // Client-side guard matching backend min-20-character validation
     if (plainText.length < MIN_ANSWER_LENGTH) {
       setFormError(
         "Please write at least 20 characters before checking AI fit.",
@@ -1058,21 +1068,24 @@ export default function QuestionDetail() {
       return;
     }
 
+    // Clear prior messages and enter loading state before calling T-18 API
     setFormError("");
     setIsCheckingFit(true);
     setFitResult(null);
 
     try {
+      // Invoke T-18 endpoint through questionService
       const result = await questionService.assessAnswerFit(
         currentHash,
         trimmed,
       );
 
+      // Display returned { level, note } in the AI Answer Fit Review banner
       setFitResult(result);
     } catch (err) {
       console.warn("Answer fit API fallback:", err);
 
-      // Local fallback if AI service is unavailable.
+      // Local heuristic fallback if backend/Gemini AI is offline or rate-limited
       const hasCodeBlock = trimmed.includes("```") || trimmed.includes("`");
 
       const hasExplanation = plainText.length >= 60;
@@ -1086,6 +1099,7 @@ export default function QuestionDetail() {
             : "Good explanation. Consider adding an example code snippet or error solution to make your answer even more helpful.",
       });
     } finally {
+      // Always re-enable buttons once evaluation finishes
       setIsCheckingFit(false);
     }
   };
@@ -1521,10 +1535,10 @@ export default function QuestionDetail() {
                   </div>
                 </div>
 
-                {/* RIGHT SIDE: LIKE, EDIT AND DELETE */}
+                {/* RIGHT SIDE: LIKE, EDIT AND DELETE (Rendered in bottom .question-footer) */}
 
                 <div className={styles["question-actions"]}>
-                  {/* QUESTION LIKE */}
+                  {/* QUESTION LIKE: Red Heart toggle persisted across navigation via GET /likes */}
 
                   <button
                     type="button"
@@ -1544,7 +1558,7 @@ export default function QuestionDetail() {
                     <span>{questionLikesCount}</span>
                   </button>
 
-                  {/* QUESTION EDIT: AUTHOR ONLY */}
+                  {/* QUESTION EDIT: Author only (opens inline .edit-question-box form) */}
 
                   {isQuestionAuthor && (
                     <button
@@ -1558,7 +1572,7 @@ export default function QuestionDetail() {
                     </button>
                   )}
 
-                  {/* QUESTION DELETE: AUTHOR ONLY */}
+                  {/* QUESTION DELETE: Author only (triggers confirmation + DB cascade delete) */}
 
                   {isQuestionAuthor && (
                     <button
@@ -1820,7 +1834,7 @@ export default function QuestionDetail() {
                     </div>
                   </div>
 
-                  {/* ANSWER ACTIONS */}
+                  {/* ANSWER ACTIONS (Positioned in top-right .answer-header) */}
 
                   <div className={styles["answer-actions"]}>
                     {/* MARK AS ACCEPTED SOLUTION (QUESTION AUTHOR ONLY) */}
@@ -1849,7 +1863,7 @@ export default function QuestionDetail() {
                       </button>
                     )}
 
-                    {/* LIKE ANSWER */}
+                    {/* LIKE ANSWER (ThumbsUp toggle; switches off dislike if active) */}
 
                     <button
                       type="button"
@@ -1873,7 +1887,7 @@ export default function QuestionDetail() {
                       <span>{reactionInfo.likesCount}</span>
                     </button>
 
-                    {/* DISLIKE ANSWER */}
+                    {/* DISLIKE ANSWER (ThumbsDown toggle; switches off like if active) */}
 
                     <button
                       type="button"
@@ -1899,7 +1913,7 @@ export default function QuestionDetail() {
                       <span>{reactionInfo.dislikesCount}</span>
                     </button>
 
-                    {/* EDIT ANSWER: AUTHOR ONLY */}
+                    {/* EDIT ANSWER: AUTHOR ONLY (Toggles inline .edit-answer-box) */}
 
                     {isAnswerAuthor && !isEditing && (
                       <button
@@ -1913,7 +1927,7 @@ export default function QuestionDetail() {
                       </button>
                     )}
 
-                    {/* DELETE ANSWER: AUTHOR ONLY */}
+                    {/* DELETE ANSWER: AUTHOR ONLY (Prompts confirm before DELETE) */}
 
                     {isAnswerAuthor && (
                       <button
@@ -2217,7 +2231,7 @@ export default function QuestionDetail() {
               {/* ================================================= */}
 
               <div className={styles["form-footer"]}>
-                {/* AI ANSWER FIT BUTTON */}
+                {/* TASK T-18 BUTTON: Non-destructive draft fit check via Gemini AI */}
 
                 <button
                   type="button"
@@ -2255,7 +2269,8 @@ export default function QuestionDetail() {
               </div>
 
               {/* ================================================= */}
-              {/* AI ANSWER FIT REVIEW                             */}
+              {/* TASK T-18 FEEDBACK PANEL: Color-coded fit badge  */}
+              {/* ("Strong Fit" green / "Partial Fit" amber / "Weak Fit" red) */}
               {/* ================================================= */}
 
               {fitResult && (

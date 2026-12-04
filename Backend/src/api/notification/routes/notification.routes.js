@@ -4,6 +4,8 @@ import {
   getNotificationsController,
   markNotificationReadController,
   markAllNotificationsReadController,
+  deleteNotificationController,
+  clearAllNotificationsController,
 } from "../controller/notification.controller.js";
 import { authenticateUser } from "../../../middleware/authentication.js";
 
@@ -28,6 +30,13 @@ const notificationIdCheck = (req, res, next) => {
 router.get("/", authenticateUser, getNotificationsController);
 
 /**
+ * @route DELETE /api/notifications
+ * @desc Clear all my notifications
+ * @access Protected
+ */
+router.delete("/", authenticateUser, clearAllNotificationsController);
+
+/**
  * @route PATCH /api/notifications/read-all
  * @desc Mark all my notifications as read
  * @access Protected
@@ -44,6 +53,18 @@ router.patch(
   authenticateUser,
   notificationIdCheck,
   markNotificationReadController,
+);
+
+/**
+ * @route DELETE /api/notifications/:id
+ * @desc Delete one of my notifications
+ * @access Protected
+ */
+router.delete(
+  "/:id",
+  authenticateUser,
+  notificationIdCheck,
+  deleteNotificationController,
 );
 
 export default router;

@@ -263,40 +263,57 @@ export const assessAnswerFitController = assessAnswerAgainstQuestionController;
 
 /**
  * ============================================================================
- * TASK: Delete Question Controller
+ * ADDITIONAL FUNCTIONALITY: Delete Question Controller
  * Endpoint: DELETE /api/questions/:questionHash
- * Access: Protected (Author only)
+ * Access: Protected (Author only - validated in deleteQuestionService)
+ *
+ * Workflow Steps:
+ * 1. Extract questionHash from URL params and authenticated userId from JWT.
+ * 2. Call deleteQuestionService (throws 404 if missing, 403 if non-author).
+ * 3. Return 200 OK confirming deletion (DB cascades answers/vectors/likes).
  * ============================================================================
  */
 export const deleteQuestionController = async (req, res, next) => {
   try {
+    // 1. Read questionHash param and verified user ID from req.user
     const { questionHash } = req.params;
     const userId = req.user.id;
 
+    // 2. Delegate ownership verification and deletion to service layer
     const result = await deleteQuestionService({ questionHash, userId });
 
+    // 3. Respond with standardized success envelope
     res.status(StatusCodes.OK).json({
       success: true,
       message: "Question deleted successfully.",
       data: result,
     });
   } catch (error) {
+    // Forward 403/404/500 errors to global error handler
     next(error);
   }
 };
 
 /**
  * ============================================================================
- * TASK: Update Question Controller (Author Only)
+ * ADDITIONAL FUNCTIONALITY: Update Question Controller (Author Only)
  * Endpoint: PUT /api/questions/:questionHash
+ * Access: Protected (Author only - validated in updateQuestionService)
+ *
+ * Workflow Steps:
+ * 1. Extract questionHash from params, title/content from body, userId from JWT.
+ * 2. Delegate ownership check and SQL UPDATE to updateQuestionService.
+ * 3. Return 200 OK with updated question fields and updatedAt timestamp.
  * ============================================================================
  */
 export const updateQuestionController = async (req, res, next) => {
   try {
+    // 1. Extract validated path param, body fields, and JWT user ID
     const { questionHash } = req.params;
     const { title, content } = req.body;
     const userId = req.user.id;
 
+    // 2. Verify author ownership and update record in MySQL
     const result = await updateQuestionService({
       questionHash,
       userId,
@@ -304,6 +321,7 @@ export const updateQuestionController = async (req, res, next) => {
       content,
     });
 
+    // 3. Send updated question payload back to client
     res.status(StatusCodes.OK).json({
       success: true,
       message: "Question updated successfully.",
@@ -316,17 +334,26 @@ export const updateQuestionController = async (req, res, next) => {
 
 /**
  * ============================================================================
- * TASK: Toggle Question Like Controller (Anyone can like)
+ * ADDITIONAL FUNCTIONALITY: Toggle Question Like Controller
  * Endpoint: POST /api/questions/:questionHash/like
+ * Access: Protected (Open to all authenticated users)
+ *
+ * Workflow Steps:
+ * 1. Extract questionHash and authenticated req.user.id.
+ * 2. Call toggleQuestionLikeService to insert or remove like atomically.
+ * 3. Return 200 OK with updated liked/userLiked flags and total likesCount.
  * ============================================================================
  */
 export const toggleQuestionLikeController = async (req, res, next) => {
   try {
+    // 1. Identify target question and authenticated user
     const { questionHash } = req.params;
     const userId = req.user.id;
 
+    // 2. Toggle record in question_likes table and fetch updated count
     const result = await toggleQuestionLikeService({ questionHash, userId });
 
+    // 3. Return real-time toggle state so UI updates heart badge immediately
     res.status(StatusCodes.OK).json({
       success: true,
       message: result.liked ? "Question liked." : "Question unliked.",
@@ -339,17 +366,21 @@ export const toggleQuestionLikeController = async (req, res, next) => {
 
 /**
  * ============================================================================
- * TASK: Get Question Like Status Controller
+ * ADDITIONAL FUNCTIONALITY: Get Question Like Status Controller
  * Endpoint: GET /api/questions/:questionHash/likes
+ * Access: Protected (Persists active red heart color across page navigation)
  * ============================================================================
  */
 export const getQuestionLikeStatusController = async (req, res, next) => {
   try {
+    // 1. Read questionHash and current user ID from JWT
     const { questionHash } = req.params;
     const userId = req.user?.id;
 
+    // 2. Query total like count and whether this user has liked the question
     const result = await getQuestionLikeStatusService({ questionHash, userId });
 
+    // 3. Return { liked, userLiked, likesCount } for UI state hydration
     res.status(StatusCodes.OK).json({
       success: true,
       data: result,

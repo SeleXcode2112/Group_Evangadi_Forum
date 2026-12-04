@@ -1,16 +1,10 @@
-
-
-// ===== START by RG: notifications =====
 // ===== START by RG: notifications =====
 import { safeExecute } from "../../../../db/config.js";
 import { NotFoundError } from "../../../utils/errors/index.js";
 
-
-
-
 export const getNotificationsService = async ({ userId }) => {
     const rows = await safeExecute(
-        `SELECT id, message, question_hash AS questionHash,
+        `SELECT id, type, message, question_hash AS questionHash,
                 is_read AS isRead, created_at AS createdAt
          FROM notifications
          WHERE user_id = ?
@@ -58,5 +52,29 @@ export const markAllNotificationsReadService = async ({ userId }) => {
     );
 
     return { allRead: true };
+};
+
+export const deleteNotificationService = async ({ notificationId, userId }) => {
+    const rows = await safeExecute(
+        "SELECT id FROM notifications WHERE id = ? AND user_id = ? LIMIT 1",
+        [Number(notificationId), userId],
+    );
+
+    if (!rows || rows.length === 0) {
+        throw new NotFoundError("Notification not found");
+    }
+
+    await safeExecute(
+        "DELETE FROM notifications WHERE id = ? AND user_id = ?",
+        [Number(notificationId), userId],
+    );
+
+    return { id: Number(notificationId), deleted: true };
+};
+
+export const clearAllNotificationsService = async ({ userId }) => {
+    await safeExecute("DELETE FROM notifications WHERE user_id = ?", [userId]);
+
+    return { cleared: true };
 };
 // ===== END by RG: notifications =====
