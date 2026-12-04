@@ -443,9 +443,16 @@ export const deleteDocumentService = async ({ documentId, userId }) => {
 /**
  * ============================================================================
  * TASK: T-24 - Get RAG Document Metadata Service
+ * Endpoint: GET /api/rag/documents/:documentId
+ *
+ * Workflow Steps:
+ * 1. Query `documents` table matching both document_id and user_id.
+ * 2. Throw 404 NotFoundError if missing OR owned by another user (privacy isolation).
+ * 3. Format and cast numeric fields (byte_size) into a structured metadata object.
  * ============================================================================
  */
 export const getDocumentMetaService = async ({ documentId, userId }) => {
+  // Parameterized SQL enforces both ID lookup and user ownership isolation together
   const sql = `
     SELECT 
       document_id,
@@ -463,14 +470,17 @@ export const getDocumentMetaService = async ({ documentId, userId }) => {
     LIMIT 1;
   `;
 
+  // Execute prepared statement safely via safeExecute
   const rows = await safeExecute(sql, [documentId, userId]);
 
+  // Return 404 whether the row does not exist or belongs to another user (avoids leaking IDs)
   if (!rows || rows.length === 0) {
     throw new NotFoundError("Document not found");
   }
 
   const doc = rows[0];
 
+  // Return normalized metadata including processing status and timestamps
   return {
     document_id: doc.document_id,
     title: doc.title,
