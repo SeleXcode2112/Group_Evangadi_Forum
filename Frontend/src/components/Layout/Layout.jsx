@@ -26,6 +26,7 @@ export default function Layout() {
     if (path === '/questions/ask') return 'Ask a question';
     if (path === '/questions/published') return 'Forum';
     if (path.startsWith('/question')) return 'Discussion';
+    if (path.startsWith('/members/')) return 'Member profile';
     if (path === '/rag-documents') return 'Knowledge base';
     return 'Forum';
   };
@@ -44,6 +45,8 @@ export default function Layout() {
     if (path === '/questions/published') return '';
     if (path.startsWith('/question'))
       return 'Read the thread, review related topics, and reply with markdown if you can help.';
+    if (path.startsWith('/members/'))
+      return 'Cohort contributions, accepted solutions, active topics, and recent discussions.';
     if (path === '/rag-documents')
       return 'Private PDF library: reader, semantic search, and AI answers with citations per document.';
     return '';

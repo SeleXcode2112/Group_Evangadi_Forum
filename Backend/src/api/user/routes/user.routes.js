@@ -5,10 +5,14 @@ import {
     updateProfileController,
     updatePasswordController,
     updateAvatarController,
+    getPublicMemberProfileController,
+    deleteAccountController,
 } from "../controller/user.controller.js";
 import {
     updateProfileValidation,
     updatePasswordValidation,
+    memberIdParamValidation,
+    deleteAccountValidation,
 } from "../validations/user.validation.js";
 import { uploadAvatar } from "../config/user.upload.config.js";
 
@@ -32,6 +36,13 @@ router.get("/profile", getProfileController);
 router.put("/profile", updateProfileValidation, updateProfileController);
 
 /**
+ * @route  DELETE /api/users/profile
+ * @desc   Permanently delete the authenticated user's account
+ * @access Private
+ */
+router.delete("/profile", deleteAccountValidation, deleteAccountController);
+
+/**
  * @route  PUT /api/users/password
  * @desc   Change the user's password
  * @access Private
@@ -44,5 +55,16 @@ router.put("/password", updatePasswordValidation, updatePasswordController);
  * @access Private
  */
 router.put("/avatar", uploadAvatar.single("avatar"), updateAvatarController);
+
+/**
+ * @route  GET /api/users/:userId/public-profile
+ * @desc   Get public profile & activity portfolio for any cohort member
+ * @access Private
+ */
+router.get(
+    "/:userId/public-profile",
+    memberIdParamValidation,
+    getPublicMemberProfileController,
+);
 
 export default router;

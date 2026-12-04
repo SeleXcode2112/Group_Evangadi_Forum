@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   SquarePen,
   BarChart2,
@@ -100,8 +100,18 @@ function toLocalDayBoundaryIso(dateStr, boundary = "start") {
   return dt.toISOString();
 }
 
+const FEED_FILTERS = [
+  { key: "all", label: "Questions", paramValue: null },
+  { key: "replied", label: "Replies", paramValue: "replied" },
+  { key: "unanswered", label: "Unanswered", paramValue: "unanswered" },
+  { key: "yours", label: "Yours", paramValue: "yours" },
+];
+
+const VALID_FEED_FILTERS = new Set(["replied", "unanswered", "yours"]);
+
 export default function Dashboard() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // URL search query parameters
@@ -109,6 +119,8 @@ export default function Dashboard() {
   const urlSemantic = searchParams.get("semantic")?.trim() || "";
   const urlStartDate = searchParams.get("start")?.trim() || "";
   const urlEndDate = searchParams.get("end")?.trim() || "";
+  const rawType = searchParams.get("type")?.trim().toLowerCase() || "";
+  const activeFilter = VALID_FEED_FILTERS.has(rawType) ? rawType : "all";
 
   // State management
   const [questions, setQuestions] = useState([]);
@@ -133,11 +145,26 @@ export default function Dashboard() {
   const [savedHashes, setSavedHashes] = useState(() => new Set());
   const questionsPerPage = 5;
 
-  const totalQuestions = questions.length;
-  const totalPages = Math.ceil(totalQuestions / questionsPerPage);
-  const startIndex = (currentPage - 1) * questionsPerPage;
+  // Filter questions by the selected stat card category
+  const filteredQuestions = useMemo(() => {
+    if (activeFilter === "replied") {
+      return questions.filter((q) => (Number(q.answerCount) || 0) > 0);
+    }
+    if (activeFilter === "unanswered") {
+      return questions.filter((q) => (Number(q.answerCount) || 0) === 0);
+    }
+    if (activeFilter === "yours") {
+      return questions.filter((q) => isAuthoredByUser(q, user));
+    }
+    return questions;
+  }, [questions, activeFilter, user]);
 
-  const paginatedQuestions = questions.slice(
+  const totalQuestions = filteredQuestions.length;
+  const totalPages = Math.ceil(totalQuestions / questionsPerPage);
+  const effectivePage = totalPages > 0 ? Math.min(currentPage, totalPages) : 1;
+  const startIndex = (effectivePage - 1) * questionsPerPage;
+
+  const paginatedQuestions = filteredQuestions.slice(
     startIndex,
     startIndex + questionsPerPage,
   );
@@ -291,7 +318,19 @@ export default function Dashboard() {
     }
   };
 
-  // Search submission (preserves active date filters if any)
+  // Select a feed category filter from the snapshot stat cards
+  const handleFeedFilterSelect = (nextFilter) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextFilter === "all") {
+      next.delete("type");
+    } else {
+      next.set("type", nextFilter);
+    }
+    setSearchParams(next);
+    setCurrentPage(1);
+  };
+
+  // Search submission (preserves active date and feed type filters if any)
   const handleSearchSubmit = (e) => {
     e?.preventDefault();
 
@@ -308,6 +347,7 @@ export default function Dashboard() {
 
     if (urlStartDate) next.set("start", urlStartDate);
     if (urlEndDate) next.set("end", urlEndDate);
+    if (activeFilter !== "all") next.set("type", activeFilter);
 
     setSearchParams(next);
   };
@@ -327,6 +367,7 @@ export default function Dashboard() {
       }
       if (urlStartDate) next.set("start", urlStartDate);
       if (urlEndDate) next.set("end", urlEndDate);
+      if (activeFilter !== "all") next.set("type", activeFilter);
       setSearchParams(next);
     }
   };
@@ -366,6 +407,10 @@ export default function Dashboard() {
   const stats = useMemo(() => {
     const totalQuestions = questions.length;
 
+    const repliedQuestions = questions.filter(
+      (q) => (Number(q.answerCount) || 0) > 0,
+    ).length;
+
     const totalReplies = questions.reduce(
       (sum, q) => sum + (Number(q.answerCount) || 0),
       0,
@@ -379,6 +424,7 @@ export default function Dashboard() {
 
     return {
       totalQuestions,
+      repliedQuestions,
       totalReplies,
       unanswered,
       yours,
@@ -397,21 +443,66 @@ export default function Dashboard() {
   const hasAppliedDateFilter = Boolean(urlStartDate || urlEndDate);
   const hasDateFilterInput = Boolean(startDateInput || endDateInput);
 
+  const filterBadgeMap = {
+    replied: "REPLIED QUESTIONS",
+    unanswered: "UNANSWERED QUESTIONS",
+    yours: "YOUR QUESTIONS",
+  };
+
   const feedModeBadge = isSemanticActive
     ? "AI SEMANTIC SEARCH"
     : isKeywordActive
       ? "KEYWORD SEARCH"
       : hasAppliedDateFilter
         ? "DATE FILTER"
-        : "NEWEST THREADS";
+        : filterBadgeMap[activeFilter] || "NEWEST THREADS";
 
-  const emptyMessage = isSemanticActive
-    ? `No semantic matches found for "${urlSemantic || searchQuery}".`
-    : isKeywordActive
-      ? `No questions matched "${urlKeyword || searchQuery}".`
-      : hasAppliedDateFilter
-        ? "No questions found within the selected date range."
-        : "No questions found. Be the first to ask!";
+  const feedMetaByFilter = {
+    all: {
+      title: "Discussion feed",
+      subtitle: "Your threads use a slim left accent in this list.",
+    },
+    replied: {
+      title: "Replied questions",
+      subtitle: "Showing threads that have at least one reply.",
+    },
+    unanswered: {
+      title: "Unanswered questions",
+      subtitle: "Showing threads that have not received any replies yet.",
+    },
+    yours: {
+      title: "Your questions",
+      subtitle: "Showing only questions you asked in this feed.",
+    },
+  };
+
+  const { title: feedTitle, subtitle: feedSubtitle } =
+    feedMetaByFilter[activeFilter] || feedMetaByFilter.all;
+
+  const emptyMessageByFilter = {
+    replied: "No replied questions found.",
+    unanswered: "No unanswered questions found.",
+    yours: "You haven't asked any questions in this feed yet.",
+  };
+
+  const emptyMessage =
+    activeFilter !== "all" && questions.length > 0
+      ? emptyMessageByFilter[activeFilter]
+      : isSemanticActive
+        ? `No semantic matches found for "${urlSemantic || searchQuery}".`
+        : isKeywordActive
+          ? `No questions matched "${urlKeyword || searchQuery}".`
+          : hasAppliedDateFilter
+            ? "No questions found within the selected date range."
+            : emptyMessageByFilter[activeFilter] ||
+              "No questions found. Be the first to ask!";
+
+  const statValues = {
+    all: stats.totalQuestions,
+    replied: stats.repliedQuestions,
+    unanswered: stats.unanswered,
+    yours: stats.yours,
+  };
 
   return (
     <div className={styles.dashboard}>
@@ -467,6 +558,19 @@ export default function Dashboard() {
               </p>
             </div>
           </Link>
+
+          <Link to="/saved-questions" className={styles.actionCard}>
+            <div className={styles.actionIcon}>
+              <Bookmark size={18} />
+            </div>
+
+            <div className={styles.actionBody}>
+              <h3 className={styles.actionTitle}>Saved threads</h3>
+              <p className={styles.actionDesc}>
+                Bookmarked questions saved for quick study review
+              </p>
+            </div>
+          </Link>
         </div>
 
         {/* Snapshot Statistics */}
@@ -478,29 +582,39 @@ export default function Dashboard() {
           <div className={styles.statsSection}>
             <p className={styles.statsCaption}>
               Figures below describe the newest threads in this feed (up to 100
-              from the API).
+              from the API). Click a card to filter the list below.
             </p>
 
-            <div className={styles.statsGrid}>
-              <div className={styles.statBox}>
-                <span className={styles.statLabel}>Questions</span>
-                <span className={styles.statValue}>{stats.totalQuestions}</span>
-              </div>
-
-              <div className={styles.statBox}>
-                <span className={styles.statLabel}>Replies</span>
-                <span className={styles.statValue}>{stats.totalReplies}</span>
-              </div>
-
-              <div className={styles.statBox}>
-                <span className={styles.statLabel}>Unanswered</span>
-                <span className={styles.statValue}>{stats.unanswered}</span>
-              </div>
-
-              <div className={styles.statBox}>
-                <span className={styles.statLabel}>Yours</span>
-                <span className={styles.statValue}>{stats.yours}</span>
-              </div>
+            <div
+              className={styles.statsGrid}
+              role="group"
+              aria-label="Filter discussion feed by question type"
+            >
+              {FEED_FILTERS.map((filterItem) => {
+                const isSelected = activeFilter === filterItem.key;
+                return (
+                  <button
+                    key={filterItem.key}
+                    type="button"
+                    onClick={() => handleFeedFilterSelect(filterItem.key)}
+                    aria-pressed={isSelected}
+                    className={`${styles.statBox} ${
+                      isSelected ? styles.statBoxActive : ""
+                    }`}
+                  >
+                    <span className={styles.statLabel}>{filterItem.label}</span>
+                    <span className={styles.statValue}>
+                      {statValues[filterItem.key]}
+                    </span>
+                    {filterItem.key === "replied" &&
+                      stats.totalReplies > stats.repliedQuestions && (
+                        <span className={styles.statHint}>
+                          {stats.totalReplies} total answers
+                        </span>
+                      )}
+                  </button>
+                );
+              })}
             </div>
           </div>
         ) : null}
@@ -510,10 +624,8 @@ export default function Dashboard() {
       <section className={styles.feedCard}>
         <div className={styles.feedHeader}>
           <div>
-            <h2 className={styles.feedTitle}>Discussion feed</h2>
-            <p className={styles.feedSubtitle}>
-              Your threads use a slim left accent in this list.
-            </p>
+            <h2 className={styles.feedTitle}>{feedTitle}</h2>
+            <p className={styles.feedSubtitle}>{feedSubtitle}</p>
           </div>
 
           <span className={styles.feedBadge}>{feedModeBadge}</span>
@@ -746,7 +858,7 @@ export default function Dashboard() {
           >
             {error}
           </div>
-        ) : questions.length === 0 ? (
+        ) : filteredQuestions.length === 0 ? (
           <div
             className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--empty"]}`}
           >
@@ -772,7 +884,23 @@ export default function Dashboard() {
                   }`}
                 >
                   {/* Author Avatar */}
-                  <AuthorAvatar author={question.author} mine={mine} />
+                  {question.author?.id ? (
+                    <button
+                      type="button"
+                      className={styles.authorAvatarBtn}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        navigate(`/members/${question.author.id}`);
+                      }}
+                      title={`View ${question.author?.fullName || "member"}'s profile`}
+                      aria-label={`View ${question.author?.fullName || "member"}'s profile`}
+                    >
+                      <AuthorAvatar author={question.author} mine={mine} />
+                    </button>
+                  ) : (
+                    <AuthorAvatar author={question.author} mine={mine} />
+                  )}
 
                   {/* Question Content */}
                   <div className={styles.questionContent}>
@@ -854,7 +982,22 @@ export default function Dashboard() {
 
                       <span>{timeAgo(question.createdAt)}</span>
 
-                      <span>by {question.author?.fullName || "Anonymous"}</span>
+                      {question.author?.id ? (
+                        <button
+                          type="button"
+                          className={styles.authorMetaBtn}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            navigate(`/members/${question.author.id}`);
+                          }}
+                          title={`View ${question.author?.fullName || "member"}'s profile`}
+                        >
+                          by {question.author?.fullName || "Anonymous"}
+                        </button>
+                      ) : (
+                        <span>by {question.author?.fullName || "Anonymous"}</span>
+                      )}
                     </div>
                   </div>
                 </Link>
@@ -864,11 +1007,11 @@ export default function Dashboard() {
         )}
 
         {/* Pagination */}
-        {!isLoading && !error && questions.length > 0 && (
+        {!isLoading && !error && filteredQuestions.length > 0 && (
           <Pagination
-            currentPage={currentPage}
+            currentPage={effectivePage}
             totalPages={totalPages}
-            totalItems={questions.length}
+            totalItems={filteredQuestions.length}
             itemsPerPage={questionsPerPage}
             onPageChange={setCurrentPage}
           />

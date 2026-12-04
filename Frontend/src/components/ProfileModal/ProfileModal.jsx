@@ -8,7 +8,10 @@ import {
     AlertCircle,
     Eye,
     EyeOff,
+    AlertTriangle,
+    Trash2,
 } from "lucide-react";
+import { useAuth } from "../../contexts/AuthContext.jsx";
 import { userService } from "../../services/user/user.service.js";
 import Cropper from "react-easy-crop";
 import styles from "./ProfileModal.module.css";
@@ -62,8 +65,15 @@ const createCroppedImage = (imageSrc, pixelCrop, fileType) => {
     });
 };
 
-export default function ProfileModal({ user, onClose, onUpdate }) {
-    const [activeTab, setActiveTab] = useState("profile");
+export default function ProfileModal({
+    user,
+    onClose,
+    onUpdate,
+    onDeleteError,
+    initialTab = "profile",
+}) {
+    const { logout } = useAuth();
+    const [activeTab, setActiveTab] = useState(initialTab);
 
     // Profile fields
     const [firstName, setFirstName] = useState(user?.firstName || "");
@@ -84,6 +94,10 @@ export default function ProfileModal({ user, onClose, onUpdate }) {
     const [confirmPassword, setConfirmPassword] = useState("");
     const [showCurrent, setShowCurrent] = useState(false);
     const [showNew, setShowNew] = useState(false);
+
+    // Delete account confirmation fields
+    const [deletePassword, setDeletePassword] = useState("");
+    const [showDeletePassword, setShowDeletePassword] = useState(false);
 
     // Avatar fields
     const [avatarPreview, setAvatarPreview] = useState(user?.avatar || null);
@@ -338,6 +352,41 @@ export default function ProfileModal({ user, onClose, onUpdate }) {
         }
     };
 
+    // Validate current password and permanently delete account
+    const handleDeleteAccount = async (submitEvent) => {
+        submitEvent.preventDefault();
+        clearStatus();
+
+        if (!deletePassword) {
+            setError("Please enter your current password to verify account deletion.");
+            return;
+        }
+
+        setLoading(true);
+
+        try {
+            await userService.deleteAccount(deletePassword);
+            onClose();
+            logout();
+        } catch (requestError) {
+            const deleteErrorMessage =
+                requestError.response?.data?.msg ||
+                requestError.response?.data?.message ||
+                requestError.message ||
+                "Could not delete account. Please check your password.";
+
+            // Dismiss the delete account modal and surface the existing error banner on the parent view
+            if (onDeleteError) {
+                onDeleteError(deleteErrorMessage);
+                onClose();
+            } else {
+                setError(deleteErrorMessage);
+            }
+        } finally {
+            setLoading(false);
+        }
+    };
+
     const avatarSrc =
         avatarPreview ||
         `https://ui-avatars.com/api/?name=${user?.firstName || "U"}+${user?.lastName || ""}&background=random`;
@@ -377,8 +426,9 @@ export default function ProfileModal({ user, onClose, onUpdate }) {
 
                 {/* Modal body */}
                 <div className={styles.modal__body}>
-                    {/* Avatar section */}
-                    <div className={styles.modal__avatar}>
+                    {/* Avatar section (hidden on Delete Account tab so warning & password input fit cleanly) */}
+                    {activeTab !== "delete" && (
+                        <div className={styles.modal__avatar}>
                         <div className={styles["modal__avatar-wrap"]}>
                             <img
                                 src={avatarSrc}
@@ -429,6 +479,7 @@ export default function ProfileModal({ user, onClose, onUpdate }) {
                             )}
                         </div>
                     </div>
+                    )}
 
                     {/* Tabs */}
                     <div className={styles.modal__tabs} role="tablist">
@@ -466,6 +517,24 @@ export default function ProfileModal({ user, onClose, onUpdate }) {
                         >
                             <Lock size={14} />
                             Password
+                        </button>
+
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === "delete"}
+                            className={`${styles.modal__tab} ${
+                                activeTab === "delete"
+                                    ? styles["modal__tab--dangerActive"]
+                                    : styles["modal__tab--danger"]
+                            }`}
+                            onClick={() => {
+                                setActiveTab("delete");
+                                clearStatus();
+                            }}
+                        >
+                            <Trash2 size={14} />
+                            Delete Account
                         </button>
                     </div>
 
@@ -715,6 +784,110 @@ export default function ProfileModal({ user, onClose, onUpdate }) {
                                     disabled={loading}
                                 >
                                     {loading ? "Updating…" : "Update password"}
+                                </button>
+                            </div>
+                        </form>
+                    )}
+
+                    {/* Delete Account (Danger Zone) tab: warning banner and password verification */}
+                    {activeTab === "delete" && (
+                        <form
+                            className={styles.modal__form}
+                            onSubmit={handleDeleteAccount}
+                        >
+                            {/* Styled warning banner explaining permanent data removal */}
+                            <div
+                                className={styles.dangerWarningCard}
+                                role="region"
+                                aria-label="Account deletion warning"
+                            >
+                                <div className={styles.dangerWarningHeader}>
+                                    <AlertTriangle size={18} />
+                                    <strong>Permanent Account Deletion</strong>
+                                </div>
+                                <p className={styles.dangerWarningText}>
+                                    Deleting your account will immediately and
+                                    permanently remove:
+                                </p>
+                                <ul className={styles.dangerWarningList}>
+                                    <li>Your profile, avatar, bio, and reputation points</li>
+                                    <li>All questions, answers, and follow-up comments you posted</li>
+                                    <li>Your saved threads and private Knowledge Base PDF uploads</li>
+                                </ul>
+                                <p className={styles.dangerWarningFooter}>
+                                    This action cannot be undone.
+                                </p>
+                            </div>
+
+                            {/* Password verification field required before deleting account */}
+                            <div className={styles.modal__row}>
+                                <label
+                                    className={styles.modal__label}
+                                    htmlFor="pf-delete-pw"
+                                >
+                                    Enter your password to confirm
+                                </label>
+                                <div className={styles["modal__input-wrap"]}>
+                                    <input
+                                        id="pf-delete-pw"
+                                        type={
+                                            showDeletePassword
+                                                ? "text"
+                                                : "password"
+                                        }
+                                        className={styles.modal__input}
+                                        value={deletePassword}
+                                        onChange={(inputEvent) =>
+                                            setDeletePassword(inputEvent.target.value)
+                                        }
+                                        placeholder="Enter your current password"
+                                        autoComplete="current-password"
+                                        autoFocus
+                                        required
+                                    />
+                                    <button
+                                        type="button"
+                                        className={styles["modal__pw-toggle"]}
+                                        onClick={() =>
+                                            setShowDeletePassword(
+                                                (previousVisibility) =>
+                                                    !previousVisibility,
+                                            )
+                                        }
+                                        aria-label={
+                                            showDeletePassword ? "Hide" : "Show"
+                                        }
+                                    >
+                                        {showDeletePassword ? (
+                                            <EyeOff size={15} />
+                                        ) : (
+                                            <Eye size={15} />
+                                        )}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className={styles.modal__actions}>
+                                <button
+                                    type="button"
+                                    className={styles.modal__cancel}
+                                    onClick={onClose}
+                                    disabled={loading}
+                                >
+                                    Keep My Account
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    className={styles.modal__dangerSubmit}
+                                    disabled={loading || !deletePassword}
+                                >
+                                    <Trash2 size={14} />
+                                    <span>
+                                        {loading
+                                            ? "Deleting..."
+                                            : "Permanently Delete"}
+                                    </span>
                                 </button>
                             </div>
                         </form>
