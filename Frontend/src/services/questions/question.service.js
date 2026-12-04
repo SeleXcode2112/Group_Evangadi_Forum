@@ -269,9 +269,15 @@ export const questionService = {
     },
 
     /**
-     * TASK: T-18 - AI Answer Fit Assessment
+     * ========================================================================
+     * TASK: T-18 - AI Answer Fit Assessment (Frontend Service Method)
+     * Endpoint: POST /api/questions/:questionHash/answer-fit
+     * Header: Injects Authorization Bearer token via apiClient request interceptor.
+     * Returns unwrapped response.data.data ({ level, note }) for QuestionDetail.
+     * ========================================================================
      */
     async assessAnswerFit(questionHash, answerText) {
+        // Send draft answer text in POST body and unwrap inner { level, note } object
         const response = await apiClient.post(
             `/api/questions/${questionHash}/answer-fit`,
             { answerText },
@@ -293,7 +299,8 @@ export const questionService = {
     },
 
     /**
-     * Deletes a question (Question author only).
+     * ADDITIONAL FUNCTIONALITY: Delete Question (Author only)
+     * Endpoint: DELETE /api/questions/:questionHash
      */
     async deleteQuestion(questionHash) {
         const response = await apiClient.delete(
@@ -304,7 +311,8 @@ export const questionService = {
     },
 
     /**
-     * Deletes an answer (Answer author only).
+     * ADDITIONAL FUNCTIONALITY: Delete Answer (Author only)
+     * Endpoint: DELETE /api/answers/:answerId
      */
     async deleteAnswer(answerId) {
         const response = await apiClient.delete(`/api/answers/${answerId}`);
@@ -313,7 +321,8 @@ export const questionService = {
     },
 
     /**
-     * Updates a question (Author only).
+     * ADDITIONAL FUNCTIONALITY: Update Question (Author only)
+     * Endpoint: PUT /api/questions/:questionHash
      */
     async updateQuestion(questionHash, { title, content }) {
         const response = await apiClient.put(`/api/questions/${questionHash}`, {
@@ -325,7 +334,8 @@ export const questionService = {
     },
 
     /**
-     * Toggles like on a question.
+     * ADDITIONAL FUNCTIONALITY: Toggle Question Like (Any authenticated user)
+     * Endpoint: POST /api/questions/:questionHash/like
      */
     async likeQuestion(questionHash) {
         const response = await apiClient.post(
@@ -336,7 +346,8 @@ export const questionService = {
     },
 
     /**
-     * Gets like count and status for a question.
+     * ADDITIONAL FUNCTIONALITY: Fetch Question Like Status & Count
+     * Endpoint: GET /api/questions/:questionHash/likes
      */
     async getQuestionLikes(questionHash) {
         const response = await apiClient.get(
@@ -347,7 +358,8 @@ export const questionService = {
     },
 
     /**
-     * Updates an answer (Author only).
+     * ADDITIONAL FUNCTIONALITY: Update Answer (Author only)
+     * Endpoint: PUT /api/answers/:answerId
      */
     async updateAnswer(answerId, { content }) {
         const response = await apiClient.put(`/api/answers/${answerId}`, {
@@ -358,7 +370,8 @@ export const questionService = {
     },
 
     /**
-     * Toggles like on an answer.
+     * ADDITIONAL FUNCTIONALITY: Toggle Answer Like (Any authenticated user)
+     * Endpoint: POST /api/answers/:answerId/like (switches from dislike if active)
      */
     async likeAnswer(answerId) {
         const response = await apiClient.post(`/api/answers/${answerId}/like`);
@@ -367,8 +380,8 @@ export const questionService = {
     },
 
     /**
-     * Toggles dislike on an answer (Anyone can dislike).
-     * Endpoint: POST /api/answers/:answerId/dislike
+     * ADDITIONAL FUNCTIONALITY: Toggle Answer Dislike (Any authenticated user)
+     * Endpoint: POST /api/answers/:answerId/dislike (switches from like if active)
      */
     async dislikeAnswer(answerId) {
         const response = await apiClient.post(`/api/answers/${answerId}/dislike`);
@@ -377,7 +390,8 @@ export const questionService = {
     },
 
     /**
-     * Gets like count and status for an answer.
+     * ADDITIONAL FUNCTIONALITY: Fetch Answer Like/Dislike Status & Counts
+     * Endpoint: GET /api/answers/:answerId/likes
      */
     async getAnswerLikes(answerId) {
         const response = await apiClient.get(`/api/answers/${answerId}/likes`);
