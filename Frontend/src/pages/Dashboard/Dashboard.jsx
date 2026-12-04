@@ -13,7 +13,6 @@ import {
   Heart,
   MessageSquare,
   Search,
-  Sparkles,
   Bookmark,
   Calendar,
   RotateCcw,
@@ -124,12 +123,6 @@ export default function Dashboard() {
 
   // State management
   const [questions, setQuestions] = useState([]);
-  const [searchQuery, setSearchQuery] = useState(
-    urlSemantic || urlKeyword || "",
-  );
-  const [searchMode, setSearchMode] = useState(
-    urlSemantic ? "semantic" : "keyword",
-  );
   const [startDateInput, setStartDateInput] = useState(urlStartDate);
   const [endDateInput, setEndDateInput] = useState(urlEndDate);
   const [isDateFilterOpen, setIsDateFilterOpen] = useState(
@@ -175,19 +168,7 @@ export default function Dashboard() {
     ? `Good to see you, ${firstName}.`
     : "Welcome to the forum.";
 
-  // Synchronize search and date state with URL parameters
-  useEffect(() => {
-    if (urlSemantic) {
-      setSearchQuery(urlSemantic);
-      setSearchMode("semantic");
-    } else if (urlKeyword) {
-      setSearchQuery(urlKeyword);
-      setSearchMode("keyword");
-    } else {
-      setSearchQuery("");
-    }
-  }, [urlKeyword, urlSemantic]);
-
+  // Synchronize date inputs with URL parameters
   useEffect(() => {
     setStartDateInput(urlStartDate);
     setEndDateInput(urlEndDate);
@@ -212,7 +193,8 @@ export default function Dashboard() {
             if (typeof questionService.searchSemantic === "function") {
               data = await questionService.searchSemantic(trimmedQuery);
             } else {
-              data = await questionService.searchQuestionsSemantic(trimmedQuery);
+              data =
+                await questionService.searchQuestionsSemantic(trimmedQuery);
             }
 
             if (hasDates && Array.isArray(data)) {
@@ -226,7 +208,10 @@ export default function Dashboard() {
                 return true;
               });
             }
-          } else if (!hasDates && typeof questionService.searchByKeyword === "function") {
+          } else if (
+            !hasDates &&
+            typeof questionService.searchByKeyword === "function"
+          ) {
             data = await questionService.searchByKeyword(trimmedQuery);
           } else {
             data = await questionService.getQuestions({
@@ -330,48 +315,6 @@ export default function Dashboard() {
     setCurrentPage(1);
   };
 
-  // Search submission (preserves active date and feed type filters if any)
-  const handleSearchSubmit = (e) => {
-    e?.preventDefault();
-
-    const trimmed = searchQuery.trim();
-    const next = new URLSearchParams();
-
-    if (trimmed) {
-      if (searchMode === "semantic") {
-        next.set("semantic", trimmed);
-      } else {
-        next.set("q", trimmed);
-      }
-    }
-
-    if (urlStartDate) next.set("start", urlStartDate);
-    if (urlEndDate) next.set("end", urlEndDate);
-    if (activeFilter !== "all") next.set("type", activeFilter);
-
-    setSearchParams(next);
-  };
-
-  // Search mode switcher
-  const handleModeToggle = (mode) => {
-    setSearchMode(mode);
-
-    const trimmed = searchQuery.trim();
-
-    if (trimmed) {
-      const next = new URLSearchParams();
-      if (mode === "semantic") {
-        next.set("semantic", trimmed);
-      } else {
-        next.set("q", trimmed);
-      }
-      if (urlStartDate) next.set("start", urlStartDate);
-      if (urlEndDate) next.set("end", urlEndDate);
-      if (activeFilter !== "all") next.set("type", activeFilter);
-      setSearchParams(next);
-    }
-  };
-
   // Apply inclusive date range filter
   const handleDateFilterApply = () => {
     if (startDateInput && endDateInput && startDateInput > endDateInput) {
@@ -431,14 +374,9 @@ export default function Dashboard() {
     };
   }, [questions, user]);
 
-  // Feed badge and empty-state messages
-  const isSemanticActive = Boolean(
-    urlSemantic || (searchQuery && searchMode === "semantic"),
-  );
-
-  const isKeywordActive = Boolean(
-    urlKeyword || (searchQuery && searchMode === "keyword"),
-  );
+  // Feed badge and empty-state messages derived from header search and active filters
+  const isSemanticActive = Boolean(urlSemantic);
+  const isKeywordActive = Boolean(urlKeyword);
 
   const hasAppliedDateFilter = Boolean(urlStartDate || urlEndDate);
   const hasDateFilterInput = Boolean(startDateInput || endDateInput);
@@ -489,9 +427,9 @@ export default function Dashboard() {
     activeFilter !== "all" && questions.length > 0
       ? emptyMessageByFilter[activeFilter]
       : isSemanticActive
-        ? `No semantic matches found for "${urlSemantic || searchQuery}".`
+        ? `No semantic matches found for "${urlSemantic}".`
         : isKeywordActive
-          ? `No questions matched "${urlKeyword || searchQuery}".`
+          ? `No questions matched "${urlKeyword}".`
           : hasAppliedDateFilter
             ? "No questions found within the selected date range."
             : emptyMessageByFilter[activeFilter] ||
@@ -628,112 +566,8 @@ export default function Dashboard() {
             <p className={styles.feedSubtitle}>{feedSubtitle}</p>
           </div>
 
-          <span className={styles.feedBadge}>{feedModeBadge}</span>
-        </div>
-
-        {/* Interactive Search Bar */}
-        <form
-          className={styles.searchBarContainer}
-          onSubmit={handleSearchSubmit}
-          style={{
-            display: "flex",
-            gap: "10px",
-            marginBottom: "20px",
-            flexWrap: "wrap",
-          }}
-        >
-          <div
-            style={{
-              position: "relative",
-              flex: "1",
-              minWidth: "220px",
-            }}
-          >
-            <input
-              type="text"
-              className={styles.searchInput}
-              placeholder={
-                searchMode === "semantic"
-                  ? "Ask or search conceptually (AI Semantic Search)..."
-                  : "Search questions by keyword..."
-              }
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{
-                width: "100%",
-                padding: "10px 14px 10px 36px",
-                borderRadius: "8px",
-                border: "1px solid #d1d5db",
-                fontSize: "14px",
-              }}
-            />
-
-            <Search
-              size={16}
-              style={{
-                position: "absolute",
-                left: "12px",
-                top: "50%",
-                transform: "translateY(-50%)",
-                color: "#9ca3af",
-              }}
-            />
-          </div>
-
-          <div style={{ display: "flex", gap: "6px" }}>
-            <button
-              type="button"
-              onClick={() => handleModeToggle("keyword")}
-              style={{
-                padding: "8px 14px",
-                borderRadius: "6px",
-                fontSize: "13px",
-                fontWeight: "500",
-                cursor: "pointer",
-                border: "1px solid #d1d5db",
-                background: searchMode === "keyword" ? "#1769aa" : "#ffffff",
-                color: searchMode === "keyword" ? "#ffffff" : "#374151",
-              }}
-            >
-              Keyword
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleModeToggle("semantic")}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "5px",
-                padding: "8px 14px",
-                borderRadius: "6px",
-                fontSize: "13px",
-                fontWeight: "500",
-                cursor: "pointer",
-                border: "1px solid #d1d5db",
-                background: searchMode === "semantic" ? "#f97316" : "#ffffff",
-                color: searchMode === "semantic" ? "#ffffff" : "#374151",
-              }}
-            >
-              <Sparkles size={14} />
-              AI Semantic
-            </button>
-
-            <button
-              type="submit"
-              style={{
-                padding: "8px 18px",
-                borderRadius: "6px",
-                fontSize: "13px",
-                fontWeight: "600",
-                cursor: "pointer",
-                border: "none",
-                background: "#1f2937",
-                color: "#ffffff",
-              }}
-            >
-              Search
-            </button>
+          <div className={styles.feedHeaderActions}>
+            <span className={styles.feedBadge}>{feedModeBadge}</span>
 
             <button
               type="button"
@@ -750,7 +584,7 @@ export default function Dashboard() {
               <span>Filter</span>
             </button>
           </div>
-        </form>
+        </div>
 
         {/* Collapsible Date Range Filter Panel */}
         {isDateFilterOpen && (
@@ -908,7 +742,9 @@ export default function Dashboard() {
                       <h3 className={styles.questionTitle}>{question.title}</h3>
 
                       <div className={styles.titleActions}>
-                        {mine && <span className={styles.yoursBadge}>YOURS</span>}
+                        {mine && (
+                          <span className={styles.yoursBadge}>YOURS</span>
+                        )}
                         <button
                           type="button"
                           onClick={(e) => handleToggleBookmark(targetHash, e)}
@@ -996,7 +832,9 @@ export default function Dashboard() {
                           by {question.author?.fullName || "Anonymous"}
                         </button>
                       ) : (
-                        <span>by {question.author?.fullName || "Anonymous"}</span>
+                        <span>
+                          by {question.author?.fullName || "Anonymous"}
+                        </span>
                       )}
                     </div>
                   </div>
