@@ -40,10 +40,15 @@ export const createAnswerController = async (req, res, next) => {
 };
 
 /**
- * Handles deleting an answer owned by the authenticated user
+ * ============================================================================
+ * ADDITIONAL FUNCTIONALITY: Delete Answer Controller (Author Only)
+ * Endpoint: DELETE /api/answers/:answerId
+ * Delegates ownership verification (403 if mismatch) & deletion to service.
+ * ============================================================================
  */
 export const deleteAnswerController = async (req, res, next) => {
   try {
+    // Extract answerId from URL and verified userId from JWT
     const { answerId } = req.params;
     const userId = req.user.id;
 
@@ -60,11 +65,15 @@ export const deleteAnswerController = async (req, res, next) => {
 };
 
 /**
- * Handles updating an answer (Author Only)
+ * ============================================================================
+ * ADDITIONAL FUNCTIONALITY: Update Answer Controller (Author Only)
  * Endpoint: PUT /api/answers/:answerId
+ * Delegates ownership guard and SQL UPDATE to updateAnswerService.
+ * ============================================================================
  */
 export const updateAnswerController = async (req, res, next) => {
   try {
+    // Extract validated answerId, updated content body, and JWT userId
     const { answerId } = req.params;
     const { content } = req.body;
     const userId = req.user.id;
@@ -86,14 +95,18 @@ export const updateAnswerController = async (req, res, next) => {
 };
 
 /**
- * Handles toggling like on an answer (Anyone can like)
+ * ============================================================================
+ * ADDITIONAL FUNCTIONALITY: Toggle Answer Like Controller (Anyone Authenticated)
  * Endpoint: POST /api/answers/:answerId/like
+ * Returns updated like/dislike counts and active reaction booleans.
+ * ============================================================================
  */
 export const toggleAnswerLikeController = async (req, res, next) => {
   try {
     const { answerId } = req.params;
     const userId = req.user.id;
 
+    // Toggles 'like' or switches from 'dislike' -> 'like' in answer_reactions
     const result = await toggleAnswerLikeService({ answerId, userId });
 
     res.status(StatusCodes.OK).json({
@@ -107,14 +120,18 @@ export const toggleAnswerLikeController = async (req, res, next) => {
 };
 
 /**
- * Handles toggling dislike on an answer (Anyone can dislike)
+ * ============================================================================
+ * ADDITIONAL FUNCTIONALITY: Toggle Answer Dislike Controller (Anyone Authenticated)
  * Endpoint: POST /api/answers/:answerId/dislike
+ * Returns updated like/dislike counts and active reaction booleans.
+ * ============================================================================
  */
 export const toggleAnswerDislikeController = async (req, res, next) => {
   try {
     const { answerId } = req.params;
     const userId = req.user.id;
 
+    // Toggles 'dislike' or switches from 'like' -> 'dislike' in answer_reactions
     const result = await toggleAnswerDislikeService({ answerId, userId });
 
     res.status(StatusCodes.OK).json({
@@ -128,8 +145,11 @@ export const toggleAnswerDislikeController = async (req, res, next) => {
 };
 
 /**
- * Handles fetching like count on an answer
+ * ============================================================================
+ * ADDITIONAL FUNCTIONALITY: Get Answer Like & Dislike Status Controller
  * Endpoint: GET /api/answers/:answerId/likes
+ * Persists userLiked / userDisliked highlight states across page reloads.
+ * ============================================================================
  */
 export const getAnswerLikeStatusController = async (req, res, next) => {
   try {

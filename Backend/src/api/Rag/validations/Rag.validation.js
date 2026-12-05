@@ -13,19 +13,25 @@ import { BadRequestError } from "../../../utils/errors/index.js";
 /**
  * ============================================================================
  * TASK: T-24 - Document ID Path Parameter Validation
- * Endpoint: Shared across /api/rag/documents/:documentId/*
+ * Endpoint: GET /api/rag/documents/:documentId (shared across :documentId routes)
+ *
+ * Workflow Steps:
+ * 1. Verify :documentId exists in path params (bail early if empty).
+ * 2. Enforce positive integer (>= 1) and cast to JS number via .toInt().
+ * 3. Forward any invalid param (e.g., "abc", "0") as HTTP 400 Bad Request.
  * ============================================================================
- * Validates that :documentId is a positive integer greater than or equal to 1.
  */
 export const documentIdParamValidation = [
+  // Validate :documentId as positive integer >= 1 to prevent invalid SQL lookups
   param("documentId")
     .notEmpty()
     .withMessage("Document ID is required")
-    .bail()
+    .bail() // Stop running further checks on this field if missing
     .isInt({ min: 1 })
     .withMessage("Document ID must be a positive integer")
     .toInt(),
 
+  // Intercept any express-validator errors and return HTTP 400
   validationErrorHandler,
 ];
 

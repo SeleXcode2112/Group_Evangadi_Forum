@@ -168,18 +168,39 @@ export const generateQuestionDraftCoachService = async ({ title, content }) => {
 };
 
 // ============================================================================
-// TASK: T-18 - AI Answer Fit Evaluation
+// TASK: T-18 - AI Answer Fit Evaluation Service
 // Method: POST /api/questions/:questionHash/answer-fit
+// Description: Evaluates how strongly a draft answer addresses the original question
+//
+// Workflow Steps:
+// 1. Fetch the target question (title and content) from MySQL by questionHash.
+//    - If question is missing, throw a 404 NotFoundError.
+// 2. Construct a specialized prompt providing question context & draft answer
+//    wrapped in <<<DELIMITERS>>> to prevent prompt injection.
+// 3. Send prompt to Gemini API with automatic retry (2 attempts) & 30s timeout.
+// 4. Parse the generated JSON using parseJsonObjectFromGeminiText to extract:
+//    - level: "strong" | "partial" | "weak"
+//    - note: actionable feedback message (capped at 200 characters)
+// 5. Return standardized fit assessment object (with graceful fallback on error).
 // ============================================================================
 
 /**
  * Assesses whether a draft answer addresses the original question.
+ *
+ * @param {Object} params
+ * @param {string} params.questionHash - 16-char hex identifier of the question
+ * @param {string} params.answerText - Proposed answer content written by the user
+ * @returns {Promise<{ level: string, note: string }>} Fit score level and coaching note
  */
 export const assessAnswerAgainstQuestionService = async ({
     questionHash,
     answerText,
 }) => {
-    // STEP 1: Retrieve the original question from the database.
+    // --------------------------------------------------------------------------
+    // STEP 1: Database Lookup - Retrieve Original Question Context
+    // --------------------------------------------------------------------------
+    // Why: We fetch authentic question data from MySQL rather than trusting the
+    // client payload, ensuring Gemini evaluates against the real question.
     const rows = await safeExecute(
         `SELECT question_id, title, content
          FROM questions
@@ -188,13 +209,18 @@ export const assessAnswerAgainstQuestionService = async ({
         [questionHash],
     );
 
+    // Return 404 Not Found if no question matches the given hash
     if (!rows || rows.length === 0) {
         throw new NotFoundError("Question not found");
     }
 
     const targetQuestion = rows[0];
 
-    // STEP 2: Construct the evaluation prompt.
+    // --------------------------------------------------------------------------
+    // STEP 2: Prompt Engineering - Construct Evaluation Instructions for Gemini
+    // --------------------------------------------------------------------------
+    // Why: Triple angle bracket markers (<<<...>>>) separate instructions from
+    // user-supplied text to mitigate prompt injection, and raw JSON output is requested.
     const prompt = `You are a technical programming forum assistant evaluating answer relevance.
 Evaluate how well the proposed answer addresses the original question.
 
@@ -224,18 +250,24 @@ Evaluation Criteria:
 - "note": 1-2 constructive sentences explaining the assessment to the user.
 `;
 
-    // STEP 3: Ask Gemini and parse its response.
+    // --------------------------------------------------------------------------
+    // STEP 3 & 4: Call Gemini API and Parse Structured JSON Response
+    // --------------------------------------------------------------------------
     try {
+        // Invoke Gemini with 30s timeout and automatic retry
         const rawText = await askGemini(prompt);
+        // Strip markdown fences and parse JSON object safely
         const parsed = parseJsonObjectFromGeminiText(rawText);
 
         if (parsed) {
             const validLevels = ["strong", "partial", "weak"];
 
+            // Normalize level to one of the three expected categories; default to "partial"
             const level = validLevels.includes(parsed.level?.toLowerCase())
                 ? parsed.level.toLowerCase()
                 : "partial";
 
+            // Ensure note is a trimmed non-empty string capped at 200 characters
             const note =
                 typeof parsed.note === "string" && parsed.note.trim()
                     ? parsed.note.trim().slice(0, 200)
@@ -244,11 +276,17 @@ Evaluation Criteria:
             return { level, note };
         }
 
+        // Fallback if Gemini response lacked parseable JSON
         return {
             level: "partial",
             note: "Answer reviewed. Ensure your response directly solves the problem presented.",
         };
     } catch (error) {
+        // ----------------------------------------------------------------------
+        // STEP 5: Graceful Error Handling & Fallback
+        // ----------------------------------------------------------------------
+        // Why: If Gemini times out or hits quota limits, we return a polite fallback
+        // instead of crashing so users are never blocked from posting answers.
         console.error("assessAnswerAgainstQuestionService error:", error);
 
         return {

@@ -261,4 +261,138 @@ describe('Dashboard', () => {
     expect(startInput).toHaveValue('');
     expect(endInput).toHaveValue('');
   });
+
+  it('filters the feed when clicking Questions, Replies, Unanswered, and Yours cards', async () => {
+    const feedItems = [
+      {
+        ...mockQuestions[0],
+        questionHash: 'hash1234567890ab',
+        answerCount: 3, // authored by user (id: 1) AND has replies
+      },
+      {
+        ...mockQuestions[1],
+        questionHash: 'hash9876543210zy',
+        answerCount: 0, // authored by Sara (id: 2) AND unanswered
+      },
+      {
+        id: 'hash5555555555cc',
+        questionHash: 'hash5555555555cc',
+        numericId: 103,
+        title: 'Understanding React useMemo dependencies',
+        content: 'When should useMemo be avoided?',
+        createdAt: new Date().toISOString(),
+        answerCount: 2, // authored by Sara (id: 2) AND has replies
+        author: {
+          id: 2,
+          firstName: 'Sara',
+          lastName: 'Tadesse',
+          fullName: 'Sara Tadesse',
+        },
+      },
+    ];
+
+    questionService.getAllQuestions.mockResolvedValueOnce(feedItems);
+
+    renderDashboard();
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('How do I fix CORS errors in Express?'),
+      ).toBeInTheDocument();
+    });
+
+    // Initially "Questions" is active and all 3 threads are displayed
+    const questionsBtn = screen.getByRole('button', { name: /Questions/i });
+    const repliesBtn = screen.getByRole('button', { name: /Replies/i });
+    const unansweredBtn = screen.getByRole('button', { name: /Unanswered/i });
+    const yoursBtn = screen.getByRole('button', { name: /Yours/i });
+
+    expect(questionsBtn).toHaveAttribute('aria-pressed', 'true');
+    // Replies card shows count of replied questions (2) matching the filtered list, plus total answers hint (3 + 2 = 5)
+    expect(repliesBtn).toHaveTextContent('2');
+    expect(repliesBtn).toHaveTextContent('5 total answers');
+    expect(
+      screen.getByText('Best way to structure JWT refresh tokens?'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Understanding React useMemo dependencies'),
+    ).toBeInTheDocument();
+
+    // Click Replies -> shows only answered questions (answerCount > 0)
+    fireEvent.click(repliesBtn);
+    expect(repliesBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('REPLIED QUESTIONS')).toBeInTheDocument();
+    expect(
+      screen.getByText('How do I fix CORS errors in Express?'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Understanding React useMemo dependencies'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Best way to structure JWT refresh tokens?'),
+    ).not.toBeInTheDocument();
+
+    // Click Unanswered -> shows only unanswered questions (answerCount === 0)
+    fireEvent.click(unansweredBtn);
+    expect(unansweredBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('UNANSWERED QUESTIONS')).toBeInTheDocument();
+    expect(
+      screen.getByText('Best way to structure JWT refresh tokens?'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('How do I fix CORS errors in Express?'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Understanding React useMemo dependencies'),
+    ).not.toBeInTheDocument();
+
+    // Click Yours -> shows only questions authored by current user
+    fireEvent.click(yoursBtn);
+    expect(yoursBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('YOUR QUESTIONS')).toBeInTheDocument();
+    expect(
+      screen.getByText('How do I fix CORS errors in Express?'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Best way to structure JWT refresh tokens?'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Understanding React useMemo dependencies'),
+    ).not.toBeInTheDocument();
+
+    // Click Questions -> restores all questions
+    fireEvent.click(questionsBtn);
+    expect(questionsBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('NEWEST THREADS')).toBeInTheDocument();
+    expect(
+      screen.getByText('How do I fix CORS errors in Express?'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Best way to structure JWT refresh tokens?'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Understanding React useMemo dependencies'),
+    ).toBeInTheDocument();
+  });
+
+  it('supports ?type=unanswered URL filter and shows contextual empty state when none match', async () => {
+    questionService.getAllQuestions.mockResolvedValueOnce([
+      {
+        ...mockQuestions[0],
+        questionHash: 'hash1234567890ab',
+        answerCount: 3,
+      },
+    ]);
+
+    renderDashboard('/dashboard?type=unanswered');
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('No unanswered questions found.'),
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole('button', { name: /Unanswered/i }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
 });

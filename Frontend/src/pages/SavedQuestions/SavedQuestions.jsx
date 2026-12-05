@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Bookmark, CheckCircle2, MessageSquare, Search, Trash2 } from "lucide-react";
 import { questionService } from "../../services/questions/question.service";
 import { timeAgo } from "../../lib/utils";
@@ -13,6 +13,7 @@ function getPlainSnippet(html = "") {
 }
 
 export default function SavedQuestions() {
+  const navigate = useNavigate();
   const [savedQuestions, setSavedQuestions] = useState([]);
   const [filterText, setFilterText] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -162,7 +163,23 @@ export default function SavedQuestions() {
 
                     <div className={styles.itemMeta}>
                       <span>
-                        By <strong>{question.author?.fullName || "Learner"}</strong>
+                        By{" "}
+                        {question.author?.id ? (
+                          <button
+                            type="button"
+                            className={styles.authorBtn}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              navigate(`/members/${question.author.id}`);
+                            }}
+                            title={`View ${question.author?.fullName || "member"}'s profile`}
+                          >
+                            {question.author?.fullName || "Learner"}
+                          </button>
+                        ) : (
+                          <strong>{question.author?.fullName || "Learner"}</strong>
+                        )}
                       </span>
                       <span className={styles.metaStat}>
                         <MessageSquare size={13} />

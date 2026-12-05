@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Plus, MessageSquare, Trash2, Heart } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
@@ -78,6 +78,7 @@ function normalizeQuestions(data) {
 
 export default function MyQuestions() {
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   // -------------------------------------------------------------------------
   // STATE MANAGEMENT
@@ -150,10 +151,11 @@ export default function MyQuestions() {
   );
 
   // -------------------------------------------------------------------------
-  // LIKE / UNLIKE QUESTION
+  // LIKE / UNLIKE QUESTION (Calls POST /api/questions/:questionHash/like)
   // -------------------------------------------------------------------------
 
   const handleToggleLike = async (questionHash, e) => {
+    // Stop event bubbling so clicking Like does not navigate to QuestionDetail
     e.preventDefault();
     e.stopPropagation();
 
@@ -167,6 +169,7 @@ export default function MyQuestions() {
 
       const data = res.data || res;
 
+      // Update count and red heart highlight for this specific question hash
       setLikes((prev) => {
         const current = prev[questionHash] || {
           count: 0,
@@ -197,13 +200,15 @@ export default function MyQuestions() {
   };
 
   // -------------------------------------------------------------------------
-  // DELETE QUESTION
+  // DELETE QUESTION (Calls DELETE /api/questions/:questionHash with confirm)
   // -------------------------------------------------------------------------
 
   const handleDeleteQuestion = async (questionHash, e) => {
+    // Prevent outer Link card click from opening the question being deleted
     e.preventDefault();
     e.stopPropagation();
 
+    // Confirm before permanent cascade deletion on backend
     const confirmed = window.confirm(
       "Are you sure you want to delete this question? " +
         "All answers and associated data will be permanently removed.",
@@ -214,6 +219,7 @@ export default function MyQuestions() {
     try {
       await questionService.deleteQuestion(questionHash);
 
+      // Remove deleted card immediately from local state list
       setMyQuestions((prev) =>
         prev.filter((question) => getQuestionHash(question) !== questionHash),
       );
@@ -320,7 +326,19 @@ export default function MyQuestions() {
                 >
                   {/* AUTHOR AVATAR */}
 
-                  <div className="myQuestions__avatar">
+                  <button
+                    type="button"
+                    className="myQuestions__avatar myQuestions__avatarBtn"
+                    onClick={(e) => {
+                      const targetId = authorDetails?.id || user?.id;
+                      if (!targetId) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      navigate(`/members/${targetId}`);
+                    }}
+                    title="View your profile"
+                    aria-label="View your profile"
+                  >
                     {authorDetails?.avatar && (
                       <img
                         src={authorDetails.avatar}
@@ -344,7 +362,7 @@ export default function MyQuestions() {
                     >
                       {getInitials(authorDetails)}
                     </span>
-                  </div>
+                  </button>
 
                   {/* QUESTION CONTENT */}
 

@@ -550,3 +550,71 @@
     accent-color: #f05023;
     cursor: pointer;
 }
+
+.modal__tab--danger:hover {
+    color: #dc2626;
+}
+
+.modal__tab--dangerActive {
+    color: #dc2626;
+    border-bottom-color: #dc2626;
+}
+
+.dangerWarningCard {
+    padding: 0.9rem 1rem;
+    border-radius: var(--radius-md);
+    background-color: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+}
+
+.dangerWarningHeader {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: var(--text-sm);
+    margin-bottom: 0.45rem;
+}
+
+.dangerWarningText,
+.dangerWarningFooter {
+    margin: 0;
+    font-size: var(--text-xs);
+    line-height: 1.5;
+}
+
+.dangerWarningFooter {
+    margin-top: 0.45rem;
+    font-weight: var(--font-semibold);
+}
+
+.dangerWarningList {
+    margin: 0.4rem 0 0;
+    padding-left: 1.25rem;
+    font-size: var(--text-xs);
+    line-height: 1.55;
+}
+
+.modal__dangerSubmit {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 1.1rem;
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    color: #ffffff;
+    background-color: #dc2626;
+    border: none;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: background-color var(--transition-fast), opacity var(--transition-fast);
+}
+
+.modal__dangerSubmit:hover:not(:disabled) {
+    background-color: #b91c1c;
+}
+
+.modal__dangerSubmit:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

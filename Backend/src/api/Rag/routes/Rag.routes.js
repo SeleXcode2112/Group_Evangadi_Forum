@@ -131,8 +131,12 @@ router.delete(
  * TASK: T-24 - Get RAG Document Metadata
  * @route   GET /api/rag/documents/:documentId
  * @desc    Fetches document processing status, byte size, and timestamps
- * @access  Protected (Requires Bearer token)
- * @flow    Request -> documentIdParamValidation -> getDocumentMetaController
+ * @access  Protected (Requires Bearer token via authenticateUser)
+ *
+ * Middleware Execution Chain:
+ * 1. authenticateUser: Verifies JWT and attaches req.user.id.
+ * 2. documentIdParamValidation: Checks :documentId is a positive integer >= 1.
+ * 3. getDocumentMetaController: Queries MySQL verifying user ownership (404 if missing).
  * ============================================================================
  */
 router.get(

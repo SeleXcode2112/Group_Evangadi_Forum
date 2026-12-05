@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Search, LogOut, Sparkles } from "lucide-react";
 import styles from "./Navbar.module.css";
 import ProfileModal from "../ProfileModal/ProfileModal.jsx";
@@ -38,33 +38,65 @@ export default function Navbar({
         }
     }, [location.search, location.pathname]);
 
-    // Debounced keyword search: updates `?q=` on the dashboard (500ms quiet period).
+    // Debounced keyword search: updates `?q=` while preserving active date/type filters on dashboard.
     useEffect(() => {
         const delayDebounceFn = setTimeout(() => {
-            if (searchTerm.trim() !== "") {
-                navigate(`/dashboard?q=${encodeURIComponent(searchTerm)}`);
+            const trimmedSearch = searchTerm.trim();
+            const currentParams = new URLSearchParams(location.search);
+
+            if (trimmedSearch !== "") {
+                if (
+                    location.pathname === "/dashboard" &&
+                    currentParams.get("semantic")?.trim() === trimmedSearch
+                ) {
+                    return;
+                }
+                const nextParams =
+                    location.pathname === "/dashboard"
+                        ? new URLSearchParams(location.search)
+                        : new URLSearchParams();
+                nextParams.delete("semantic");
+                nextParams.set("q", trimmedSearch);
+                navigate(`/dashboard?${nextParams.toString()}`);
             } else if (
                 location.pathname === "/dashboard" &&
-                !new URLSearchParams(location.search).get("semantic")
+                currentParams.has("q") &&
+                !currentParams.get("semantic")
             ) {
-                navigate("/dashboard");
+                currentParams.delete("q");
+                const remainingQuery = currentParams.toString();
+                navigate(remainingQuery ? `/dashboard?${remainingQuery}` : "/dashboard");
             }
         }, 500);
 
         return () => clearTimeout(delayDebounceFn);
-    }, [searchTerm, navigate, location.pathname]);
+    }, [searchTerm, navigate, location.pathname, location.search]);
 
     const handleSemanticSearch = (e) => {
         e.preventDefault();
-        if (searchTerm.trim().length >= 3) {
-            navigate(`/dashboard?semantic=${encodeURIComponent(searchTerm)}`);
+        const trimmedSearch = searchTerm.trim();
+        if (trimmedSearch.length >= 3) {
+            const nextParams =
+                location.pathname === "/dashboard"
+                    ? new URLSearchParams(location.search)
+                    : new URLSearchParams();
+            nextParams.delete("q");
+            nextParams.set("semantic", trimmedSearch);
+            navigate(`/dashboard?${nextParams.toString()}`);
         }
     };
 
     const handleSearchSubmit = (e) => {
         e.preventDefault();
-        if (searchTerm.trim()) {
-            navigate(`/dashboard?q=${encodeURIComponent(searchTerm)}`);
+        const trimmedSearch = searchTerm.trim();
+        if (trimmedSearch) {
+            const nextParams =
+                location.pathname === "/dashboard"
+                    ? new URLSearchParams(location.search)
+                    : new URLSearchParams();
+            nextParams.delete("semantic");
+            nextParams.set("q", trimmedSearch);
+            navigate(`/dashboard?${nextParams.toString()}`);
         }
     };
 
@@ -113,15 +145,31 @@ export default function Navbar({
                 {user && <NotificationBell />}
                 {/* ===== END by RG: notifications ===== */}
                 <div className={styles.navbar__user}>
-                    <span className={styles["navbar__user-name"]}>
-                        {user ? `${user.firstName} ${user.lastName}` : "Guest"}
-                    </span>
+                    {user?.id ? (
+                        <Link
+                            to={`/members/${user.id}`}
+                            className={`${styles["navbar__user-name"]} ${styles["navbar__user-link"]}`}
+                            title="View your public profile"
+                        >
+                            {user.firstName} {user.lastName}
+                        </Link>
+                    ) : (
+                        <span className={styles["navbar__user-name"]}>
+                            Guest
+                        </span>
+                    )}
                     <button
                         type="button"
                         className={styles["navbar__user-avatar"]}
-                        onClick={() => setProfileOpen(true)}
-                        aria-label="Open profile settings"
-                        title="Edit your profile"
+                        onClick={() => {
+                            if (user?.id) {
+                                navigate(`/members/${user.id}`);
+                            } else {
+                                setProfileOpen(true);
+                            }
+                        }}
+                        aria-label="View your profile"
+                        title="View your profile"
                     >
                         <img
                             src={
