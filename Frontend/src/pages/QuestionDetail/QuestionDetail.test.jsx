@@ -178,4 +178,55 @@ describe("QuestionDetail rich text editing", () => {
       });
     });
   });
+
+  it("displays similar question answer count between author name and post date", async () => {
+    useAuth.mockReturnValue({ user: questionAuthorUser });
+    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+    questionService.getSimilarQuestions.mockResolvedValue([
+      {
+        id: "1111222233334444",
+        questionHash: "1111222233334444",
+        title: "What is next() in Express?",
+        answerCount: 3,
+        createdAt: twoDaysAgo,
+        author: {
+          id: 3,
+          firstName: "Dawit",
+          lastName: "Bekele",
+          fullName: "Dawit Bekele",
+        },
+      },
+      {
+        id: "5555666677778888",
+        questionHash: "5555666677778888",
+        title: "Express router error handling",
+        answerCount: 0,
+        createdAt: twoDaysAgo,
+        author: {
+          id: 4,
+          firstName: "Mekdes",
+          lastName: "Alemu",
+          fullName: "Mekdes Alemu",
+        },
+      },
+    ]);
+
+    renderQuestionDetail();
+
+    await waitFor(() => {
+      expect(screen.getByText("What is next() in Express?")).toBeInTheDocument();
+    });
+
+    const firstCard = screen.getByText("What is next() in Express?").closest("a");
+    const firstMetaSpans = Array.from(
+      firstCard.querySelectorAll('[class*="related-meta"] span'),
+    ).map((el) => el.textContent);
+    expect(firstMetaSpans).toEqual(["Dawit Bekele", "3 answers", "2 days ago"]);
+
+    const secondCard = screen.getByText("Express router error handling").closest("a");
+    const secondMetaSpans = Array.from(
+      secondCard.querySelectorAll('[class*="related-meta"] span'),
+    ).map((el) => el.textContent);
+    expect(secondMetaSpans).toEqual(["Mekdes Alemu", "0 answers", "2 days ago"]);
+  });
 });
