@@ -38,33 +38,65 @@ export default function Navbar({
         }
     }, [location.search, location.pathname]);
 
-    // Debounced keyword search: updates `?q=` on the dashboard (500ms quiet period).
+    // Debounced keyword search: updates `?q=` while preserving active date/type filters on dashboard.
     useEffect(() => {
         const delayDebounceFn = setTimeout(() => {
-            if (searchTerm.trim() !== "") {
-                navigate(`/dashboard?q=${encodeURIComponent(searchTerm)}`);
+            const trimmedSearch = searchTerm.trim();
+            const currentParams = new URLSearchParams(location.search);
+
+            if (trimmedSearch !== "") {
+                if (
+                    location.pathname === "/dashboard" &&
+                    currentParams.get("semantic")?.trim() === trimmedSearch
+                ) {
+                    return;
+                }
+                const nextParams =
+                    location.pathname === "/dashboard"
+                        ? new URLSearchParams(location.search)
+                        : new URLSearchParams();
+                nextParams.delete("semantic");
+                nextParams.set("q", trimmedSearch);
+                navigate(`/dashboard?${nextParams.toString()}`);
             } else if (
                 location.pathname === "/dashboard" &&
-                !new URLSearchParams(location.search).get("semantic")
+                currentParams.has("q") &&
+                !currentParams.get("semantic")
             ) {
-                navigate("/dashboard");
+                currentParams.delete("q");
+                const remainingQuery = currentParams.toString();
+                navigate(remainingQuery ? `/dashboard?${remainingQuery}` : "/dashboard");
             }
         }, 500);
 
         return () => clearTimeout(delayDebounceFn);
-    }, [searchTerm, navigate, location.pathname]);
+    }, [searchTerm, navigate, location.pathname, location.search]);
 
     const handleSemanticSearch = (e) => {
         e.preventDefault();
-        if (searchTerm.trim().length >= 3) {
-            navigate(`/dashboard?semantic=${encodeURIComponent(searchTerm)}`);
+        const trimmedSearch = searchTerm.trim();
+        if (trimmedSearch.length >= 3) {
+            const nextParams =
+                location.pathname === "/dashboard"
+                    ? new URLSearchParams(location.search)
+                    : new URLSearchParams();
+            nextParams.delete("q");
+            nextParams.set("semantic", trimmedSearch);
+            navigate(`/dashboard?${nextParams.toString()}`);
         }
     };
 
     const handleSearchSubmit = (e) => {
         e.preventDefault();
-        if (searchTerm.trim()) {
-            navigate(`/dashboard?q=${encodeURIComponent(searchTerm)}`);
+        const trimmedSearch = searchTerm.trim();
+        if (trimmedSearch) {
+            const nextParams =
+                location.pathname === "/dashboard"
+                    ? new URLSearchParams(location.search)
+                    : new URLSearchParams();
+            nextParams.delete("semantic");
+            nextParams.set("q", trimmedSearch);
+            navigate(`/dashboard?${nextParams.toString()}`);
         }
     };
 

@@ -61,9 +61,12 @@ router.post(
 );
 
 /**
- * @route DELETE /api/answers/:answerId
- * @desc Delete an answer (Author only)
- * @access Protected
+ * ============================================================================
+ * ADDITIONAL FUNCTIONALITY: Delete Answer (Author Only)
+ * @route  DELETE /api/answers/:answerId
+ * @desc   Delete an answer owned by the authenticated author (non-authors get 403)
+ * @access Protected (authenticateUser -> deleteAnswerValidation -> deleteAnswerController)
+ * ============================================================================
  */
 router.delete(
   "/:answerId",
@@ -73,9 +76,12 @@ router.delete(
 );
 
 /**
- * @route PUT /api/answers/:answerId
- * @desc Update an answer (Author only)
- * @access Protected
+ * ============================================================================
+ * ADDITIONAL FUNCTIONALITY: Edit & Update Answer (Author Only)
+ * @route  PUT /api/answers/:answerId
+ * @desc   Update answer content (min 20 chars; non-authors receive 403 Forbidden)
+ * @access Protected (authenticateUser -> updateAnswerValidation -> updateAnswerController)
+ * ============================================================================
  */
 router.put(
   "/:answerId",
@@ -85,9 +91,12 @@ router.put(
 );
 
 /**
- * @route POST /api/answers/:answerId/like
- * @desc Toggle like on an answer (Anyone can like)
+ * ============================================================================
+ * ADDITIONAL FUNCTIONALITY: Toggle Answer Like (Open to All Auth Users)
+ * @route  POST /api/answers/:answerId/like
+ * @desc   Toggles 'like' on an answer; automatically switches if 'dislike' was active
  * @access Protected
+ * ============================================================================
  */
 router.post(
   "/:answerId/like",
@@ -97,9 +106,12 @@ router.post(
 );
 
 /**
- * @route POST /api/answers/:answerId/dislike
- * @desc Toggle dislike on an answer (Anyone can dislike)
+ * ============================================================================
+ * ADDITIONAL FUNCTIONALITY: Toggle Answer Dislike (Open to All Auth Users)
+ * @route  POST /api/answers/:answerId/dislike
+ * @desc   Toggles 'dislike' on an answer; automatically switches if 'like' was active
  * @access Protected
+ * ============================================================================
  */
 router.post(
   "/:answerId/dislike",
@@ -109,9 +121,12 @@ router.post(
 );
 
 /**
- * @route GET /api/answers/:answerId/likes
- * @desc Get like status for an answer
+ * ============================================================================
+ * ADDITIONAL FUNCTIONALITY: Get Answer Like & Dislike Status
+ * @route  GET /api/answers/:answerId/likes
+ * @desc   Returns likesCount, dislikesCount, userLiked, and userDisliked status
  * @access Protected
+ * ============================================================================
  */
 router.get(
   "/:answerId/likes",

@@ -73,7 +73,21 @@ router.get(
     getSimilarQuestionsController,
 );
 
-// AI Answer Fit Assessment (T-18).
+/**
+ * ============================================================================
+ * TASK: T-18 - AI Answer Fit Evaluation
+ * @route  POST /api/questions/:questionHash/answer-fit
+ * @desc   Assesses whether a proposed answer fits and addresses the specified question
+ * @access Protected (Requires valid JWT Bearer token via authenticateUser)
+ *
+ * Middleware Execution Chain:
+ * 1. authenticateUser: Verifies incoming JWT and populates req.user.
+ * 2. assessAnswerAgainstQuestionValidation: Validates :questionHash (16-char hex)
+ *    and draft answerText/answerContent (min 20 chars).
+ * 3. assessAnswerAgainstQuestionController: Fetches question context, queries Gemini AI,
+ *    and sends HTTP 200 OK with fit level and coaching note.
+ * ============================================================================
+ */
 router.post(
     "/:questionHash/answer-fit",
     assessAnswerAgainstQuestionValidation,
@@ -87,28 +101,56 @@ router.post(
     summarizeThreadController,
 );
 
-// Delete question.
+/**
+ * ============================================================================
+ * ADDITIONAL FUNCTIONALITY: Delete Question (Author Only)
+ * @route  DELETE /api/questions/:questionHash
+ * @desc   Permanently removes a question owned by the authenticated author
+ * @access Protected (Author verified in service layer; non-authors receive 403)
+ * ============================================================================
+ */
 router.delete(
     "/:questionHash",
     deleteQuestionValidation,
     deleteQuestionController,
 );
 
-// Update question.
+/**
+ * ============================================================================
+ * ADDITIONAL FUNCTIONALITY: Edit & Update Question (Author Only)
+ * @route  PUT /api/questions/:questionHash
+ * @desc   Updates title and content of an existing question owned by the author
+ * @access Protected (Author verified in service layer; non-authors receive 403)
+ * ============================================================================
+ */
 router.put(
     "/:questionHash",
     updateQuestionValidation,
     updateQuestionController,
 );
 
-// Toggle question like.
+/**
+ * ============================================================================
+ * ADDITIONAL FUNCTIONALITY: Toggle Question Like (Open to All Auth Users)
+ * @route  POST /api/questions/:questionHash/like
+ * @desc   Atomically likes or unlikes a question for the current user
+ * @access Protected (Any authenticated user)
+ * ============================================================================
+ */
 router.post(
     "/:questionHash/like",
     questionHashParamValidation,
     toggleQuestionLikeController,
 );
 
-// Get question like status.
+/**
+ * ============================================================================
+ * ADDITIONAL FUNCTIONALITY: Get Question Like Status & Count
+ * @route  GET /api/questions/:questionHash/likes
+ * @desc   Returns total likes count and whether current user liked the question
+ * @access Protected (Used across pages to persist active red heart state)
+ * ============================================================================
+ */
 router.get(
     "/:questionHash/likes",
     questionHashParamValidation,

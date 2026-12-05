@@ -183,10 +183,17 @@ export const deleteAnswerService = async ({ answerId, userId }) => {
 
 /**
  * ============================================================================
- * TASK: Update Answer Service (Author Only)
+ * ADDITIONAL FUNCTIONALITY: Update Answer Service (Author Only)
+ * Description: Updates an answer's content after verifying original authorship.
+ *
+ * Workflow Steps:
+ * 1. Fetch answer_id and user_id from answers table (404 if missing).
+ * 2. Compare answer.user_id with authenticated userId (403 Forbidden if mismatch).
+ * 3. Persist updated content in MySQL and return updatedAt timestamp.
  * ============================================================================
  */
 export const updateAnswerService = async ({ answerId, userId, content }) => {
+    // Step 1: Verify answer exists and retrieve author ID
     const rows = await safeExecute(
         `SELECT answer_id, user_id FROM answers WHERE answer_id = ? LIMIT 1`,
         [Number(answerId)],
@@ -198,11 +205,12 @@ export const updateAnswerService = async ({ answerId, userId, content }) => {
 
     const answer = rows[0];
 
-    // Enforce strict author permission
+    // Step 2: Enforce strict author permission (non-authors get HTTP 403 Forbidden)
     if (Number(answer.user_id) !== Number(userId)) {
         throw new ForbiddenError("You cannot modify another user's content");
     }
 
+    // Step 3: Update content in DB (compound WHERE adds defense-in-depth)
     await safeExecute(
         `UPDATE answers SET content = ? WHERE answer_id = ? AND user_id = ?`,
         [content, Number(answerId), userId],
@@ -216,7 +224,8 @@ export const updateAnswerService = async ({ answerId, userId, content }) => {
 };
 
 /**
- * Helper to ensure answer_reactions table exists
+ * Ensures answer_reactions table exists with PRIMARY KEY (user_id, answer_id)
+ * and ENUM('like', 'dislike') so each user can only hold one reaction per answer.
  */
 export const ensureAnswerReactionsTable = async () => {
   await safeExecute(
@@ -234,9 +243,11 @@ export const ensureAnswerReactionsTable = async () => {
 };
 
 /**
- * Helper to fetch like/dislike counts and current user's reaction for an answer.
+ * Aggregates total likesCount / dislikesCount and checks current user's reaction
+ * so the frontend can restore active ThumbsUp / ThumbsDown highlights across reloads.
  */
 const getAnswerReactionSummary = async (answerId, userId) => {
+  // Sum likes and dislikes separately in one query
   const countRows = await safeExecute(
     `SELECT
        COALESCE(SUM(CASE WHEN reaction = 'like' THEN 1 ELSE 0 END), 0) AS likesCount,
@@ -246,6 +257,7 @@ const getAnswerReactionSummary = async (answerId, userId) => {
     [Number(answerId)]
   );
 
+  // Check if the authenticated user currently likes or dislikes this answer
   let userReaction = null;
   if (userId) {
     const existing = await safeExecute(
@@ -264,11 +276,15 @@ const getAnswerReactionSummary = async (answerId, userId) => {
 };
 
 /**
- * Shared helper to toggle 'like' or 'dislike' on an answer.
+ * Shared atomic toggle helper for answer 'like' and 'dislike' reactions:
+ * - Same reaction clicked again -> DELETE row (removes reaction)
+ * - Opposite reaction clicked     -> UPDATE row (switches like <-> dislike)
+ * - No existing reaction          -> INSERT row (adds reaction)
  */
 const toggleAnswerReactionService = async ({ answerId, userId, targetReaction }) => {
   await ensureAnswerReactionsTable();
 
+  // Verify target answer exists before reacting
   const aRows = await safeExecute(
     `SELECT answer_id FROM answers WHERE answer_id = ? LIMIT 1`,
     [Number(answerId)]
@@ -278,6 +294,7 @@ const toggleAnswerReactionService = async ({ answerId, userId, targetReaction })
     throw new NotFoundError("Answer not found.");
   }
 
+  // Check user's current reaction in answer_reactions
   const existing = await safeExecute(
     `SELECT reaction FROM answer_reactions WHERE user_id = ? AND answer_id = ? LIMIT 1`,
     [userId, Number(answerId)]
@@ -286,28 +303,32 @@ const toggleAnswerReactionService = async ({ answerId, userId, targetReaction })
   const currentReaction = existing?.[0]?.reaction ?? null;
 
   if (currentReaction === targetReaction) {
+    // Clicking active button removes the reaction
     await safeExecute(
       `DELETE FROM answer_reactions WHERE user_id = ? AND answer_id = ?`,
       [userId, Number(answerId)]
     );
   } else if (currentReaction) {
+    // Clicking opposite button atomically switches between like and dislike
     await safeExecute(
       `UPDATE answer_reactions SET reaction = ? WHERE user_id = ? AND answer_id = ?`,
       [targetReaction, userId, Number(answerId)]
     );
   } else {
+    // First-time reaction: insert new row
     await safeExecute(
       `INSERT INTO answer_reactions (user_id, answer_id, reaction) VALUES (?, ?, ?)`,
       [userId, Number(answerId), targetReaction]
     );
   }
 
+  // Return refreshed summary counts and active booleans
   return getAnswerReactionSummary(answerId, userId);
 };
 
 /**
  * ============================================================================
- * TASK: Toggle Answer Like Service (Anyone can like)
+ * ADDITIONAL FUNCTIONALITY: Toggle Answer Like Service (Anyone Authenticated)
  * ============================================================================
  */
 export const toggleAnswerLikeService = async ({ answerId, userId }) => {
@@ -320,7 +341,7 @@ export const toggleAnswerLikeService = async ({ answerId, userId }) => {
 
 /**
  * ============================================================================
- * TASK: Toggle Answer Dislike Service (Anyone can dislike)
+ * ADDITIONAL FUNCTIONALITY: Toggle Answer Dislike Service (Anyone Authenticated)
  * ============================================================================
  */
 export const toggleAnswerDislikeService = async ({ answerId, userId }) => {
@@ -333,7 +354,8 @@ export const toggleAnswerDislikeService = async ({ answerId, userId }) => {
 
 /**
  * ============================================================================
- * TASK: Get Answer Like/Dislike Status Service
+ * ADDITIONAL FUNCTIONALITY: Get Answer Like/Dislike Status Service
+ * Returns both liked/disliked and userLiked/userDisliked for UI persistence.
  * ============================================================================
  */
 export const getAnswerLikeStatusService = async ({ answerId, userId }) => {

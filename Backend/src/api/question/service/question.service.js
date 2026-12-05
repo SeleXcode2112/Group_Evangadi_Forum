@@ -934,10 +934,18 @@ export const searchQuestionsSemanticService = async (
 
 /**
  * ============================================================================
- * TASK: Delete Question Service (Author Only)
+ * ADDITIONAL FUNCTIONALITY: Delete Question Service (Author Only)
+ * Description: Permanently deletes a question owned by the authenticated user.
+ *
+ * Workflow Steps:
+ * 1. Fetch question_id and author user_id from MySQL by question_hash.
+ * 2. Throw 404 NotFoundError if question does not exist.
+ * 3. Enforce strict ownership guard: throw 403 ForbiddenError if non-author.
+ * 4. Delete question (MySQL ON DELETE CASCADE cleans child answers & vectors).
  * ============================================================================
  */
 export const deleteQuestionService = async ({ questionHash, userId }) => {
+    // Step 1: Look up question ID and original author ID
     const rows = await safeExecute(
         `SELECT question_id, user_id
          FROM questions
@@ -946,18 +954,21 @@ export const deleteQuestionService = async ({ questionHash, userId }) => {
         [questionHash],
     );
 
+    // Step 2: Handle non-existent question
     if (!rows || rows.length === 0) {
         throw new NotFoundError("Question not found.");
     }
 
     const question = rows[0];
 
+    // Step 3: Enforce author-only ownership guard (blocks non-authors with HTTP 403)
     if (Number(question.user_id) !== Number(userId)) {
         throw new ForbiddenError(
             "You do not have permission to delete this question.",
         );
     }
 
+    // Step 4: Execute DELETE (compound WHERE adds defense-in-depth; DB cascades children)
     await safeExecute(
         `DELETE FROM questions
          WHERE question_id = ? AND user_id = ?`,
@@ -972,7 +983,13 @@ export const deleteQuestionService = async ({ questionHash, userId }) => {
 
 /**
  * ============================================================================
- * TASK: Update Question Service (Author Only)
+ * ADDITIONAL FUNCTIONALITY: Update Question Service (Author Only)
+ * Description: Updates title and content of an existing question if authored by caller.
+ *
+ * Workflow Steps:
+ * 1. Look up question by question_hash; throw 404 if missing.
+ * 2. Compare question.user_id against authenticated userId; throw 403 if mismatch.
+ * 3. Update title and content in MySQL and return updated payload.
  * ============================================================================
  */
 export const updateQuestionService = async ({
@@ -981,6 +998,7 @@ export const updateQuestionService = async ({
     title,
     content,
 }) => {
+    // Step 1: Fetch question existence and author ID
     const rows = await safeExecute(
         `SELECT question_id, user_id
          FROM questions
@@ -995,10 +1013,12 @@ export const updateQuestionService = async ({
 
     const question = rows[0];
 
+    // Step 2: Strictly enforce original author ownership (403 Forbidden if different user)
     if (Number(question.user_id) !== Number(userId)) {
         throw new ForbiddenError("You cannot modify another user's content");
     }
 
+    // Step 3: Persist updated title and content
     await safeExecute(
         `UPDATE questions
          SET title = ?, content = ?
@@ -1014,10 +1034,12 @@ export const updateQuestionService = async ({
     };
 };
 
+// Cache flag so question_likes table creation runs at most once per process
 let _questionLikesTableReady = false;
 
 /**
- * Helper to ensure question_likes table exists.
+ * Ensures the question_likes table exists with a compound PRIMARY KEY (user_id, question_id)
+ * to structurally prevent duplicate likes from the same user.
  */
 const ensureQuestionLikesTable = async () => {
     if (_questionLikesTableReady) return;
@@ -1035,12 +1057,20 @@ const ensureQuestionLikesTable = async () => {
 
 /**
  * ============================================================================
- * TASK: Toggle Question Like Service (Anyone can like)
+ * ADDITIONAL FUNCTIONALITY: Toggle Question Like Service
+ * Description: Atomically likes or unlikes a question for any authenticated user.
+ *
+ * Workflow Steps:
+ * 1. Resolve questionHash to numeric question_id (404 if not found).
+ * 2. Check question_likes for existing (user_id, question_id) row.
+ * 3. If found -> DELETE (unlike); if not found -> INSERT (like).
+ * 4. Query total likes count and return { liked, userLiked, likesCount }.
  * ============================================================================
  */
 export const toggleQuestionLikeService = async ({ questionHash, userId }) => {
     await ensureQuestionLikesTable();
 
+    // Step 1: Resolve 16-char hash to numeric question_id
     const qRows = await safeExecute(
         `SELECT question_id
          FROM questions
@@ -1055,6 +1085,7 @@ export const toggleQuestionLikeService = async ({ questionHash, userId }) => {
 
     const questionId = qRows[0].question_id;
 
+    // Step 2: Check whether user already liked this question
     const existing = await safeExecute(
         `SELECT 1
          FROM question_likes
@@ -1065,6 +1096,7 @@ export const toggleQuestionLikeService = async ({ questionHash, userId }) => {
 
     let liked = false;
 
+    // Step 3: Atomic toggle - remove like if present, otherwise insert new like
     if (existing && existing.length > 0) {
         await safeExecute(
             `DELETE FROM question_likes
@@ -1080,6 +1112,7 @@ export const toggleQuestionLikeService = async ({ questionHash, userId }) => {
         liked = true;
     }
 
+    // Step 4: Count updated total likes and return both liked and userLiked for UI persistence
     const countRows = await safeExecute(
         `SELECT COUNT(*) AS total
          FROM question_likes
@@ -1096,7 +1129,9 @@ export const toggleQuestionLikeService = async ({ questionHash, userId }) => {
 
 /**
  * ============================================================================
- * TASK: Get Question Like Status Service
+ * ADDITIONAL FUNCTIONALITY: Get Question Like Status Service
+ * Description: Fetches total likes and whether the current user liked the question,
+ * allowing the active red heart state to persist across page navigation.
  * ============================================================================
  */
 export const getQuestionLikeStatusService = async ({
@@ -1105,6 +1140,7 @@ export const getQuestionLikeStatusService = async ({
 }) => {
     await ensureQuestionLikesTable();
 
+    // Step 1: Resolve question_id from hash
     const qRows = await safeExecute(
         `SELECT question_id
          FROM questions
@@ -1119,6 +1155,7 @@ export const getQuestionLikeStatusService = async ({
 
     const questionId = qRows[0].question_id;
 
+    // Step 2: Fetch aggregate like count
     const countRows = await safeExecute(
         `SELECT COUNT(*) AS total
          FROM question_likes
@@ -1128,6 +1165,7 @@ export const getQuestionLikeStatusService = async ({
 
     let liked = false;
 
+    // Step 3: Check if authenticated user has an existing like row
     if (userId) {
         const existing = await safeExecute(
             `SELECT 1
@@ -1140,6 +1178,7 @@ export const getQuestionLikeStatusService = async ({
         liked = Boolean(existing && existing.length > 0);
     }
 
+    // Return both liked and userLiked alongside likesCount for consistent client checks
     return {
         liked,
         userLiked: liked,

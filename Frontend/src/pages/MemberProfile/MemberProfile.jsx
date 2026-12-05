@@ -62,17 +62,6 @@ export default function MemberProfile() {
   const [profileModalTab, setProfileModalTab] = useState("profile");
   const [deleteAccountError, setDeleteAccountError] = useState("");
 
-  // Auto-dismiss account deletion error banner after 5 seconds
-  useEffect(() => {
-    if (!deleteAccountError) return;
-
-    const timerId = setTimeout(() => {
-      setDeleteAccountError("");
-    }, 5000);
-
-    return () => clearTimeout(timerId);
-  }, [deleteAccountError]);
-
   // Fetch the member's public profile, contribution counts, and recent posts
   useEffect(() => {
     let isCancelled = false;
@@ -136,7 +125,13 @@ export default function MemberProfile() {
     );
   }
 
-  const { member, stats, topTopics = [], questions = [], answers = [] } = profileData;
+  const {
+    member,
+    stats,
+    topTopics = [],
+    questions = [],
+    answers = [],
+  } = profileData;
   const isOwnProfile = Number(currentUser?.id) === Number(member.id);
 
   // Keep hero profile summary synchronized immediately after saving changes in ProfileModal
@@ -290,7 +285,10 @@ export default function MemberProfile() {
       </section>
 
       {/* Contribution summary KPI cards */}
-      <section className={styles.kpiGrid} aria-label="Member contribution metrics">
+      <section
+        className={styles.kpiGrid}
+        aria-label="Member contribution metrics"
+      >
         <div className={styles.kpiCard}>
           <div className={styles.kpiIconOrange}>
             <Award size={18} />
@@ -342,7 +340,11 @@ export default function MemberProfile() {
 
       {/* Tabbed activity history: Questions Asked vs Answers & Solutions */}
       <section className={styles.activityCard}>
-        <div className={styles.tabsHeader} role="tablist" aria-label="Member activity">
+        <div
+          className={styles.tabsHeader}
+          role="tablist"
+          aria-label="Member activity"
+        >
           <button
             type="button"
             role="tab"
