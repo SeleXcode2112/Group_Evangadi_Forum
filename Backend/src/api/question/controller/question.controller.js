@@ -219,7 +219,7 @@ export const searchQuestionsSemanticController = async (req, res, next) => {
 //
 // Workflow Steps:
 // 1. Extract target questionHash from request path parameters (req.params).
-// 2. Extract proposed answer text (answerText or answerContent) from req.body.
+// 2. Extract proposed answerText from req.body.
 // 3. Delegate evaluation to assessAnswerAgainstQuestionService.
 // 4. Return HTTP 200 OK with success flag and evaluated fit data ({ level, note }).
 // 5. Catch any unhandled errors and forward to global error handler via next(error).
