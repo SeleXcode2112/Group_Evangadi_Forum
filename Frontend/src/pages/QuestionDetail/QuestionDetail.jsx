@@ -2326,21 +2326,13 @@ export default function QuestionDetail() {
                 <div className={styles["related-meta"]}>
                   <span>{getAuthorName(sim.author, "Author")}</span>
 
-                  <span>{sim.createdAt ? timeAgo(sim.createdAt) : ""}</span>
-                </div>
-
-                {/* RELATED ANSWER COUNT */}
-
-                <div className={styles["related-answer-count"]}>
-                  <MessageCircle size={12} />
-
                   <span>
-                    {answerCount === 0
-                      ? "No answers yet"
-                      : answerCount === 1
-                        ? "1 answer"
-                        : `${answerCount} answers`}
+                    {answerCount === 1
+                      ? "1 answer"
+                      : `${answerCount} answers`}
                   </span>
+
+                  <span>{sim.createdAt ? timeAgo(sim.createdAt) : ""}</span>
                 </div>
               </Link>
             );
