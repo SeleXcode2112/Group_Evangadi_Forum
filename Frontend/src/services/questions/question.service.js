@@ -217,7 +217,7 @@ export const questionService = {
      * TASK: T-11 - AI Semantic Search
      * Finds conceptually related questions using AI vector similarity.
      */
-    async searchQuestionsSemantic(query, k = 5, threshold = 0.6) {
+    async searchQuestionsSemantic(query, k = 5, threshold = 0.4) {
         const response = await apiClient.get("/api/questions/search", {
             params: { query, k, threshold },
         });
