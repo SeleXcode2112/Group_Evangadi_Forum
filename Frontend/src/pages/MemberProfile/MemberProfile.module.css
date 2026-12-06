@@ -61,7 +61,7 @@
 }
 
 .heroCard {
-  background: #ffffff;
+  background: linear-gradient(90deg, #F9EFE3 0%, #F9F3E7 50%, #F9F5EC 100%);
   border: 1px solid #e2e8f0;
   border-radius: 14px;
   padding: 24px;

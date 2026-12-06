@@ -1,0 +1,326 @@
+.richTextRoot {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.richTextContent {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+.richTextContent > *:first-child {
+  margin-top: 0;
+}
+
+.richTextContent > *:last-child {
+  margin-bottom: 0;
+}
+
+/* Paragraphs & line breaks */
+.richTextContent p {
+  margin: 0 0 0.9em;
+  line-height: 1.7;
+  min-height: 1em;
+}
+
+.richTextContent br {
+  line-height: 1.7;
+}
+
+/* Headings inside question and answer bodies */
+.richTextContent h1,
+.richTextContent h2,
+.richTextContent h3,
+.richTextContent h4,
+.richTextContent h5,
+.richTextContent h6 {
+  margin: 1.3em 0 0.55em;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.richTextContent h1 {
+  font-size: 1.35em;
+}
+
+.richTextContent h2 {
+  font-size: 1.2em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.richTextContent h3 {
+  font-size: 1.08em;
+}
+
+.richTextContent h4 {
+  font-size: 1em;
+}
+
+.richTextContent h5,
+.richTextContent h6 {
+  font-size: 0.93em;
+  color: #334155;
+}
+
+/* Inline text emphasis */
+.richTextContent strong,
+.richTextContent b {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.richTextContent em,
+.richTextContent i {
+  font-style: italic;
+}
+
+.richTextContent u {
+  text-decoration: underline;
+  text-underline-thickness: 1.5px;
+  text-underline-offset: 2px;
+}
+
+.richTextContent s,
+.richTextContent del {
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+
+/* Lists (restore indentation and markers cleared by global CSS reset) */
+.richTextContent ul,
+.richTextContent ol {
+  margin: 0 0 1em;
+  padding-left: 1.6em;
+  list-style-position: outside;
+}
+
+.richTextContent ul {
+  list-style-type: disc;
+}
+
+.richTextContent ol {
+  list-style-type: decimal;
+}
+
+.richTextContent ul ul {
+  list-style-type: circle;
+  margin-top: 0.35em;
+  margin-bottom: 0.35em;
+}
+
+.richTextContent ol ol {
+  list-style-type: lower-alpha;
+  margin-top: 0.35em;
+  margin-bottom: 0.35em;
+}
+
+.richTextContent li {
+  margin-bottom: 0.35em;
+  line-height: 1.65;
+}
+
+.richTextContent li:last-child {
+  margin-bottom: 0;
+}
+
+.richTextContent li > p {
+  margin: 0 0 0.3em;
+  min-height: 0;
+}
+
+.richTextContent li > p:last-child {
+  margin-bottom: 0;
+}
+
+/* Inline code */
+.richTextContent code {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  font-size: 0.86em;
+  background-color: #f8fafc;
+  color: #f97316;
+  border: 1px solid #e2e8f0;
+  border-radius: 5px;
+  padding: 0.12em 0.38em;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Code blocks */
+.richTextContent pre {
+  margin: 1em 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background-color: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid #1e293b;
+  max-width: 100%;
+  overflow-x: auto;
+  box-sizing: border-box;
+  -webkit-overflow-scrolling: touch;
+}
+
+.richTextContent pre code {
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/* Blockquotes */
+.richTextContent blockquote {
+  margin: 1em 0;
+  padding: 10px 16px;
+  border-left: 3px solid #f97316;
+  background-color: #f8fafc;
+  color: #475569;
+  border-radius: 0 8px 8px 0;
+}
+
+.richTextContent blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+/* Links */
+.richTextContent a {
+  color: #ea580c;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.richTextContent a:hover {
+  color: #c2410c;
+}
+
+/* Horizontal rules */
+.richTextContent hr {
+  border: none;
+  border-top: 1px solid #e2e8f0;
+  margin: 1.25em 0;
+}
+
+/* Tables */
+.richTextContent table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 1em 0;
+  font-size: 0.92em;
+}
+
+.richTextContent th,
+.richTextContent td {
+  padding: 8px 12px;
+  border: 1px solid #e2e8f0;
+  text-align: left;
+}
+
+.richTextContent th {
+  background-color: #f8fafc;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+/* Structured question sections */
+.questionIntro {
+  margin-bottom: 16px;
+}
+
+.questionSections {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.questionSection {
+  border: 1px solid #e2e8f0;
+  border-left: 3px solid #f97316;
+  border-radius: 10px;
+  background-color: #ffffff;
+  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.section-trying {
+  border-left-color: #f97316;
+}
+
+.section-expected {
+  border-left-color: #10b981;
+}
+
+.section-actual,
+.section-error {
+  border-left-color: #ef4444;
+}
+
+.section-code {
+  border-left-color: #3b82f6;
+}
+
+.section-environment,
+.section-steps {
+  border-left-color: #64748b;
+}
+
+.questionSectionHeader {
+  padding: 9px 14px;
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #1e293b;
+}
+
+.questionSectionBody {
+  padding: 14px 16px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  .richTextContent pre {
+    padding: 12px;
+    border-radius: 8px;
+  }
+
+  .richTextContent pre code {
+    font-size: 12.5px;
+  }
+
+  .questionSectionHeader {
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+
+  .questionSectionBody {
+    padding: 12px;
+  }
+}

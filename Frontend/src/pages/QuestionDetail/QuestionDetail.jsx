@@ -25,6 +25,7 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import { questionService } from "../../services/questions/question.service";
 import { timeAgo, isAuthoredByUser } from "../../lib/utils";
+import { ensureEditableHtml } from "../../utils/richText.js";
 
 import RichTextContent from "../../components/RichTextContent/RichTextContent.jsx";
 import RichTextEditor from "../../components/RichTextEditor/RichTextEditor.jsx";
@@ -533,7 +534,7 @@ export default function QuestionDetail() {
 
   const handleStartEditQuestion = () => {
     setEditTitle(question.title || "");
-    setEditContent(question.content || "");
+    setEditContent(ensureEditableHtml(question.content || ""));
 
     setIsEditingQuestion(true);
   };
@@ -755,7 +756,7 @@ export default function QuestionDetail() {
 
     setEditingAnswerId(answerId);
 
-    setEditAnswerText(answer.content || "");
+    setEditAnswerText(ensureEditableHtml(answer.content || ""));
   };
 
   const handleCancelEditAnswer = () => {
@@ -1485,7 +1486,7 @@ export default function QuestionDetail() {
               {/* QUESTION RICH-TEXT CONTENT */}
 
               <div className={styles.description}>
-                <RichTextContent content={question.content} />
+                <RichTextContent content={question.content} variant="question" />
               </div>
 
               {/* QUESTION FOOTER */}
@@ -1723,7 +1724,8 @@ export default function QuestionDetail() {
             </p>
           </div>
         ) : (
-          answers.map((item) => {
+          <div className={styles["answers-list"]}>
+            {answers.map((item) => {
             const answerId = getAnswerId(item);
 
             const isAnswerAuthor = isAuthoredByUser(item, user);
@@ -1952,10 +1954,12 @@ export default function QuestionDetail() {
 
                   <div className={styles["edit-answer-box"]}>
                     <RichTextEditor
+                      key={`edit-answer-${answerId}`}
                       id={`edit-answer-editor-${answerId}`}
                       value={editAnswerText}
                       onChange={setEditAnswerText}
                       minLength={MIN_ANSWER_LENGTH}
+                      ariaLabel="Edit your answer"
                       ariaLabel="Edit answer"
                       placeholder="Update your answer (minimum 20 characters)..."
                     />
@@ -1986,7 +1990,7 @@ export default function QuestionDetail() {
                   // ------------------------------------------------
 
                   <div className={styles["answer-content"]}>
-                    <RichTextContent content={item.content} />
+                    <RichTextContent content={item.content} variant="answer" />
                   </div>
                 )}
 
@@ -2162,7 +2166,8 @@ export default function QuestionDetail() {
                 </div>
               </div>
             );
-          })
+          })}
+          </div>
         )}
 
         {/* ============================================================ */}
@@ -2341,21 +2346,13 @@ export default function QuestionDetail() {
                 <div className={styles["related-meta"]}>
                   <span>{getAuthorName(sim.author, "Author")}</span>
 
-                  <span>{sim.createdAt ? timeAgo(sim.createdAt) : ""}</span>
-                </div>
-
-                {/* RELATED ANSWER COUNT */}
-
-                <div className={styles["related-answer-count"]}>
-                  <MessageCircle size={12} />
-
                   <span>
-                    {answerCount === 0
-                      ? "No answers yet"
-                      : answerCount === 1
-                        ? "1 answer"
-                        : `${answerCount} answers`}
+                    {answerCount === 1
+                      ? "1 answer"
+                      : `${answerCount} answers`}
                   </span>
+
+                  <span>{sim.createdAt ? timeAgo(sim.createdAt) : ""}</span>
                 </div>
               </Link>
             );

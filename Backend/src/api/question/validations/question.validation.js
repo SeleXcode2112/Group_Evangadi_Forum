@@ -279,11 +279,11 @@ export const searchQuestionsSemanticValidation = [
 // ============================================================================
 // TASK: T-18 - AI Answer Fit Evaluation Validation
 // Endpoint: POST /api/questions/:questionHash/answer-fit
-// Description: Validates questionHash parameter and draft answer body before AI processing
+// Description: Validates questionHash parameter and answerText body before AI processing
 //
 // Workflow Steps:
 // 1. Verify questionHash exists in path parameter and conforms to 16-character hexadecimal format.
-// 2. Verify answer text exists (supports answerText or answerContent) and is >= 20 characters.
+// 2. Verify answerText exists as a string and contains at least 20 non-whitespace characters.
 // 3. Catch validation violations and format into clean HTTP 400 Bad Request error.
 // ============================================================================
 
@@ -299,39 +299,19 @@ export const assessAnswerAgainstQuestionValidation = [
         .matches(/^[0-9a-fA-F]{16}$/) // Enforce exact 16-character hexadecimal string
         .withMessage("Question hash must be a 16-character hexadecimal string"),
 
-    // 2. Validate request body: accept optional string for 'answerText'
+    // 2. Validate request body: require 'answerText' as a string with >= 20 non-whitespace chars
     body("answerText")
-        .optional()
+        .notEmpty()
+        .withMessage("Answer text is required")
+        .bail()
         .isString()
-        .withMessage("Answer text must be a string"),
-
-    // body("answerContent")
-    //     .optional()
-    //     .isString()
-    //     .withMessage("Answer content must be a string"),
-
-    // 3. Custom validator ensuring at least one valid draft string has >= 20 non-whitespace chars
-    body().custom((value, { req }) => {
-        // Read whichever property the client sent (answerText or answerContent)
-        const answerText = req.body?.answerText;
-        const answerContent = req.body?.answerContent;
-
-        const answer =
-            typeof answerText === "string" && answerText.trim()
-                ? answerText
-                : answerContent;
-
+        .withMessage("Answer text must be a string")
+        .bail()
         // AI needs meaningful text to evaluate; short drafts waste Gemini quota
-        if (typeof answer !== "string" || answer.trim().length < 20) {
-            throw new Error(
-                "Answer content is required and must be at least 20 characters long",
-            );
-        }
+        .custom((value) => value.trim().length >= 20)
+        .withMessage("Answer text must be at least 20 characters long"),
 
-        return true; // Return true if validation passes
-    }),
-
-    // 4. Intercept validation results; if any errors exist, respond with 400 Bad Request
+    // 3. Intercept validation results; if any errors exist, respond with 400 Bad Request
     validationErrorHandler,
 ];
 

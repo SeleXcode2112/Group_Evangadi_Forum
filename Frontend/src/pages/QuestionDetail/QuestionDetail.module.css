@@ -56,13 +56,17 @@
 }
 
 .question {
-    padding: 24px;
-    margin-bottom: 24px;
+    padding: 28px;
+    margin-bottom: 28px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .answer {
-    padding: 20px;
-    margin: 15px 0;
+    padding: 22px 24px;
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .answer-form {
@@ -180,17 +184,22 @@
 
 .title {
     font-size: 26px;
-    margin: 0 0 15px;
-    color: #111827;
+    font-weight: 700;
+    margin: 0 0 18px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #0f172a;
     line-height: 1.3;
+    overflow-wrap: break-word;
 }
 
 .description {
     line-height: 1.7;
-    color: #374151;
+    color: #334155;
     font-size: 15px;
-    white-space: pre-wrap;
-    word-break: break-word;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: break-word;
 }
 
 .author {
@@ -351,6 +360,8 @@
     flex-direction: column;
     gap: 12px;
     margin-bottom: 16px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .edit-title {
@@ -416,29 +427,42 @@
     flex-wrap: wrap;
     gap: 12px;
     margin-top: 32px;
-    margin-bottom: 16px;
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #e2e8f0;
 }
 
 .answers-section-title-clean {
     margin: 0;
     font-size: 20px;
     font-weight: 700;
-    color: #1e293b;
+    color: #0f172a;
+}
+
+.answers-list {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .answer-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #f1f5f9;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 10px;
 }
 
 .answer-author-info {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
+    min-width: 0;
 }
 
 .answer-author {
@@ -452,10 +476,12 @@
 }
 
 .answer-content {
-    color: #374151;
-    line-height: 1.6;
-    white-space: pre-wrap;
-    word-break: break-word;
+    color: #334155;
+    font-size: 15px;
+    line-height: 1.7;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: break-word;
 }
 
 .answer-footer {
@@ -470,6 +496,7 @@
 .answer-actions {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
 }
 
@@ -553,8 +580,8 @@
 .answer-accepted {
     border-left: 4px solid #10b981 !important;
     background-color: #f0fdf4 !important;
-    border-radius: 8px;
-    box-shadow: 0 1px 4px rgba(16, 185, 129, 0.12);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.12);
 }
 
 .accepted-solution-banner {
@@ -687,14 +714,15 @@
 .editor-toolbar {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 12px;
-    background: #f3f4f6;
-    padding: 10px 16px;
-    border-top-left-radius: 8px;
-    border-top-right-radius: 8px;
-    border: 1px solid #ccc;
-    border-bottom: none;
-    color: #6b7280;
+    background: #f8fafc;
+    padding: 9px 14px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: #475569;
 }
 
 .char-count {
@@ -1077,22 +1105,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
-    margin-bottom: 8px;
-}
-
-.related-answer-count {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 11px;
-    font-weight: 600;
-    color: #ea580c;
-    background: #fff7ed;
-    border: 1px solid #fed7aa;
-    border-radius: 999px;
-    padding: 2px 10px;
-    margin-top: 4px;
 }
 
 /* ==========================================================================
@@ -1118,6 +1132,8 @@
     .main-content,
     .sidebar {
         width: 100%;
+        min-width: 0;
+        max-width: 100%;
     }
 
     .sidebar {

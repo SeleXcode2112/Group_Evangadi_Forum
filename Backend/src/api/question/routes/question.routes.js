@@ -83,7 +83,7 @@ router.get(
  * Middleware Execution Chain:
  * 1. authenticateUser: Verifies incoming JWT and populates req.user.
  * 2. assessAnswerAgainstQuestionValidation: Validates :questionHash (16-char hex)
- *    and draft answerText/answerContent (min 20 chars).
+ *    and draft answerText (min 20 chars).
  * 3. assessAnswerAgainstQuestionController: Fetches question context, queries Gemini AI,
  *    and sends HTTP 200 OK with fit level and coaching note.
  * ============================================================================
