@@ -474,8 +474,9 @@
     max-width: 420px;
     padding: 20px;
     border-radius: 14px;
-    background: #ffffff;
-    color: #17253d;
+    background: var(--surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
 }
 
 .cropDialog h3 {

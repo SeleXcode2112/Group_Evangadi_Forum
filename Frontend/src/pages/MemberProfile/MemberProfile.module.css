@@ -29,26 +29,26 @@
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
-  border: 1px solid #e2e8f0;
-  background-color: #ffffff;
-  color: #334155;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text-secondary);
   transition: all 0.15s ease;
 }
 
 .backLink:hover,
 .feedLink:hover,
 .backBtn:hover {
-  border-color: #ff6b00;
-  color: #ff6b00;
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .stateCard {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 36px 24px;
   text-align: center;
-  color: #64748b;
+  color: var(--text-tertiary);
   font-size: 14.5px;
 }
 
@@ -57,19 +57,23 @@
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  color: #b91c1c;
+  color: var(--error);
 }
 
 .heroCard {
   background: linear-gradient(90deg, #F9EFE3 0%, #F9F3E7 50%, #F9F5EC 100%);
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
   border-radius: 14px;
   padding: 24px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--shadow-sm);
+}
+
+:global([data-theme="dark"]) .heroCard {
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.14) 0%, #111827 55%, #162032 100%);
 }
 
 .heroIdentity {
@@ -118,11 +122,17 @@
   gap: 10px;
 }
 
+:global([data-theme="dark"]) .avatarCircle {
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.24), rgba(234, 88, 12, 0.16));
+  border-color: rgba(251, 146, 60, 0.5);
+  color: #fdba74;
+}
+
 .memberName {
   margin: 0;
   font-size: 22px;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary);
 }
 
 .youBadge {
@@ -135,11 +145,17 @@
   font-weight: 700;
 }
 
+:global([data-theme="dark"]) .youBadge {
+  background-color: rgba(249, 115, 22, 0.18);
+  border-color: rgba(251, 146, 60, 0.45);
+  color: #fdba74;
+}
+
 .memberBio {
   margin: 0;
   font-size: 14px;
   line-height: 1.55;
-  color: #475569;
+  color: var(--text-secondary);
   max-width: 680px;
 }
 
@@ -149,7 +165,7 @@
   flex-wrap: wrap;
   gap: 16px;
   font-size: 12.5px;
-  color: #64748b;
+  color: var(--text-tertiary);
 }
 
 .metaItem {
@@ -172,7 +188,7 @@
   gap: 4px;
   font-size: 12px;
   font-weight: 600;
-  color: #64748b;
+  color: var(--text-tertiary);
 }
 
 .topicChip {
@@ -181,9 +197,9 @@
   gap: 6px;
   padding: 3px 10px;
   border-radius: 9999px;
-  background-color: #f8fafc;
-  border: 1px solid #cbd5e1;
-  color: #334155;
+  background-color: var(--surface-container-low);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
   text-decoration: none;
@@ -191,14 +207,14 @@
 }
 
 .topicChip:hover {
-  border-color: #ff6b00;
-  background-color: #fff7ed;
-  color: #c2410c;
+  border-color: var(--primary);
+  background-color: var(--primary-light);
+  color: var(--primary-dark);
 }
 
 .topicCount {
   font-size: 11px;
-  color: #64748b;
+  color: var(--text-tertiary);
 }
 
 .editProfileBtn {
@@ -214,6 +230,12 @@
   font-weight: 600;
   cursor: pointer;
   flex-shrink: 0;
+}
+
+:global([data-theme="dark"]) .editProfileBtn {
+  border-color: var(--primary);
+  background-color: rgba(249, 115, 22, 0.16);
+  color: #fdba74;
 }
 
 .editProfileBtn:hover {
@@ -245,6 +267,12 @@
   transition: all 0.15s ease;
 }
 
+:global([data-theme="dark"]) .deleteAccountBtn {
+  border-color: rgba(248, 113, 113, 0.38);
+  background-color: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+}
+
 .deleteAccountBtn:hover {
   background-color: #dc2626;
   border-color: #dc2626;
@@ -258,9 +286,9 @@
   gap: 12px;
   padding: 12px 16px;
   border-radius: 10px;
-  background-color: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #991b1b;
+  background-color: var(--error-light);
+  border: 1px solid rgba(220, 38, 38, 0.32);
+  color: var(--error);
   font-size: 13.5px;
   font-weight: 500;
 }
@@ -274,7 +302,7 @@
 .deleteErrorClose {
   background: transparent;
   border: none;
-  color: #991b1b;
+  color: var(--error);
   cursor: pointer;
   padding: 4px;
   border-radius: 6px;
@@ -283,7 +311,7 @@
 }
 
 .deleteErrorClose:hover {
-  background-color: #fee2e2;
+  background-color: rgba(220, 38, 38, 0.14);
 }
 
 .kpiGrid {
@@ -293,8 +321,8 @@
 }
 
 .kpiCard {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 16px;
   display: flex;
@@ -335,11 +363,31 @@
   color: #e11d48;
 }
 
+:global([data-theme="dark"]) .kpiIconOrange {
+  background-color: rgba(249, 115, 22, 0.16);
+  color: #fb923c;
+}
+
+:global([data-theme="dark"]) .kpiIconGreen {
+  background-color: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+}
+
+:global([data-theme="dark"]) .kpiIconBlue {
+  background-color: rgba(59, 130, 246, 0.16);
+  color: #60a5fa;
+}
+
+:global([data-theme="dark"]) .kpiIconRose {
+  background-color: rgba(244, 63, 94, 0.16);
+  color: #fb7185;
+}
+
 .kpiLabel {
   display: block;
   font-size: 12px;
   font-weight: 600;
-  color: #64748b;
+  color: var(--text-tertiary);
 }
 
 .kpiValue {
@@ -347,13 +395,13 @@
   margin-top: 2px;
   font-size: 19px;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary);
 }
 
 .activityCard {
   width: 100%;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 14px;
   overflow: hidden;
 }
@@ -362,7 +410,7 @@
   display: flex;
   gap: 4px;
   padding: 12px 16px 0;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border);
   overflow-x: auto;
 }
 
@@ -371,7 +419,7 @@
   border: none;
   border-bottom: 2px solid transparent;
   background: transparent;
-  color: #64748b;
+  color: var(--text-tertiary);
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
@@ -379,19 +427,19 @@
 }
 
 .tabBtn:hover {
-  color: #0f172a;
+  color: var(--text-primary);
 }
 
 .tabBtnActive {
-  color: #ff6b00;
-  border-bottom-color: #ff6b00;
+  color: var(--primary);
+  border-bottom-color: var(--primary);
 }
 
 .emptyMsg {
   margin: 0;
   padding: 36px 20px;
   text-align: center;
-  color: #64748b;
+  color: var(--text-tertiary);
   font-size: 14px;
 }
 
@@ -416,7 +464,7 @@
 }
 
 .activityItem:hover {
-  background-color: #f8fafc;
+  background-color: var(--surface-hover);
 }
 
 .itemTop {
@@ -431,12 +479,12 @@
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--text-primary);
   overflow-wrap: anywhere;
 }
 
 .activityItem:hover .itemTitle {
-  color: #ff6b00;
+  color: var(--primary);
 }
 
 .solvedPill {
@@ -445,9 +493,9 @@
   gap: 4px;
   padding: 2px 8px;
   border-radius: 9999px;
-  background-color: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  color: #15803d;
+  background-color: var(--success-light);
+  border: 1px solid rgba(22, 163, 74, 0.35);
+  color: var(--success);
   font-size: 11.5px;
   font-weight: 700;
 }
@@ -456,7 +504,7 @@
   margin: 0;
   font-size: 13.5px;
   line-height: 1.5;
-  color: #475569;
+  color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
 
@@ -466,7 +514,7 @@
   flex-wrap: wrap;
   gap: 14px;
   font-size: 12px;
-  color: #64748b;
+  color: var(--text-tertiary);
 }
 
 .itemMeta span {
