@@ -216,6 +216,8 @@
 .errorText {
   text-align: center;
   padding: 24px 16px;
+  background-color: #FEE2E2;
+  border-radius: 8px;
   color: #dc2626;
   font-size: 14px;
   margin: 0;
