@@ -3,7 +3,7 @@
  * community rules. Each removal asks for an optional reason that is stored
  * in the audit log.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { CheckCircle2, Search, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
@@ -15,11 +15,9 @@ import {
   ErrorState,
   LoadingState,
   Pager,
-  cx,
-  formatDate,
-  fullName,
-  useDebouncedValue,
 } from "../AdminUI.jsx";
+import { cx, formatDate, fullName } from "../adminUtils.js";
+import { useAdminData, useDebouncedValue } from "../useAdminData.js";
 import styles from "../Admin.module.css";
 
 const VIEWS = [
@@ -31,36 +29,33 @@ export default function ContentTab({ notify, confirm }) {
   const [view, setView] = useState("questions");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
   const debouncedSearch = useDebouncedValue(search);
 
-  useEffect(() => {
-    setPage(1);
-  }, [debouncedSearch, view]);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const params = { search: debouncedSearch || undefined, page, limit: 10 };
-      const data =
-        view === "questions"
-          ? await adminService.listQuestions(params)
-          : await adminService.listAnswers(params);
-      setResult({ view, ...data });
-    } catch (err) {
-      setError(getAdminErrorMessage(err, "Could not load content."));
-    } finally {
-      setLoading(false);
-    }
+  const fetchContent = useCallback(async () => {
+    const params = { search: debouncedSearch || undefined, page, limit: 10 };
+    const data =
+      view === "questions"
+        ? await adminService.listQuestions(params)
+        : await adminService.listAnswers(params);
+    // Tag the result so rows from the other view are never rendered.
+    return { view, ...data };
   }, [debouncedSearch, page, view]);
+  const {
+    data: result,
+    error,
+    loading,
+    reload: load,
+  } = useAdminData(fetchContent, "Could not load content.");
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  const changeView = (value) => {
+    setView(value);
+    setPage(1);
+  };
+  const changeSearch = (value) => {
+    setSearch(value);
+    setPage(1);
+  };
 
   /** After a delete, reload (stepping back a page if this one is now empty). */
   const afterDelete = () => {
@@ -127,7 +122,7 @@ export default function ContentTab({ notify, confirm }) {
                 key={v.value}
                 type="button"
                 className={cx(styles.segment, view === v.value && styles.segmentActive)}
-                onClick={() => setView(v.value)}
+                onClick={() => changeView(v.value)}
                 aria-pressed={view === v.value}
               >
                 {v.label}
@@ -141,7 +136,7 @@ export default function ContentTab({ notify, confirm }) {
               className={styles.input}
               placeholder={view === "questions" ? "Search title, content or author" : "Search answer, question or author"}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => changeSearch(e.target.value)}
               aria-label={`Search ${view}`}
               maxLength={100}
             />

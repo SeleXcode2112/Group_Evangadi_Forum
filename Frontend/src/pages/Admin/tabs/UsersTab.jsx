@@ -5,7 +5,7 @@
  * The buttons are hidden or disabled for actions the backend would reject,
  * but the backend is still the real gatekeeper.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Ban, RotateCcw, Search } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../../contexts/AuthContext.jsx";
@@ -19,15 +19,11 @@ import {
   ErrorState,
   LoadingState,
   Pager,
-  ROLE_LABELS,
   RoleBadge,
   StatusBadge,
-  avatarUrl,
-  cx,
-  formatDate,
-  fullName,
-  useDebouncedValue,
 } from "../AdminUI.jsx";
+import { ROLE_LABELS, avatarUrl, cx, formatDate, fullName } from "../adminUtils.js";
+import { useAdminData, useDebouncedValue } from "../useAdminData.js";
 import styles from "../Admin.module.css";
 
 const RANK = { user: 0, moderator: 1, super_admin: 2 };
@@ -45,39 +41,33 @@ export default function UsersTab({ notify, confirm }) {
   const [role, setRole] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
   const debouncedSearch = useDebouncedValue(search);
 
-  // Any filter change sends the list back to page 1.
-  useEffect(() => {
-    setPage(1);
-  }, [debouncedSearch, role, status]);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const data = await adminService.listUsers({
+  const fetchUsers = useCallback(
+    () =>
+      adminService.listUsers({
         search: debouncedSearch || undefined,
         role: role || undefined,
         status: status || undefined,
         page,
         limit: 10,
-      });
-      setResult(data);
-    } catch (err) {
-      setError(getAdminErrorMessage(err, "Could not load members."));
-    } finally {
-      setLoading(false);
-    }
-  }, [debouncedSearch, role, status, page]);
+      }),
+    [debouncedSearch, role, status, page],
+  );
+  const {
+    data: result,
+    error,
+    loading,
+    reload: load,
+    setData: setResult,
+  } = useAdminData(fetchUsers, "Could not load members.");
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Any filter change sends the list back to page 1.
+  const changeFilter = (setter) => (value) => {
+    setter(value);
+    setPage(1);
+  };
 
   const replaceUser = (updated) =>
     setResult((prev) =>
@@ -163,7 +153,7 @@ export default function UsersTab({ notify, confirm }) {
               className={styles.input}
               placeholder="Search name, email or username"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => changeFilter(setSearch)(e.target.value)}
               aria-label="Search members"
               maxLength={100}
             />
@@ -171,7 +161,7 @@ export default function UsersTab({ notify, confirm }) {
           <select
             className={styles.select}
             value={role}
-            onChange={(e) => setRole(e.target.value)}
+            onChange={(e) => changeFilter(setRole)(e.target.value)}
             aria-label="Filter by role"
           >
             <option value="">All roles</option>
@@ -185,7 +175,7 @@ export default function UsersTab({ notify, confirm }) {
                 key={f.value || "all"}
                 type="button"
                 className={cx(styles.segment, status === f.value && styles.segmentActive)}
-                onClick={() => setStatus(f.value)}
+                onClick={() => changeFilter(setStatus)(f.value)}
                 aria-pressed={status === f.value}
               >
                 {f.label}

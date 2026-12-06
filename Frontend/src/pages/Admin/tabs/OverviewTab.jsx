@@ -1,7 +1,7 @@
 /**
  * Overview tab: headline numbers + 14-day questions/answers activity chart.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   FileText,
   HelpCircle,
@@ -11,8 +11,9 @@ import {
   UserX,
   Users,
 } from "lucide-react";
-import { adminService, getAdminErrorMessage } from "../../../services/admin/admin.service.js";
+import { adminService } from "../../../services/admin/admin.service.js";
 import { ErrorState, LoadingState } from "../AdminUI.jsx";
+import { useAdminData } from "../useAdminData.js";
 import styles from "../Admin.module.css";
 
 // Validated pair (brand orange + steel blue): passes CVD + contrast checks.
@@ -27,7 +28,8 @@ const formatDay = (isoDay) =>
     day: "numeric",
   });
 
-function StatTile({ icon: Icon, label, value, hint }) {
+function StatTile({ icon, label, value, hint }) {
+  const Icon = icon;
   return (
     <div className={`${styles.card} ${styles.stat}`}>
       <div className={styles.statIcon}>
@@ -181,23 +183,12 @@ function ActivityChart({ data }) {
 }
 
 export default function OverviewTab() {
-  const [stats, setStats] = useState(null);
-  const [error, setError] = useState("");
+  const { data: stats, error, reload } = useAdminData(
+    adminService.getStats,
+    "Could not load statistics.",
+  );
 
-  const load = useCallback(async () => {
-    setError("");
-    try {
-      setStats(await adminService.getStats());
-    } catch (err) {
-      setError(getAdminErrorMessage(err, "Could not load statistics."));
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  if (error) return <ErrorState message={error} onRetry={load} />;
+  if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!stats) return <LoadingState label="Loading statistics…" />;
 
   const t = stats.totals;

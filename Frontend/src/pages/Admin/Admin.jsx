@@ -20,7 +20,8 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext.jsx";
 import { isSuperAdmin } from "../../services/admin/admin.service.js";
-import { ConfirmDialog, RoleBadge, Toast, cx } from "./AdminUI.jsx";
+import { ConfirmDialog, RoleBadge, Toast } from "./AdminUI.jsx";
+import { cx } from "./adminUtils.js";
 import OverviewTab from "./tabs/OverviewTab.jsx";
 import UsersTab from "./tabs/UsersTab.jsx";
 import ContentTab from "./tabs/ContentTab.jsx";
@@ -49,6 +50,8 @@ export default function Admin() {
   }, []);
   const closeToast = useCallback(() => setToast(null), []);
   const closeDialog = useCallback(() => setDialog(null), []);
+  // A fresh id per dialog remounts ConfirmDialog, clearing its reason field.
+  const confirm = useCallback((options) => setDialog({ ...options, id: Date.now() }), []);
 
   const selectTab = (id) => {
     setSearchParams(id === "overview" ? {} : { tab: id });
@@ -88,10 +91,10 @@ export default function Admin() {
       </nav>
 
       <div role="tabpanel" aria-label={activeTab.label} style={{ display: "contents" }}>
-        <ActiveComponent notify={notify} confirm={setDialog} />
+        <ActiveComponent notify={notify} confirm={confirm} />
       </div>
 
-      <ConfirmDialog dialog={dialog} onClose={closeDialog} />
+      <ConfirmDialog key={dialog?.id ?? "closed"} dialog={dialog} onClose={closeDialog} />
       <Toast toast={toast} onClose={closeToast} />
     </div>
   );

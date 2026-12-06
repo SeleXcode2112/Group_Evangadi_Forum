@@ -1,27 +1,22 @@
 /**
  * Audit Log tab (super admin only): a readable history of every staff action.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Ban, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
-import {
-  adminService,
-  getAdminErrorMessage,
-} from "../../../services/admin/admin.service.js";
+import { adminService } from "../../../services/admin/admin.service.js";
 import {
   EmptyState,
   ErrorState,
   LoadingState,
   Pager,
-  ROLE_LABELS,
   RoleBadge,
-  cx,
-  formatDateTime,
-  fullName,
 } from "../AdminUI.jsx";
+import { ROLE_LABELS, cx, formatDateTime, fullName } from "../adminUtils.js";
+import { useAdminData } from "../useAdminData.js";
 import styles from "../Admin.module.css";
 
 /** Turns one log entry into an icon + human sentence. */
-export const describeAction = (entry) => {
+const describeAction = (entry) => {
   const d = entry.details || {};
   switch (entry.action) {
     case "user.role_changed":
@@ -65,25 +60,17 @@ export const describeAction = (entry) => {
 
 export default function AuditLogTab() {
   const [page, setPage] = useState(1);
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      setResult(await adminService.listAuditLog({ page, limit: 15 }));
-    } catch (err) {
-      setError(getAdminErrorMessage(err, "Could not load the audit log."));
-    } finally {
-      setLoading(false);
-    }
-  }, [page]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const fetchLog = useCallback(
+    () => adminService.listAuditLog({ page, limit: 15 }),
+    [page],
+  );
+  const {
+    data: result,
+    error,
+    loading,
+    reload: load,
+  } = useAdminData(fetchLog, "Could not load the audit log.");
 
   const rows = result?.data ?? [];
 
