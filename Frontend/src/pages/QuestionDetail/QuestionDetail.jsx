@@ -20,6 +20,7 @@ import {
   Check,
   Award,
   Bookmark,
+  X,
 } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
@@ -233,6 +234,66 @@ export default function QuestionDetail() {
   const [threadSummary, setThreadSummary] = useState(null);
 
   const [summaryError, setSummaryError] = useState("");
+
+  // ------------------------------------------------------------------------
+  // 7b. STYLED FLOATING ALERT TOAST
+  // ------------------------------------------------------------------------
+
+  const [alertToast, setAlertToast] = useState(null);
+
+  // Auto-dismiss the floating alert after 4.5 seconds
+  useEffect(() => {
+    if (!alertToast) return;
+
+    const timerId = setTimeout(() => {
+      setAlertToast(null);
+    }, 4500);
+
+    return () => clearTimeout(timerId);
+  }, [alertToast]);
+
+  const showAlert = (message, variant = "error") => {
+    setAlertToast({ message, variant });
+  };
+
+  const getRequestErrorMessage = (requestError, fallbackMessage) =>
+    requestError?.response?.data?.message ||
+    requestError?.response?.data?.msg ||
+    fallbackMessage;
+
+  // ------------------------------------------------------------------------
+  // 7c. STYLED CONFIRMATION DIALOG (REPLACES BROWSER window.confirm)
+  // ------------------------------------------------------------------------
+
+  const [confirmDialog, setConfirmDialog] = useState(null);
+  const [isConfirmingAction, setIsConfirmingAction] = useState(false);
+
+  // Close confirmation dialog when pressing Escape (unless delete is in flight)
+  useEffect(() => {
+    if (!confirmDialog) return;
+
+    const handleEscapeKey = (keyboardEvent) => {
+      if (keyboardEvent.key === "Escape" && !isConfirmingAction) {
+        setConfirmDialog(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleEscapeKey);
+    return () => window.removeEventListener("keydown", handleEscapeKey);
+  }, [confirmDialog, isConfirmingAction]);
+
+  // Execute the confirmed delete callback and close the dialog cleanly
+  const handleConfirmAction = async () => {
+    if (!confirmDialog?.onConfirm || isConfirmingAction) return;
+
+    try {
+      setIsConfirmingAction(true);
+      await confirmDialog.onConfirm();
+      setConfirmDialog(null);
+    } finally {
+      setIsConfirmingAction(false);
+    }
+  };
 
   // =========================================================================
   // 8. DATA FETCHING (T-10 AND T-11)
@@ -452,7 +513,7 @@ export default function QuestionDetail() {
 
   const handleToggleQuestionLike = async () => {
     if (!user) {
-      alert("Please log in to like this question.");
+      showAlert("Please log in to like this question.", "warning");
       return;
     }
 
@@ -491,18 +552,14 @@ export default function QuestionDetail() {
 
       console.error("Failed to toggle question like:", err);
 
-      alert(
-        err?.response?.data?.message ||
-          err?.response?.data?.msg ||
-          "Failed to update like.",
-      );
+      showAlert(getRequestErrorMessage(err, "Failed to update like."));
     }
   };
 
   // Toggle bookmark state for saving this thread into Saved Threads
   const handleToggleQuestionBookmark = async () => {
     if (!user) {
-      alert("Please log in to save questions.");
+      showAlert("Please log in to save questions.", "warning");
       return;
     }
 
@@ -520,11 +577,7 @@ export default function QuestionDetail() {
     } catch (err) {
       // Revert optimistic update on failure
       setIsQuestionBookmarked(previousSaved);
-      alert(
-        err?.response?.data?.message ||
-          err?.response?.data?.msg ||
-          "Failed to update bookmark.",
-      );
+      showAlert(getRequestErrorMessage(err, "Failed to update bookmark."));
     }
   };
 
@@ -551,12 +604,12 @@ export default function QuestionDetail() {
     const trimmedContent = editContent.trim();
 
     if (trimmedTitle.length < 5) {
-      alert("Title must be at least 5 characters.");
+      showAlert("Title must be at least 5 characters.", "warning");
       return;
     }
 
     if (htmlToPlainText(trimmedContent).length < 10) {
-      alert("Description must be at least 10 characters.");
+      showAlert("Description must be at least 10 characters.", "warning");
       return;
     }
 
@@ -579,11 +632,7 @@ export default function QuestionDetail() {
 
       setIsEditingQuestion(false);
     } catch (err) {
-      alert(
-        err?.response?.data?.message ||
-          err?.response?.data?.msg ||
-          "Failed to update question.",
-      );
+      showAlert(getRequestErrorMessage(err, "Failed to update question."));
     } finally {
       setIsSavingQuestion(false);
     }
@@ -593,31 +642,28 @@ export default function QuestionDetail() {
   // 12. DELETE QUESTION FUNCTIONALITY
   // =========================================================================
 
-  const handleDeleteQuestion = async () => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this question? " +
-        "All answers and associated data will be permanently removed.",
-    );
+  const handleDeleteQuestion = () => {
+    setConfirmDialog({
+      title: "Delete Question",
+      message:
+        "Are you sure you want to delete this question? All answers and associated data will be permanently removed.",
+      confirmLabel: "Delete Question",
+      onConfirm: async () => {
+        try {
+          setIsDeletingQuestion(true);
 
-    if (!confirmed) return;
+          await questionService.deleteQuestion(
+            question?.question_hash || currentHash,
+          );
 
-    try {
-      setIsDeletingQuestion(true);
-
-      await questionService.deleteQuestion(
-        question?.question_hash || currentHash,
-      );
-
-      navigate("/dashboard");
-    } catch (err) {
-      alert(
-        err?.response?.data?.message ||
-          err?.response?.data?.msg ||
-          "Failed to delete question.",
-      );
-    } finally {
-      setIsDeletingQuestion(false);
-    }
+          navigate("/dashboard");
+        } catch (err) {
+          showAlert(getRequestErrorMessage(err, "Failed to delete question."));
+        } finally {
+          setIsDeletingQuestion(false);
+        }
+      },
+    });
   };
 
   // =========================================================================
@@ -637,7 +683,7 @@ export default function QuestionDetail() {
    */
   const handleToggleAnswerReaction = async (answerId, reactionType) => {
     if (!user) {
-      alert("Please log in to react to this answer.");
+      showAlert("Please log in to react to this answer.", "warning");
       return;
     }
 
@@ -731,11 +777,7 @@ export default function QuestionDetail() {
         [answerId]: current,
       }));
 
-      alert(
-        err?.response?.data?.message ||
-          err?.response?.data?.msg ||
-          `Failed to ${reactionType} answer.`,
-      );
+      showAlert(getRequestErrorMessage(err, `Failed to ${reactionType} answer.`));
     } finally {
       setReactingAnswerIds((prev) => {
         const updated = { ...prev };
@@ -771,12 +813,12 @@ export default function QuestionDetail() {
     const plainText = htmlToPlainText(trimmed);
 
     if (plainText.length < MIN_ANSWER_LENGTH) {
-      alert("Answer must be at least 20 characters long.");
+      showAlert("Answer must be at least 20 characters long.", "warning");
       return;
     }
 
     if (plainText.length > MAX_ANSWER_LENGTH) {
-      alert("Answer cannot exceed 5000 characters.");
+      showAlert("Answer cannot exceed 5000 characters.", "warning");
       return;
     }
 
@@ -802,11 +844,7 @@ export default function QuestionDetail() {
       setEditingAnswerId(null);
       setEditAnswerText("");
     } catch (err) {
-      alert(
-        err?.response?.data?.message ||
-          err?.response?.data?.msg ||
-          "Failed to update answer.",
-      );
+      showAlert(getRequestErrorMessage(err, "Failed to update answer."));
     } finally {
       setIsSavingAnswer(false);
     }
@@ -816,34 +854,31 @@ export default function QuestionDetail() {
   // 15. DELETE ANSWER FUNCTIONALITY
   // =========================================================================
 
-  const handleDeleteAnswer = async (answerId) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete your answer?",
-    );
+  const handleDeleteAnswer = (answerId) => {
+    setConfirmDialog({
+      title: "Delete Answer",
+      message: "Are you sure you want to delete your answer?",
+      confirmLabel: "Delete Answer",
+      onConfirm: async () => {
+        try {
+          await questionService.deleteAnswer(answerId);
 
-    if (!confirmed) return;
+          setAnswers((prev) =>
+            prev.filter((answer) => getAnswerId(answer) !== answerId),
+          );
 
-    try {
-      await questionService.deleteAnswer(answerId);
+          setAnswerReactions((prev) => {
+            const updated = { ...prev };
 
-      setAnswers((prev) =>
-        prev.filter((answer) => getAnswerId(answer) !== answerId),
-      );
+            delete updated[answerId];
 
-      setAnswerReactions((prev) => {
-        const updated = { ...prev };
-
-        delete updated[answerId];
-
-        return updated;
-      });
-    } catch (err) {
-      alert(
-        err?.response?.data?.message ||
-          err?.response?.data?.msg ||
-          "Failed to delete answer.",
-      );
-    }
+            return updated;
+          });
+        } catch (err) {
+          showAlert(getRequestErrorMessage(err, "Failed to delete answer."));
+        }
+      },
+    });
   };
 
   // =========================================================================
@@ -894,21 +929,13 @@ export default function QuestionDetail() {
         });
       });
     } catch (err) {
-      alert(
-        err?.response?.data?.message ||
-          err?.response?.data?.msg ||
-          "Failed to toggle accepted solution.",
+      showAlert(
+        getRequestErrorMessage(err, "Failed to toggle accepted solution."),
       );
     } finally {
       setTogglingAcceptId(null);
     }
   };
-
-  // Pull a readable server error message if a comment request fails
-  const getCommentErrorMessage = (requestError, fallbackMessage) =>
-    requestError?.response?.data?.message ||
-    requestError?.response?.data?.msg ||
-    fallbackMessage;
 
   // Replace the comments list on one specific answer while leaving other answers unchanged
   const updateCommentsForAnswer = (targetAnswerId, buildUpdatedComments) => {
@@ -949,7 +976,7 @@ export default function QuestionDetail() {
 
     const trimmedComment = (commentDrafts[answerId] || "").trim();
     if (trimmedComment.length < 2) {
-      alert("Comment must be at least 2 characters.");
+      showAlert("Comment must be at least 2 characters.", "warning");
       return;
     }
 
@@ -975,7 +1002,9 @@ export default function QuestionDetail() {
         [answerId]: false,
       }));
     } catch (requestError) {
-      alert(getCommentErrorMessage(requestError, "Failed to post comment."));
+      showAlert(
+        getRequestErrorMessage(requestError, "Failed to post comment."),
+      );
     } finally {
       setSubmittingCommentAnswerId(null);
     }
@@ -997,7 +1026,7 @@ export default function QuestionDetail() {
   const handleSaveCommentEdit = async (answerId, commentId) => {
     const trimmedComment = editCommentText.trim();
     if (trimmedComment.length < 2) {
-      alert("Comment must be at least 2 characters.");
+      showAlert("Comment must be at least 2 characters.", "warning");
       return;
     }
 
@@ -1018,25 +1047,36 @@ export default function QuestionDetail() {
 
       handleCancelEditComment();
     } catch (requestError) {
-      alert(getCommentErrorMessage(requestError, "Failed to update comment."));
+      showAlert(
+        getRequestErrorMessage(requestError, "Failed to update comment."),
+      );
     } finally {
       setIsSavingComment(false);
     }
   };
 
-  // Delete a follow-up comment after confirmation and remove it from the list
-  const handleDeleteComment = async (answerId, commentId) => {
-    if (!window.confirm("Delete this comment?")) return;
+  // Open a styled confirmation modal before deleting a follow-up comment
+  const handleDeleteComment = (answerId, commentId) => {
+    setConfirmDialog({
+      title: "Delete Comment",
+      message: "Are you sure you want to delete this comment?",
+      confirmLabel: "Delete",
+      onConfirm: async () => {
+        try {
+          await questionService.deleteAnswerComment(commentId);
 
-    try {
-      await questionService.deleteAnswerComment(commentId);
-
-      updateCommentsForAnswer(answerId, (existingComments) =>
-        existingComments.filter((commentItem) => commentItem.id !== commentId),
-      );
-    } catch (requestError) {
-      alert(getCommentErrorMessage(requestError, "Failed to delete comment."));
-    }
+          updateCommentsForAnswer(answerId, (existingComments) =>
+            existingComments.filter(
+              (commentItem) => commentItem.id !== commentId,
+            ),
+          );
+        } catch (requestError) {
+          showAlert(
+            getRequestErrorMessage(requestError, "Failed to delete comment."),
+          );
+        }
+      },
+    });
   };
 
   // =========================================================================
@@ -1257,14 +1297,14 @@ export default function QuestionDetail() {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(window.location.href);
 
-        alert("Question link copied to clipboard!");
+        showAlert("Question link copied to clipboard!", "success");
       } else {
-        alert("Clipboard access is unavailable in this browser.");
+        showAlert("Clipboard access is unavailable in this browser.");
       }
     } catch (err) {
       console.error("Failed to copy question link:", err);
 
-      alert("Could not copy the question link.");
+      showAlert("Could not copy the question link.");
     }
   };
 
@@ -2357,6 +2397,89 @@ export default function QuestionDetail() {
           })
         )}
       </aside>
+
+      {/* Styled confirmation modal (replaces browser window.confirm popups) */}
+      {confirmDialog && (
+        <div
+          className={styles["confirm-overlay"]}
+          onClick={() => {
+            if (!isConfirmingAction) {
+              setConfirmDialog(null);
+            }
+          }}
+        >
+          <div
+            className={styles["confirm-modal"]}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-dialog-title"
+            onClick={(clickEvent) => clickEvent.stopPropagation()}
+          >
+            <div className={styles["confirm-header"]}>
+              <div className={styles["confirm-icon-wrap"]}>
+                <Trash2 size={18} />
+              </div>
+              <h3 id="confirm-dialog-title" className={styles["confirm-title"]}>
+                {confirmDialog.title}
+              </h3>
+            </div>
+
+            <p className={styles["confirm-message"]}>{confirmDialog.message}</p>
+
+            <div className={styles["confirm-actions"]}>
+              <button
+                type="button"
+                onClick={() => setConfirmDialog(null)}
+                disabled={isConfirmingAction}
+                className={styles["confirm-cancel-btn"]}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmAction}
+                disabled={isConfirmingAction}
+                className={styles["confirm-danger-btn"]}
+              >
+                {isConfirmingAction
+                  ? "Deleting..."
+                  : confirmDialog.confirmLabel || "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Floating styled alert toast (replaces browser alert popups) */}
+      {alertToast && (
+        <div
+          className={`${styles["toast-alert"]} ${
+            alertToast.variant === "success"
+              ? styles["toast-alert-success"]
+              : alertToast.variant === "warning"
+                ? styles["toast-alert-warning"]
+                : styles["toast-alert-error"]
+          }`}
+          role="alert"
+        >
+          {alertToast.variant === "success" ? (
+            <CheckCircle2 size={18} className={styles["toast-alert-icon"]} />
+          ) : (
+            <AlertCircle size={18} className={styles["toast-alert-icon"]} />
+          )}
+          <span className={styles["toast-alert-text"]}>
+            {alertToast.message}
+          </span>
+          <button
+            type="button"
+            onClick={() => setAlertToast(null)}
+            className={styles["toast-alert-close"]}
+            aria-label="Dismiss alert"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
