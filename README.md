@@ -473,6 +473,49 @@ Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowled
 
 ---
 
+## 🛡️ Additional Feature: Admin Console (Roles, Moderation & Audit Log)
+
+A role-based dashboard at **`/admin`** that keeps the forum healthy: platform statistics, member management, content moderation and a full history of staff actions.
+
+### 1. Roles
+
+| Role | Who | Can do |
+| :--- | :--- | :--- |
+| `user` | Every new account (default) | Normal forum use — no admin access |
+| `moderator` | Trusted helpers | View stats, suspend/reactivate **members**, remove any question/answer |
+| `super_admin` | Project owners | Everything a moderator can, **plus** change roles and read the audit log |
+
+> 🔑 **First super admin**: nobody can promote themselves through the API. Set the first one directly in MySQL:
+> ```sql
+> UPDATE users SET role = 'super_admin' WHERE email = 'your-email@example.com';
+> ```
+
+### 2. Safety Rules (enforced in the backend, never trusted from the UI)
+
+* The role and suspension status are read **from the database on every request** (`authenticateUser`), so a role change or suspension takes effect immediately — even for tokens issued earlier.
+* Suspended accounts get `403` at login and on every API call; the frontend signs them out.
+* Staff can only suspend members with a **lower** role than their own, and nobody can suspend themselves or change their own role.
+* The **last super admin** can never be demoted.
+* Every write (role change, suspension, removal) is saved to `admin_audit_log` **in the same transaction** — optionally with a reason.
+* Admins cannot open other users' private RAG PDFs.
+
+### 3. Backend (`Backend/src/api/admin/`)
+
+* `middleware/require-role.js` — `requireRole("moderator")` / `requireRole("super_admin")` guard (`user < moderator < super_admin`).
+* `service/admin.service.js` — stats, paginated lists with search/filters, permission checks, transactional writes + audit logging.
+* Database: `role` and `is_suspended` columns on `users` + new `admin_audit_log` table (`schema.sql`, `db/migrations/002_add_admin_roles.sql`, and applied automatically on server start by `runSchemaMigrations`).
+* Tests: `src/api/admin/__tests__/admin.test.js` (permission rules, helpers, route access control).
+
+### 4. Frontend (`Frontend/src/pages/Admin/`)
+
+* **Overview** — six stat tiles and a 14-day questions/answers activity chart (hover for daily values).
+* **Users** — search by name/email, filter by role and status, change roles (super admin), suspend/reactivate with a reason.
+* **Content** — switch between questions and answers, search, remove with confirmation + reason.
+* **Audit log** — readable history of every staff action (super admin only).
+* The **Admin** sidebar link and the `/admin` route (`AdminRoute`) are only available to moderators and super admins.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
@@ -504,6 +547,15 @@ Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowled
 | **M-3** |  `GET`  | `/api/rag/documents/:documentId/search`   | Protected | Semantic vector cosine search inside document chunks      |
 | **M-3** |  `POST`  | `/api/rag/documents/:documentId/query`    | Protected | Ask AI questions grounded strictly in PDF excerpts        |
 | **M-3** | `DELETE` | `/api/rag/documents/:documentId`          | Protected | Safely delete PDF from disk and cascade DB vectors        |
+| **Admin** |  `GET`   | `/api/admin/stats`                        | Moderator+ | Platform totals and 14-day activity                       |
+| **Admin** |  `GET`   | `/api/admin/users`                        | Moderator+ | List members (`search`, `role`, `status`, `page`, `limit`) |
+| **Admin** | `PATCH`  | `/api/admin/users/:userId/role`           | Super Admin | Change a member's role                                   |
+| **Admin** | `PATCH`  | `/api/admin/users/:userId/status`         | Moderator+ | Suspend / reactivate a member (`{ suspended, reason? }`)  |
+| **Admin** |  `GET`   | `/api/admin/questions`                    | Moderator+ | List all questions for moderation                         |
+| **Admin** | `DELETE` | `/api/admin/questions/:questionId`        | Moderator+ | Remove any question (`{ reason? }`)                       |
+| **Admin** |  `GET`   | `/api/admin/answers`                      | Moderator+ | List all answers for moderation                           |
+| **Admin** | `DELETE` | `/api/admin/answers/:answerId`            | Moderator+ | Remove any answer (`{ reason? }`)                         |
+| **Admin** |  `GET`   | `/api/admin/audit-log`                    | Super Admin | History of every staff action                            |
 
 ---
 
