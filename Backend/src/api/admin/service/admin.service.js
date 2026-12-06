@@ -433,3 +433,89 @@ export const deleteAdminQuestionService = async ({ actor, questionId, reason }) 
 
     return { deleted: true, id: question.question_id };
   });
+
+// ----------------------------------------------------------------------------
+// Content tab: answers
+// ----------------------------------------------------------------------------
+
+export const ANSWER_EXCERPT_LENGTH = 160;
+
+/** Shortens answer text for the table view. */
+export const toExcerpt = (text, max = ANSWER_EXCERPT_LENGTH) => {
+  const clean = String(text ?? "").replace(/\s+/g, " ").trim();
+  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
+};
+
+/** Lists answers (newest first) with author and parent question. */
+export const listAdminAnswersService = async ({ search, page, limit }) => {
+  const pagination = parsePagination({ page, limit });
+  const keyword = typeof search === "string" ? search.trim() : "";
+  const like = `%${escapeLike(keyword)}%`;
+  const whereSql = keyword
+    ? "WHERE (a.content LIKE ? OR q.title LIKE ? OR CONCAT(u.first_name, ' ', u.last_name) LIKE ?)"
+    : "";
+  const params = keyword ? [like, like, like] : [];
+  const fromSql = `FROM answers a
+       JOIN users u ON u.user_id = a.user_id
+       JOIN questions q ON q.question_id = a.question_id`;
+
+  const [rows, [{ total }]] = await Promise.all([
+    safeExecute(
+      `SELECT a.answer_id, a.content, a.is_accepted, a.created_at,
+              u.user_id, u.first_name, u.last_name,
+              q.question_hash, q.title AS question_title
+       ${fromSql}
+       ${whereSql}
+       ORDER BY a.created_at DESC, a.answer_id DESC
+       LIMIT ${pagination.limit} OFFSET ${pagination.offset}`,
+      params,
+    ),
+    safeExecute(`SELECT COUNT(*) AS total ${fromSql} ${whereSql}`, params),
+  ]);
+
+  return {
+    data: rows.map(r => ({
+      id: r.answer_id,
+      excerpt: toExcerpt(r.content),
+      isAccepted: Number(r.is_accepted) === 1,
+      createdAt: r.created_at,
+      author: { id: r.user_id, firstName: r.first_name, lastName: r.last_name },
+      question: { questionHash: r.question_hash, title: r.question_title },
+    })),
+    meta: buildMeta(pagination, Number(total)),
+  };
+};
+
+/** Removes any answer (reactions and comments cascade in the database). */
+export const deleteAdminAnswerService = async ({ actor, answerId, reason }) =>
+  withTransaction(async conn => {
+    const [rows] = await conn.execute(
+      `SELECT a.answer_id, a.content, u.first_name, u.last_name, q.title AS question_title
+       FROM answers a
+       JOIN users u ON u.user_id = a.user_id
+       JOIN questions q ON q.question_id = a.question_id
+       WHERE a.answer_id = ? LIMIT 1 FOR UPDATE`,
+      [answerId],
+    );
+    if (rows.length === 0) {
+      throw new NotFoundError("Answer not found.");
+    }
+    const answer = rows[0];
+
+    await conn.execute("DELETE FROM answers WHERE answer_id = ?", [answer.answer_id]);
+
+    await writeAuditLog(conn, {
+      actorId: actor.id,
+      action: "answer.deleted",
+      targetType: "answer",
+      targetId: answer.answer_id,
+      details: {
+        excerpt: toExcerpt(answer.content, 80),
+        question: answer.question_title,
+        author: `${answer.first_name} ${answer.last_name}`,
+        ...(reason ? { reason } : {}),
+      },
+    });
+
+    return { deleted: true, id: answer.answer_id };
+  });
