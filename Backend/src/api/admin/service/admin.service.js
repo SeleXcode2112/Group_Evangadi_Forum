@@ -128,3 +128,74 @@ const writeAuditLog = (conn, { actorId, action, targetType, targetId, details })
      VALUES (?, ?, ?, ?, ?)`,
     [actorId, action, targetType, targetId, JSON.stringify(details ?? {})],
   );
+
+// ----------------------------------------------------------------------------
+// Overview: platform statistics
+// ----------------------------------------------------------------------------
+
+export const ACTIVITY_DAYS = 14;
+
+/**
+ * Builds the list of the last `days` calendar days (YYYY-MM-DD, oldest first)
+ * and fills in counts from SQL rows shaped like { day, total }.
+ * Days with no activity get 0 so the chart has no gaps.
+ */
+export const fillDailySeries = (rows, days = ACTIVITY_DAYS, today = new Date()) => {
+  const counts = new Map(rows.map(r => [String(r.day), Number(r.total)]));
+  const series = [];
+  for (let i = days - 1; i >= 0; i -= 1) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const key = [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, "0"),
+      String(d.getDate()).padStart(2, "0"),
+    ].join("-");
+    series.push({ date: key, count: counts.get(key) ?? 0 });
+  }
+  return series;
+};
+
+const dailyCountsSql = table =>
+  `SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS day, COUNT(*) AS total
+   FROM ${table}
+   WHERE created_at >= CURDATE() - INTERVAL ${ACTIVITY_DAYS - 1} DAY
+   GROUP BY day`;
+
+/**
+ * Returns headline numbers and a 14-day activity series for the Overview tab.
+ */
+export const getStatsService = async () => {
+  const [[totals], questionRows, answerRows] = await Promise.all([
+    safeExecute(
+      `SELECT
+         (SELECT COUNT(*) FROM users) AS totalUsers,
+         (SELECT COUNT(*) FROM users WHERE created_at >= NOW() - INTERVAL 7 DAY) AS newUsersThisWeek,
+         (SELECT COUNT(*) FROM users WHERE is_suspended = 1) AS suspendedUsers,
+         (SELECT COUNT(*) FROM users WHERE role IN ('moderator', 'super_admin')) AS staffMembers,
+         (SELECT COUNT(*) FROM questions) AS totalQuestions,
+         (SELECT COUNT(*) FROM questions q
+            WHERE NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.question_id)
+         ) AS unansweredQuestions,
+         (SELECT COUNT(*) FROM answers) AS totalAnswers,
+         (SELECT COUNT(*) FROM documents) AS totalDocuments`,
+      [],
+    ),
+    safeExecute(dailyCountsSql("questions"), []),
+    safeExecute(dailyCountsSql("answers"), []),
+  ]);
+
+  const questions = fillDailySeries(questionRows);
+  const answers = fillDailySeries(answerRows);
+
+  return {
+    totals: Object.fromEntries(
+      Object.entries(totals).map(([key, value]) => [key, Number(value)]),
+    ),
+    activity: questions.map((q, i) => ({
+      date: q.date,
+      questions: q.count,
+      answers: answers[i].count,
+    })),
+  };
+};
