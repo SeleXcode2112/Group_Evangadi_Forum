@@ -19,6 +19,8 @@ import MyQuestions from "./pages/MyQuestions/MyQuestions";
 import SavedQuestions from "./pages/SavedQuestions/SavedQuestions";
 import MemberProfile from "./pages/MemberProfile/MemberProfile";
 // import RagDocuments from "./pages/RagDocuments/RagDocuments";
+import AdminRoute from "./components/AdminRoute/AdminRoute";
+import Admin from "./pages/Admin/Admin";
 import RagDocuments from "./pages/RagDocuments/RagDocuments";
 
 function App() {
@@ -108,6 +110,18 @@ function App() {
               element={
                 <ProtectedRoute>
                   <RagDocuments />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Admin Console: moderators and super admins only */}
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute>
+                  <AdminRoute>
+                    <Admin />
+                  </AdminRoute>
                 </ProtectedRoute>
               }
             />
