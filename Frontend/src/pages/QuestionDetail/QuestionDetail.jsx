@@ -904,25 +904,49 @@ export default function QuestionDetail() {
     }
   };
 
-  // Toggle visibility of the reply box under an answer
+  // Pull a readable server error message if a comment request fails
+  const getCommentErrorMessage = (requestError, fallbackMessage) =>
+    requestError?.response?.data?.message ||
+    requestError?.response?.data?.msg ||
+    fallbackMessage;
+
+  // Replace the comments list on one specific answer while leaving other answers unchanged
+  const updateCommentsForAnswer = (targetAnswerId, buildUpdatedComments) => {
+    setAnswers((previousAnswers) =>
+      previousAnswers.map((answerItem) => {
+        if (getAnswerId(answerItem) !== targetAnswerId) {
+          return answerItem;
+        }
+
+        const existingComments = answerItem.comments || [];
+        return {
+          ...answerItem,
+          comments: buildUpdatedComments(existingComments),
+        };
+      }),
+    );
+  };
+
+  // Open or close the reply box for one specific answer
   const handleToggleCommentBox = (answerId) => {
-    setOpenCommentBoxes((prev) => ({
-      ...prev,
-      [answerId]: !prev[answerId],
+    setOpenCommentBoxes((previousBoxes) => ({
+      ...previousBoxes,
+      [answerId]: !previousBoxes[answerId],
     }));
   };
 
-  // Update the draft comment text for a specific answer
-  const handleCommentDraftChange = (answerId, text) => {
-    setCommentDrafts((prev) => ({
-      ...prev,
-      [answerId]: text,
+  // Save what the user types inside a specific answer's comment input
+  const handleCommentDraftChange = (answerId, draftText) => {
+    setCommentDrafts((previousDrafts) => ({
+      ...previousDrafts,
+      [answerId]: draftText,
     }));
   };
 
-  // Submit a new follow-up comment under an answer
-  const handleSubmitComment = async (answerId, event) => {
-    event.preventDefault();
+  // Save a new follow-up comment under an answer and show it immediately
+  const handleSubmitComment = async (answerId, submitEvent) => {
+    submitEvent.preventDefault();
+
     const trimmedComment = (commentDrafts[answerId] || "").trim();
     if (trimmedComment.length < 2) {
       alert("Comment must be at least 2 characters.");
@@ -936,42 +960,40 @@ export default function QuestionDetail() {
       });
       const createdComment = response?.data || response;
 
-      // Append the saved comment into the matching answer's list
-      setAnswers((prev) =>
-        prev.map((ans) =>
-          getAnswerId(ans) === answerId
-            ? { ...ans, comments: [...(ans.comments || []), createdComment] }
-            : ans,
-        ),
-      );
+      updateCommentsForAnswer(answerId, (existingComments) => [
+        ...existingComments,
+        createdComment,
+      ]);
 
-      // Clear draft and collapse the reply input
-      setCommentDrafts((prev) => ({ ...prev, [answerId]: "" }));
-      setOpenCommentBoxes((prev) => ({ ...prev, [answerId]: false }));
-    } catch (err) {
-      alert(
-        err?.response?.data?.message ||
-          err?.response?.data?.msg ||
-          "Failed to post comment.",
-      );
+      // Clear the text box and collapse the reply form after saving
+      setCommentDrafts((previousDrafts) => ({
+        ...previousDrafts,
+        [answerId]: "",
+      }));
+      setOpenCommentBoxes((previousBoxes) => ({
+        ...previousBoxes,
+        [answerId]: false,
+      }));
+    } catch (requestError) {
+      alert(getCommentErrorMessage(requestError, "Failed to post comment."));
     } finally {
       setSubmittingCommentAnswerId(null);
     }
   };
 
-  // Begin editing an existing comment
+  // Switch a single comment row into inline edit mode
   const handleStartEditComment = (comment) => {
     setEditingCommentId(comment.id);
     setEditCommentText(comment.content || "");
   };
 
-  // Cancel editing a comment
+  // Exit inline edit mode without saving changes
   const handleCancelEditComment = () => {
     setEditingCommentId(null);
     setEditCommentText("");
   };
 
-  // Save updated text for a follow-up comment
+  // Save edited text for an existing follow-up comment
   const handleSaveCommentEdit = async (answerId, commentId) => {
     const trimmedComment = editCommentText.trim();
     if (trimmedComment.length < 2) {
@@ -985,58 +1007,35 @@ export default function QuestionDetail() {
         content: trimmedComment,
       });
 
-      // Update the comment text in local state
-      setAnswers((prev) =>
-        prev.map((ans) =>
-          getAnswerId(ans) === answerId
-            ? {
-                ...ans,
-                comments: (ans.comments || []).map((c) =>
-                  c.id === commentId ? { ...c, content: trimmedComment } : c,
-                ),
-              }
-            : ans,
-        ),
+      updateCommentsForAnswer(answerId, (existingComments) =>
+        existingComments.map((commentItem) => {
+          if (commentItem.id !== commentId) {
+            return commentItem;
+          }
+          return { ...commentItem, content: trimmedComment };
+        }),
       );
 
       handleCancelEditComment();
-    } catch (err) {
-      alert(
-        err?.response?.data?.message ||
-          err?.response?.data?.msg ||
-          "Failed to update comment.",
-      );
+    } catch (requestError) {
+      alert(getCommentErrorMessage(requestError, "Failed to update comment."));
     } finally {
       setIsSavingComment(false);
     }
   };
 
-  // Delete a follow-up comment after confirmation
+  // Delete a follow-up comment after confirmation and remove it from the list
   const handleDeleteComment = async (answerId, commentId) => {
     if (!window.confirm("Delete this comment?")) return;
 
     try {
       await questionService.deleteAnswerComment(commentId);
 
-      // Remove the deleted comment from local state
-      setAnswers((prev) =>
-        prev.map((ans) =>
-          getAnswerId(ans) === answerId
-            ? {
-                ...ans,
-                comments: (ans.comments || []).filter(
-                  (c) => c.id !== commentId,
-                ),
-              }
-            : ans,
-        ),
+      updateCommentsForAnswer(answerId, (existingComments) =>
+        existingComments.filter((commentItem) => commentItem.id !== commentId),
       );
-    } catch (err) {
-      alert(
-        err?.response?.data?.message ||
-          err?.response?.data?.msg ||
-          "Failed to delete comment.",
-      );
+    } catch (requestError) {
+      alert(getCommentErrorMessage(requestError, "Failed to delete comment."));
     }
   };
 
