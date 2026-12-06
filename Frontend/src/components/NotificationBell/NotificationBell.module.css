@@ -54,12 +54,12 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: var(--error, #dc2626);
-    color: var(--text-inverse, #ffffff);
+    background-color: var(--error);
+    color: var(--text-inverse);
     font-size: 0.65rem;
-    font-weight: var(--font-bold, 700);
+    font-weight: var(--font-semibold);
     border-radius: var(--radius-full);
-    border: 2px solid var(--surface, #ffffff);
+    border: 2px solid var(--surface);
     line-height: 1;
 }
 
@@ -70,10 +70,10 @@
     right: 0;
     width: 23rem;
     max-width: 92vw;
-    background-color: var(--surface, #ffffff);
-    border: 1px solid var(--border, #e5e7eb);
-    border-radius: var(--radius-lg, 0.75rem);
-    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md, var(--shadow-sm));
     overflow: hidden;
     z-index: 60;
     animation: bellPop 0.16s ease-out;
@@ -97,8 +97,8 @@
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.85rem 1rem;
-    border-bottom: 1px solid var(--border, #e5e7eb);
-    background-color: var(--surface-container-low, #f8fafc);
+    border-bottom: 1px solid var(--border);
+    background-color: var(--surface-container-low);
 }
 
 .bell__headerLeft {
@@ -108,17 +108,17 @@
 }
 
 .bell__title {
-    font-size: var(--text-base, 1rem);
-    font-weight: var(--font-semibold, 600);
-    color: var(--text-primary, #0f172a);
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    color: var(--text-primary);
 }
 
 .bell__pill {
     padding: 0.1rem 0.5rem;
     font-size: 0.7rem;
-    font-weight: var(--font-semibold, 600);
-    color: #2563eb;
-    background-color: rgba(37, 99, 235, 0.12);
+    font-weight: var(--font-semibold);
+    color: var(--primary);
+    background-color: var(--primary-light);
     border-radius: var(--radius-full);
 }
 
@@ -129,15 +129,15 @@
     background: none;
     border: none;
     cursor: pointer;
-    font-size: var(--text-xs, 0.75rem);
-    font-weight: var(--font-medium, 500);
-    color: #2563eb;
+    font-size: var(--text-xs);
+    font-weight: var(--font-medium);
+    color: var(--primary);
     padding: 0.25rem 0.4rem;
-    border-radius: var(--radius-md, 0.5rem);
+    border-radius: var(--radius-md);
 }
 
 .bell__readAll:hover {
-    background-color: rgba(37, 99, 235, 0.1);
+    background-color: var(--primary-light);
 }
 
 /* List */
@@ -153,16 +153,16 @@
     position: relative;
     display: flex;
     align-items: stretch;
-    border-bottom: 1px solid var(--border, #e5e7eb);
+    border-bottom: 1px solid var(--border);
     transition: background-color var(--transition-fast);
 }
 
 .bell__row:hover {
-    background-color: var(--surface-hover, #f1f5f9);
+    background-color: var(--surface-hover);
 }
 
 .bell__row--unread {
-    background-color: rgba(37, 99, 235, 0.06);
+    background-color: var(--primary-light);
 }
 
 .bell__item {
@@ -186,16 +186,15 @@
     align-items: center;
     justify-content: center;
     border-radius: var(--radius-full);
+    color: var(--primary);
+    background-color: var(--surface);
+    border: 1px solid var(--border);
 }
 
-.bell__avatar--reply {
-    color: #2563eb;
-    background-color: rgba(37, 99, 235, 0.14);
-}
-
+.bell__avatar--reply,
 .bell__avatar--like {
-    color: #0b1220;
-    background-color: rgba(250, 204, 21, 0.35);
+    color: var(--primary);
+    background-color: var(--surface);
 }
 
 .bell__body {
@@ -207,8 +206,8 @@
 }
 
 .bell__message {
-    font-size: var(--text-sm, 0.875rem);
-    color: var(--text-primary, #0f172a);
+    font-size: var(--text-sm);
+    color: var(--text-primary);
     line-height: 1.4;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -217,12 +216,12 @@
 }
 
 .bell__row--unread .bell__message {
-    font-weight: var(--font-semibold, 600);
+    font-weight: var(--font-semibold);
 }
 
 .bell__time {
-    font-size: var(--text-xs, 0.75rem);
-    color: var(--text-tertiary, #64748b);
+    font-size: var(--text-xs);
+    color: var(--text-tertiary);
 }
 
 .bell__dot {
@@ -231,7 +230,7 @@
     height: 0.55rem;
     margin-top: 0.4rem;
     border-radius: var(--radius-full);
-    background-color: #2563eb;
+    background-color: var(--primary);
 }
 
 /* Delete button on each note */
@@ -246,7 +245,7 @@
     background: none;
     border: none;
     cursor: pointer;
-    color: var(--text-tertiary, #64748b);
+    color: var(--text-tertiary);
     border-radius: var(--radius-full);
     transition:
         color var(--transition-fast),
@@ -254,8 +253,8 @@
 }
 
 .bell__delete:hover {
-    color: var(--error, #dc2626);
-    background-color: var(--error-light, rgba(220, 38, 38, 0.1));
+    color: var(--error);
+    background-color: var(--error-light);
 }
 
 /* Empty state */
@@ -265,27 +264,27 @@
     align-items: center;
     gap: 0.35rem;
     padding: 2rem 1rem;
-    color: var(--text-tertiary, #64748b);
+    color: var(--text-tertiary);
     text-align: center;
 }
 
 .bell__emptyTitle {
     margin: 0.25rem 0 0;
-    font-size: var(--text-sm, 0.875rem);
-    font-weight: var(--font-semibold, 600);
-    color: var(--text-primary, #0f172a);
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    color: var(--text-primary);
 }
 
 .bell__emptyText {
     margin: 0;
-    font-size: var(--text-xs, 0.75rem);
+    font-size: var(--text-xs);
 }
 
 /* Footer: Clear all */
 .bell__footer {
     padding: 0.6rem 1rem;
-    border-top: 1px solid var(--border, #e5e7eb);
-    background-color: var(--surface-container-low, #f8fafc);
+    border-top: 1px solid var(--border);
+    background-color: var(--surface-container-low);
 }
 
 .bell__clearAll {
@@ -296,19 +295,19 @@
     gap: 0.4rem;
     padding: 0.5rem;
     background: none;
-    border: 1px solid var(--border, #e5e7eb);
-    border-radius: var(--radius-md, 0.5rem);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
     cursor: pointer;
-    font-size: var(--text-xs, 0.75rem);
-    font-weight: var(--font-medium, 500);
-    color: var(--text-secondary, #475569);
+    font-size: var(--text-xs);
+    font-weight: var(--font-medium);
+    color: var(--text-secondary);
     transition: all var(--transition-fast);
 }
 
 .bell__clearAll:hover {
-    color: var(--error, #dc2626);
-    border-color: var(--error, #dc2626);
-    background-color: var(--error-light, rgba(220, 38, 38, 0.08));
+    color: var(--error);
+    border-color: var(--error);
+    background-color: var(--error-light);
 }
 
 .bell__confirm {
@@ -319,9 +318,9 @@
 }
 
 .bell__confirmText {
-    font-size: var(--text-xs, 0.75rem);
-    font-weight: var(--font-medium, 500);
-    color: var(--text-primary, #0f172a);
+    font-size: var(--text-xs);
+    font-weight: var(--font-medium);
+    color: var(--text-primary);
 }
 
 .bell__confirmActions {
@@ -332,22 +331,22 @@
 .bell__confirmNo,
 .bell__confirmYes {
     padding: 0.35rem 0.7rem;
-    font-size: var(--text-xs, 0.75rem);
-    font-weight: var(--font-medium, 500);
-    border-radius: var(--radius-md, 0.5rem);
+    font-size: var(--text-xs);
+    font-weight: var(--font-medium);
+    border-radius: var(--radius-md);
     cursor: pointer;
-    border: 1px solid var(--border, #e5e7eb);
+    border: 1px solid var(--border);
 }
 
 .bell__confirmNo {
-    background: var(--surface, #ffffff);
-    color: var(--text-secondary, #475569);
+    background: var(--surface);
+    color: var(--text-secondary);
 }
 
 .bell__confirmYes {
-    background: var(--error, #dc2626);
-    border-color: var(--error, #dc2626);
-    color: var(--text-inverse, #ffffff);
+    background: var(--error);
+    border-color: var(--error);
+    color: var(--text-inverse);
 }
 
 /* ===== END by RG: notifications ===== */
