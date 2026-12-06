@@ -1,4 +1,4 @@
-import { test, describe, before, after } from 'node:test';
+import { test, describe, before, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import jwt from 'jsonwebtoken';
@@ -14,6 +14,7 @@ const {
   RAG_NOT_FOUND_ANSWER,
 } = await import('../service/Rag.service.js');
 const { default: ragRoutes } = await import('../routes/Rag.routes.js');
+const { db } = await import('../../../../db/config.js');
 const { errorHandler } = await import('../../../middleware/error-handler.js');
 
 const chunks = [
@@ -121,6 +122,10 @@ describe('POST /api/rag/documents/:documentId/query (auth + validation)', () => 
     });
 
   before(async () => {
+    // authenticateUser loads role/suspension from the DB; stub that lookup
+    // so these tests stay database-free.
+    mock.method(db, 'execute', async () => [[{ role: 'user', is_suspended: 0 }]]);
+
     const app = express();
     app.use(express.json());
     app.use('/api/rag', ragRoutes);
@@ -131,7 +136,10 @@ describe('POST /api/rag/documents/:documentId/query (auth + validation)', () => 
     baseUrl = `http://127.0.0.1:${server.address().port}/api/rag/documents`;
   });
 
-  after(() => server.close());
+  after(() => {
+    mock.restoreAll();
+    server.close();
+  });
 
   test('returns 401 without a token', async () => {
     const res = await post('/1/query', { query: 'hi' }, { Authorization: '' });
