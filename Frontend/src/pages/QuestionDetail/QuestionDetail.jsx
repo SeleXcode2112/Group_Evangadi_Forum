@@ -1960,7 +1960,6 @@ export default function QuestionDetail() {
                       onChange={setEditAnswerText}
                       minLength={MIN_ANSWER_LENGTH}
                       ariaLabel="Edit your answer"
-                      ariaLabel="Edit answer"
                       placeholder="Update your answer (minimum 20 characters)..."
                     />
 

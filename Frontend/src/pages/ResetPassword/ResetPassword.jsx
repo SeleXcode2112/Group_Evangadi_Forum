@@ -61,7 +61,7 @@ export default function ResetPassword() {
       );
       setTimeout(() => {
         navigate("/auth");
-      }, 2500);
+      }, 2000);
     } catch (err) {
       setError(err.message || "Failed to reset password. Link may be expired.");
     } finally {

@@ -4,7 +4,6 @@
  * to the terminal for easy local development and testing.
  */
 
-import { EMAIL_LOGO } from "./logo.js";
 
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
 
@@ -106,12 +105,6 @@ export const buildResetEmailTemplate = (resetLink) => {
 export const sendResetPasswordEmail = async ({ to, resetToken }) => {
   const resetLink = `${FRONTEND_URL}/reset-password?token=${encodeURIComponent(resetToken)}`;
   const html = buildResetEmailTemplate(resetLink);
-
-  console.log("\n============================================================");
-  console.log("✉️  PASSWORD RESET EMAIL DISPATCHED");
-  console.log(`To: ${to}`);
-  console.log(`Reset Link: ${resetLink}`);
-  console.log("============================================================\n");
 
   // SMTP delivery
   try {
