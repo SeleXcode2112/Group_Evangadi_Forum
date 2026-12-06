@@ -10,11 +10,13 @@ import {
     PanelLeftOpen,
     Plus,
     AlertCircle,
+    ShieldCheck,
     X,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import evangadiForumLogo from "../../assets/Logo.png";
 import ProfileModal from "../ProfileModal/ProfileModal.jsx";
+import { isStaff } from "../../services/admin/admin.service.js";
 import styles from "./Sidebar.module.css";
 
 /**
@@ -26,6 +28,9 @@ const NAV_ITEMS = [
     { icon: Bookmark, label: "Saved Threads", path: "/saved-questions" },
     { icon: FileText, label: "Knowledge Base", path: "/rag-documents" },
 ];
+
+/** Shown only to moderators and super admins. */
+const ADMIN_NAV_ITEM = { icon: ShieldCheck, label: "Admin", path: "/admin" };
 
 export default function Sidebar({
     isSidebarCollapsed = false,
@@ -112,7 +117,7 @@ export default function Sidebar({
                     <p className={styles.sidebar__navLabel}>Navigate</p>
                 )}
 
-                {NAV_ITEMS.map((item) => (
+                {[...NAV_ITEMS, ...(isStaff(user) ? [ADMIN_NAV_ITEM] : [])].map((item) => (
                     <div
                         key={item.path}
                         className={styles["sidebar__nav-item-wrapper"]}
