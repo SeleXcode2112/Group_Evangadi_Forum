@@ -7,7 +7,7 @@
     max-width: 1240px;
     margin: 20px auto 40px;
     padding: 0 20px;
-    color: #263238;
+    color: var(--text-primary);
     display: flex;
     gap: 28px;
     align-items: flex-start;
@@ -31,14 +31,14 @@
     gap: 6px;
     font-size: 13.5px;
     font-weight: 500;
-    color: #475569;
+    color: var(--text-tertiary);
     text-decoration: none;
     margin-bottom: 16px;
     transition: color 0.15s ease;
 }
 
 .back-link:hover {
-    color: #0f172a;
+    color: var(--text-primary);
 }
 
 /* ==========================================================================
@@ -49,10 +49,10 @@
 .answer,
 .answer-form,
 .related-card {
-    background: #ffffff;
+    background: var(--surface);
     border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-    border: 1px solid #e5e7eb;
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--border);
 }
 
 .question {
@@ -146,7 +146,7 @@
 .author-name {
     font-size: 14px;
     font-weight: 600;
-    color: #1e293b;
+    color: var(--text-primary);
 }
 
 .author-link {
@@ -187,15 +187,15 @@
     font-weight: 700;
     margin: 0 0 18px;
     padding-bottom: 16px;
-    border-bottom: 1px solid #f1f5f9;
-    color: #0f172a;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-primary);
     line-height: 1.3;
     overflow-wrap: break-word;
 }
 
 .description {
     line-height: 1.7;
-    color: #334155;
+    color: var(--text-secondary);
     font-size: 15px;
     min-width: 0;
     max-width: 100%;
@@ -203,7 +203,7 @@
 }
 
 .author {
-    color: #6b7280;
+    color: var(--text-tertiary);
     font-size: 14px;
     margin-top: 16px;
     display: flex;
@@ -217,7 +217,7 @@
     align-items: center;
     margin-top: 20px;
     padding-top: 16px;
-    border-top: 1px solid #f3f4f6;
+    border-top: 1px solid var(--border);
     flex-wrap: wrap;
     gap: 12px;
 }
@@ -233,13 +233,13 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--surface-container-low);
+    border: 1px solid var(--border);
     border-radius: 6px;
     padding: 5px 12px;
     font-size: 12.5px;
     font-weight: 500;
-    color: #475569;
+    color: var(--text-secondary);
 }
 
 .pill-btn {
@@ -248,19 +248,19 @@
 }
 
 .pill-btn:hover {
-    background: #f1f5f9;
-    color: #0f172a;
+    background: var(--surface-hover);
+    color: var(--text-primary);
 }
 
 .pill-btn-saved {
-    background: #fff7ed;
-    border-color: #fdba74;
-    color: #ea580c;
+    background: var(--primary-light);
+    border-color: var(--primary);
+    color: var(--primary);
 }
 
 .pill-btn-saved:hover {
-    background: #ffedd5;
-    color: #c2410c;
+    background: var(--primary-light);
+    color: var(--primary-hover);
 }
 
 .question-actions {
@@ -276,9 +276,9 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: #f9fafb;
-    border: 1px solid #e5e7eb;
-    color: #4b5563;
+    background: var(--surface-container-low);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
     padding: 6px 12px;
     border-radius: 6px;
     font-size: 13px;
@@ -368,13 +368,15 @@
     margin: 0 0 4px;
     font-size: 18px;
     font-weight: 600;
-    color: #1f2937;
+    color: var(--text-primary);
 }
 
 .edit-input {
     width: 100%;
     padding: 10px 14px;
-    border: 1px solid #d1d5db;
+    background-color: var(--surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
     border-radius: 8px;
     font-size: 15px;
     box-sizing: border-box;
@@ -383,13 +385,15 @@
 }
 
 .edit-input:focus {
-    border-color: #f97316;
+    border-color: var(--primary);
 }
 
 .edit-textarea {
     width: 100%;
     padding: 12px 14px;
-    border: 1px solid #d1d5db;
+    background-color: var(--surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
     border-radius: 8px;
     font-size: 14px;
     font-family: inherit;
@@ -400,7 +404,7 @@
 }
 
 .edit-textarea:focus {
-    border-color: #f97316;
+    border-color: var(--primary);
 }
 
 .edit-actions {
@@ -416,7 +420,7 @@
 .answers-section-title {
     font-size: 20px;
     font-weight: 700;
-    color: #1f2937;
+    color: var(--text-primary);
     margin: 30px 0 15px;
 }
 
@@ -1480,11 +1484,11 @@
 .confirm-modal {
     width: 100%;
     max-width: 420px;
-    background-color: #ffffff;
-    border: 1px solid #e2e8f0;
+    background-color: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 14px;
     padding: 22px;
-    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+    box-shadow: var(--shadow-xl);
     animation: toastSlideUp 0.18s ease-out;
 }
 
@@ -1512,14 +1516,14 @@
     margin: 0;
     font-size: 16.5px;
     font-weight: 700;
-    color: #0f172a;
+    color: var(--text-primary);
 }
 
 .confirm-message {
     margin: 0 0 20px;
     font-size: 14px;
     line-height: 1.55;
-    color: #475569;
+    color: var(--text-secondary);
 }
 
 .confirm-actions {
@@ -1532,9 +1536,9 @@
 .confirm-cancel-btn {
     padding: 9px 16px;
     border-radius: 8px;
-    border: 1px solid #cbd5e1;
-    background-color: #ffffff;
-    color: #334155;
+    border: 1px solid var(--border);
+    background-color: var(--surface-container-low);
+    color: var(--text-secondary);
     font-size: 13.5px;
     font-weight: 600;
     cursor: pointer;
@@ -1542,8 +1546,8 @@
 }
 
 .confirm-cancel-btn:hover:not(:disabled) {
-    background-color: #f8fafc;
-    border-color: #94a3b8;
+    background-color: var(--surface-hover);
+    border-color: var(--border-hover);
 }
 
 .confirm-danger-btn {

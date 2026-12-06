@@ -200,17 +200,33 @@
 
 /* Form Section (Right Side) */
 .auth__formSection {
+  position: relative;
   display: flex;
   flex: 1;
   align-items: center;
   justify-content: center;
-  padding: 2rem 1.5rem;
+  padding: 3.5rem 1.5rem 2rem;
   background-color: var(--background);
   background-image: radial-gradient(
     ellipse 120% 80% at 50% 0%,
     rgba(255, 237, 213, 0.45) 0%,
     transparent 55%
   );
+}
+
+:global([data-theme="dark"]) .auth__formSection {
+  background-image: radial-gradient(
+    ellipse 120% 80% at 50% 0%,
+    rgba(249, 115, 22, 0.14) 0%,
+    transparent 55%
+  );
+}
+
+.auth__themeSwitch {
+  position: absolute;
+  top: 1rem;
+  right: 1.25rem;
+  z-index: 10;
 }
 
 @media (min-width: 768px) {
@@ -227,9 +243,7 @@
   background-color: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  box-shadow:
-    var(--shadow-md),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  box-shadow: var(--shadow-md);
 }
 
 @media (min-width: 768px) {
