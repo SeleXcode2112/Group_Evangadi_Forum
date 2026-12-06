@@ -199,3 +199,86 @@ export const getStatsService = async () => {
     })),
   };
 };
+
+// ----------------------------------------------------------------------------
+// Users tab
+// ----------------------------------------------------------------------------
+
+/** Converts a users row (snake_case) into the API shape (camelCase). */
+export const mapUserRow = row => ({
+  id: row.user_id,
+  firstName: row.first_name,
+  lastName: row.last_name,
+  email: row.email,
+  username: row.username ?? null,
+  avatar: row.avatar ?? null,
+  role: row.role,
+  isSuspended: Number(row.is_suspended) === 1,
+  questionCount: Number(row.question_count ?? 0),
+  answerCount: Number(row.answer_count ?? 0),
+  createdAt: row.created_at,
+});
+
+/**
+ * Lists members with optional search (name / email / username),
+ * role filter and status filter ("active" | "suspended").
+ */
+export const listUsersService = async ({ search, role, status, page, limit }) => {
+  const pagination = parsePagination({ page, limit });
+  const where = [];
+  const params = [];
+
+  const keyword = typeof search === "string" ? search.trim() : "";
+  if (keyword) {
+    const like = `%${escapeLike(keyword)}%`;
+    where.push(
+      "(CONCAT(u.first_name, ' ', u.last_name) LIKE ? OR u.email LIKE ? OR u.username LIKE ?)",
+    );
+    params.push(like, like, like);
+  }
+  if (role && ROLES.includes(role)) {
+    where.push("u.role = ?");
+    params.push(role);
+  }
+  if (status === "active" || status === "suspended") {
+    where.push("u.is_suspended = ?");
+    params.push(status === "suspended" ? 1 : 0);
+  }
+
+  const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+
+  // LIMIT/OFFSET are validated integers, inlined because mysql2's execute()
+  // does not reliably accept placeholders there.
+  const [rows, [{ total }]] = await Promise.all([
+    safeExecute(
+      `SELECT u.user_id, u.first_name, u.last_name, u.email, u.username, u.avatar,
+              u.role, u.is_suspended, u.created_at,
+              (SELECT COUNT(*) FROM questions q WHERE q.user_id = u.user_id) AS question_count,
+              (SELECT COUNT(*) FROM answers a WHERE a.user_id = u.user_id) AS answer_count
+       FROM users u
+       ${whereSql}
+       ORDER BY u.created_at DESC, u.user_id DESC
+       LIMIT ${pagination.limit} OFFSET ${pagination.offset}`,
+      params,
+    ),
+    safeExecute(`SELECT COUNT(*) AS total FROM users u ${whereSql}`, params),
+  ]);
+
+  return {
+    data: rows.map(mapUserRow),
+    meta: buildMeta(pagination, Number(total)),
+  };
+};
+
+/** Loads the minimal user info needed for permission checks, or throws 404. */
+const findUserForUpdate = async (conn, userId) => {
+  const [rows] = await conn.execute(
+    `SELECT user_id, first_name, last_name, email, role, is_suspended
+     FROM users WHERE user_id = ? LIMIT 1 FOR UPDATE`,
+    [userId],
+  );
+  if (rows.length === 0) {
+    throw new NotFoundError("User not found.");
+  }
+  return rows[0];
+};
