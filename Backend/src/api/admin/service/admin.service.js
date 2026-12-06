@@ -282,3 +282,76 @@ const findUserForUpdate = async (conn, userId) => {
   }
   return rows[0];
 };
+
+/**
+ * Changes a member's role (super admin only — enforced by the route).
+ * @param {{ actor: {id:number, role:string}, userId: number, role: string }} input
+ */
+export const updateUserRoleService = async ({ actor, userId, role }) =>
+  withTransaction(async conn => {
+    const target = await findUserForUpdate(conn, userId);
+    const [[{ superAdminCount }]] = await conn.execute(
+      `SELECT COUNT(*) AS superAdminCount FROM users WHERE role = 'super_admin' FOR UPDATE`,
+    );
+
+    assertCanChangeRole(
+      actor,
+      { id: target.user_id, role: target.role },
+      role,
+      Number(superAdminCount),
+    );
+
+    await conn.execute("UPDATE users SET role = ? WHERE user_id = ?", [
+      role,
+      target.user_id,
+    ]);
+
+    await writeAuditLog(conn, {
+      actorId: actor.id,
+      action: "user.role_changed",
+      targetType: "user",
+      targetId: target.user_id,
+      details: {
+        name: `${target.first_name} ${target.last_name}`,
+        from: target.role,
+        to: role,
+      },
+    });
+
+    return mapUserRow({ ...target, role });
+  });
+
+/**
+ * Suspends or reactivates a member.
+ * @param {{ actor: {id:number, role:string}, userId: number, suspended: boolean, reason?: string }} input
+ */
+export const updateUserStatusService = async ({ actor, userId, suspended, reason }) =>
+  withTransaction(async conn => {
+    const target = await findUserForUpdate(conn, userId);
+
+    assertCanChangeStatus(actor, { id: target.user_id, role: target.role });
+
+    if ((Number(target.is_suspended) === 1) === suspended) {
+      throw new BadRequestError(
+        suspended ? "This member is already suspended." : "This member is already active.",
+      );
+    }
+
+    await conn.execute("UPDATE users SET is_suspended = ? WHERE user_id = ?", [
+      suspended ? 1 : 0,
+      target.user_id,
+    ]);
+
+    await writeAuditLog(conn, {
+      actorId: actor.id,
+      action: suspended ? "user.suspended" : "user.unsuspended",
+      targetType: "user",
+      targetId: target.user_id,
+      details: {
+        name: `${target.first_name} ${target.last_name}`,
+        ...(reason ? { reason } : {}),
+      },
+    });
+
+    return mapUserRow({ ...target, is_suspended: suspended ? 1 : 0 });
+  });
