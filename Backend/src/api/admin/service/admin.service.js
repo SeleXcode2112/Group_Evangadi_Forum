@@ -355,3 +355,81 @@ export const updateUserStatusService = async ({ actor, userId, suspended, reason
 
     return mapUserRow({ ...target, is_suspended: suspended ? 1 : 0 });
   });
+
+// ----------------------------------------------------------------------------
+// Content tab: questions
+// ----------------------------------------------------------------------------
+
+/** Lists questions (newest first) with author and answer count. */
+export const listAdminQuestionsService = async ({ search, page, limit }) => {
+  const pagination = parsePagination({ page, limit });
+  const keyword = typeof search === "string" ? search.trim() : "";
+  const like = `%${escapeLike(keyword)}%`;
+  const whereSql = keyword
+    ? "WHERE (q.title LIKE ? OR q.content LIKE ? OR CONCAT(u.first_name, ' ', u.last_name) LIKE ?)"
+    : "";
+  const params = keyword ? [like, like, like] : [];
+
+  const [rows, [{ total }]] = await Promise.all([
+    safeExecute(
+      `SELECT q.question_id, q.question_hash, q.title, q.created_at,
+              u.user_id, u.first_name, u.last_name,
+              (SELECT COUNT(*) FROM answers a WHERE a.question_id = q.question_id) AS answer_count
+       FROM questions q
+       JOIN users u ON u.user_id = q.user_id
+       ${whereSql}
+       ORDER BY q.created_at DESC, q.question_id DESC
+       LIMIT ${pagination.limit} OFFSET ${pagination.offset}`,
+      params,
+    ),
+    safeExecute(
+      `SELECT COUNT(*) AS total FROM questions q JOIN users u ON u.user_id = q.user_id ${whereSql}`,
+      params,
+    ),
+  ]);
+
+  return {
+    data: rows.map(r => ({
+      id: r.question_id,
+      questionHash: r.question_hash,
+      title: r.title,
+      answerCount: Number(r.answer_count),
+      createdAt: r.created_at,
+      author: { id: r.user_id, firstName: r.first_name, lastName: r.last_name },
+    })),
+    meta: buildMeta(pagination, Number(total)),
+  };
+};
+
+/** Removes any question (answers, vectors, likes cascade in the database). */
+export const deleteAdminQuestionService = async ({ actor, questionId, reason }) =>
+  withTransaction(async conn => {
+    const [rows] = await conn.execute(
+      `SELECT q.question_id, q.title, q.user_id, u.first_name, u.last_name
+       FROM questions q JOIN users u ON u.user_id = q.user_id
+       WHERE q.question_id = ? LIMIT 1 FOR UPDATE`,
+      [questionId],
+    );
+    if (rows.length === 0) {
+      throw new NotFoundError("Question not found.");
+    }
+    const question = rows[0];
+
+    await conn.execute("DELETE FROM questions WHERE question_id = ?", [
+      question.question_id,
+    ]);
+
+    await writeAuditLog(conn, {
+      actorId: actor.id,
+      action: "question.deleted",
+      targetType: "question",
+      targetId: question.question_id,
+      details: {
+        title: question.title,
+        author: `${question.first_name} ${question.last_name}`,
+        ...(reason ? { reason } : {}),
+      },
+    });
+
+    return { deleted: true, id: question.question_id };
+  });
