@@ -519,3 +519,56 @@ export const deleteAdminAnswerService = async ({ actor, answerId, reason }) =>
 
     return { deleted: true, id: answer.answer_id };
   });
+
+// ----------------------------------------------------------------------------
+// Audit Log tab
+// ----------------------------------------------------------------------------
+
+/** mysql2 may return JSON columns as objects or strings depending on version. */
+export const parseDetails = value => {
+  if (value === null || value === undefined) return {};
+  if (typeof value === "object") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return {};
+  }
+};
+
+/** Lists staff actions, newest first, with the name of who did it. */
+export const listAuditLogService = async ({ page, limit }) => {
+  const pagination = parsePagination({ page, limit });
+
+  const [rows, [{ total }]] = await Promise.all([
+    safeExecute(
+      `SELECT l.log_id, l.action, l.target_type, l.target_id, l.details, l.created_at,
+              u.user_id AS actor_id, u.first_name, u.last_name, u.role AS actor_role
+       FROM admin_audit_log l
+       LEFT JOIN users u ON u.user_id = l.actor_id
+       ORDER BY l.created_at DESC, l.log_id DESC
+       LIMIT ${pagination.limit} OFFSET ${pagination.offset}`,
+      [],
+    ),
+    safeExecute("SELECT COUNT(*) AS total FROM admin_audit_log", []),
+  ]);
+
+  return {
+    data: rows.map(r => ({
+      id: Number(r.log_id),
+      action: r.action,
+      targetType: r.target_type,
+      targetId: r.target_id,
+      details: parseDetails(r.details),
+      createdAt: r.created_at,
+      actor: r.actor_id
+        ? {
+            id: r.actor_id,
+            firstName: r.first_name,
+            lastName: r.last_name,
+            role: r.actor_role,
+          }
+        : null,
+    })),
+    meta: buildMeta(pagination, Number(total)),
+  };
+};
