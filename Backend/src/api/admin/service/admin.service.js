@@ -49,7 +49,7 @@ export const parsePagination = ({ page, limit } = {}) => {
 };
 
 /** Escapes %, _ and \ so user input is matched literally inside LIKE. */
-export const escapeLike = value => String(value).replace(/[\%_]/g, "\$&");
+export const escapeLike = value => String(value).replace(/[\\%_]/g, "\\$&");
 
 /** Builds the { page, limit, total, totalPages } block used in list responses. */
 export const buildMeta = ({ page, limit }, total) => ({
