@@ -30,7 +30,7 @@ import {
  */
 export const getProfileService = async (userId) => {
   const sql =
-    "SELECT user_id, first_name, last_name, email, bio, avatar FROM users WHERE user_id = ? LIMIT 1";
+    "SELECT user_id, first_name, last_name, email, bio, avatar, role FROM users WHERE user_id = ? LIMIT 1";
   const rows = await safeExecute(sql, [userId]);
   if (rows.length === 0) throw new NotFoundError("User not found.");
   const u = rows[0];
@@ -41,6 +41,7 @@ export const getProfileService = async (userId) => {
     email: u.email,
     bio: u.bio || "",
     avatar: u.avatar || null,
+    role: u.role || "user",
   };
 };
 
