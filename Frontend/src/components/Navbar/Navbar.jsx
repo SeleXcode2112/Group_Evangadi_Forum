@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Search, LogOut, Sparkles } from "lucide-react";
 import styles from "./Navbar.module.css";
 import ProfileModal from "../ProfileModal/ProfileModal.jsx";
+import ThemeToggle from "../ThemeToggle/ThemeToggle.jsx";
 // ===== START by RG: notifications =====
 import NotificationBell from "../NotificationBell/NotificationBell.jsx";
 // ===== END by RG: notifications =====
@@ -141,6 +142,7 @@ export default function Navbar({
             </form>
 
             <div className={styles.navbar__actions}>
+                <ThemeToggle variant="icon" />
                 {/* ===== START by RG: notifications ===== */}
                 {user && <NotificationBell />}
                 {/* ===== END by RG: notifications ===== */}

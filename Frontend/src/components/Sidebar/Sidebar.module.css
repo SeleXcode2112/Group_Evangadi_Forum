@@ -150,6 +150,13 @@
   align-self: flex-start;
   display: block;
   flex-shrink: 0;
+  border-radius: var(--radius-sm);
+}
+
+:global([data-theme="dark"]) .sidebar__logoImg {
+  background-color: rgba(255, 255, 255, 0.94);
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius-md);
 }
 
 .sidebar__tagline {

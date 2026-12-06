@@ -18,6 +18,7 @@ import {
   EyeOff,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import ThemeToggle from '../../components/ThemeToggle/ThemeToggle';
 import { validatePasswordStrength } from '../../utils/passwordValidator';
 import evangadiForumLogo from '../../assets/Logo.png';
 import styles from './Auth.module.css';
@@ -265,6 +266,9 @@ export default function Auth() {
 
       {/* Right: Auth Forms */}
       <section className={styles.auth__formSection}>
+        <div className={styles.auth__themeSwitch}>
+          <ThemeToggle variant='pill' />
+        </div>
         <div className={styles.auth__formContainer}>
           <AnimatePresence mode='wait'>
             {authMode === 'forgot' ? (

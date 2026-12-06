@@ -18,8 +18,8 @@
 }
 
 .bell__icon {
-    color: #334155;
-    /* normal: dark slate outline */
+    color: var(--text-secondary);
+    /* normal: slate outline */
     fill: none;
     /* empty inside */
     transition: color 0.2s ease;
@@ -27,18 +27,18 @@
 
 .bell__button:hover,
 .bell__button--open {
-    background-color: #fde7d3;
+    background-color: var(--primary-light);
     /* hover: soft peach circle */
 }
 
 .bell__button:hover .bell__icon,
 .bell__button--open .bell__icon {
-    color: #f97316;
+    color: var(--primary);
     /* hover: orange outline */
 }
 
 .bell__button:focus-visible {
-    outline: 2px solid #f97316;
+    outline: 2px solid var(--primary);
     outline-offset: 2px;
 }
 

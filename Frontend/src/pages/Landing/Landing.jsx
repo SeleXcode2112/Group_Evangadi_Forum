@@ -18,6 +18,7 @@ import {
   Database,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import ThemeToggle from '../../components/ThemeToggle/ThemeToggle';
 import evangadiForumLogo from '../../assets/Logo.png';
 import styles from './Landing.module.css';
 
@@ -85,6 +86,7 @@ export default function Landing() {
           </nav>
 
           <div className={styles.landing__headerActions}>
+            <ThemeToggle variant='pill' />
             {isAuthenticated ? (
               <button
                 type='button'
