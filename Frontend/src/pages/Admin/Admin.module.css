@@ -117,6 +117,8 @@
   gap: var(--spacing-xs);
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
 }
 
 .tab {
@@ -190,8 +192,20 @@
 /* ---------- Stat tiles ---------- */
 .statGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--spacing-md);
+}
+
+@media (max-width: 1100px) {
+  .statGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .statGrid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .stat {
@@ -264,7 +278,7 @@
 .chartSvg {
   display: block;
   width: 100%;
-  height: auto;
+  height: 240px;
   overflow: visible;
 }
 

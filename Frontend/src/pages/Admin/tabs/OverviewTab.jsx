@@ -1,7 +1,7 @@
 /**
  * Overview tab: headline numbers + 14-day questions/answers activity chart.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FileText,
   HelpCircle,
@@ -44,11 +44,27 @@ function StatTile({ icon, label, value, hint }) {
   );
 }
 
+/** Tracks an element's rendered width so the chart draws at real pixel size. */
+function useElementWidth(ref, fallback = 720) {
+  const [width, setWidth] = useState(fallback);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      setWidth(Math.max(320, Math.round(entry.contentRect.width)));
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
+
 /** Grouped bar chart drawn with plain SVG (no chart library needed). */
 function ActivityChart({ data }) {
   const [hovered, setHovered] = useState(null);
+  const containerRef = useRef(null);
 
-  const width = 720;
+  const width = useElementWidth(containerRef);
   const height = 240;
   const pad = { top: 12, right: 8, bottom: 28, left: 32 };
   const plotW = width - pad.left - pad.right;
@@ -64,7 +80,7 @@ function ActivityChart({ data }) {
   const ticks = [0, 1, 2, 3, 4].map((i) => i * step);
 
   const slot = plotW / data.length;
-  const barW = Math.max(4, Math.min(14, (slot - 10) / 2));
+  const barW = Math.max(4, Math.min(18, (slot - 16) / 2));
   const gap = 2;
   const y = (value) => pad.top + plotH - (value / yMax) * plotH;
 
@@ -81,7 +97,7 @@ function ActivityChart({ data }) {
   const hoveredPoint = hovered === null ? null : data[hovered];
 
   return (
-    <div className={styles.chart}>
+    <div className={styles.chart} ref={containerRef}>
       <svg
         className={styles.chartSvg}
         viewBox={`0 0 ${width} ${height}`}
@@ -126,7 +142,7 @@ function ActivityChart({ data }) {
               />
               <path d={barPath(x1, d.questions)} fill={SERIES[0].color} pointerEvents="none" />
               <path d={barPath(x2, d.answers)} fill={SERIES[1].color} pointerEvents="none" />
-              {(i % 2 === 1 || data.length <= 7) && (
+              {(i % 2 === 1 || width > 900) && (
                 <text
                   className={styles.chartAxisText}
                   x={center}
