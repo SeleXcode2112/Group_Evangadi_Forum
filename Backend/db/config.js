@@ -97,6 +97,40 @@ export const runSchemaMigrations = async () => {
         INDEX idx_question_views_question_id (question_id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
     );
+
+    // 6. Ensure admin role + suspension columns exist on users table
+    const [roleCols] = await db.execute(`SHOW COLUMNS FROM users LIKE 'role'`);
+    if (!roleCols || roleCols.length === 0) {
+      await db.execute(
+        `ALTER TABLE users ADD COLUMN role ENUM('user', 'moderator', 'super_admin') NOT NULL DEFAULT 'user' AFTER reputation`
+      );
+      console.log('Added role column to users table.');
+    }
+
+    const [suspendCols] = await db.execute(
+      `SHOW COLUMNS FROM users LIKE 'is_suspended'`
+    );
+    if (!suspendCols || suspendCols.length === 0) {
+      await db.execute(
+        `ALTER TABLE users ADD COLUMN is_suspended BOOLEAN NOT NULL DEFAULT FALSE AFTER role`
+      );
+      console.log('Added is_suspended column to users table.');
+    }
+
+    // 7. Ensure `admin_audit_log` table exists for traceable staff actions
+    await db.execute(
+      `CREATE TABLE IF NOT EXISTS admin_audit_log (
+        log_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        actor_id INT NULL,
+        action VARCHAR(50) NOT NULL,
+        target_type VARCHAR(20) NOT NULL,
+        target_id INT NOT NULL,
+        details JSON NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (actor_id) REFERENCES users(user_id) ON DELETE SET NULL,
+        INDEX idx_admin_audit_log_created_at (created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+    );
   } catch (err) {
     console.error('Schema migration check error:', err.message);
   }
