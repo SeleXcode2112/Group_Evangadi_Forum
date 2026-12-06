@@ -58,6 +58,17 @@ apiClient.interceptors.response.use(
       // Redirect to login page
       window.location.href = "/auth";
     }
+
+    // A suspended account gets 403 on every request: end the session too.
+    const isSuspended =
+      error.response?.status === 403 &&
+      /suspended/i.test(error.response?.data?.msg || "");
+
+    if (isSuspended && !isAuthEndpoint) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      window.location.href = "/auth";
+    }
     return Promise.reject(error);
   },
 );
