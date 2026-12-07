@@ -2,13 +2,30 @@ import dotenv from 'dotenv';
 dotenv.config();
 import mysql from 'mysql2/promise';
 
+const dbHost = process.env.DB_HOST || "localhost";
+const isLocalDbHost =
+  dbHost === "localhost" || dbHost === "127.0.0.1" || dbHost === "::1";
+const useSsl = process.env.DB_SSL === "true";
+const allowPublicKeyRetrieval =
+  process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL !== undefined
+    ? process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === "true"
+    : isLocalDbHost && !useSsl;
+
 // Database connection pool
 export const db = mysql.createPool({
-  host: process.env.DB_HOST || "localhost",
+  host: dbHost,
   port: process.env.DB_PORT ? Number(process.env.DB_PORT) : 3306,
   user: process.env.DB_USER || "forumAdmin",
   password: process.env.DB_PASSWORD || process.env.DB_PASS || "",
   database: process.env.DB_NAME || "forum",
+  allowPublicKeyRetrieval,
+  ...(useSsl
+    ? {
+        ssl: {
+          rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== "false",
+        },
+      }
+    : {}),
 });
 
 const ensureParams = params => {
