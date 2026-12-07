@@ -6,6 +6,7 @@
 
 
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
+const EMAIL_LOGO = process.env.EMAIL_LOGO_URL || "";
 
 /**
  *
@@ -115,8 +116,9 @@ export const sendResetPasswordEmail = async ({ to, resetToken }) => {
       console.log(
         "⚠️  NOTE: Real email was not delivered because EMAIL_USER and EMAIL_PASS are not configured in Backend/.env.",
       );
+      console.log(`🔗 Password Reset Link: ${resetLink}`);
       console.log(
-        "👉 You can copy/click the Reset Link printed above to test and complete the reset!\n",
+        "👉 You can copy/click the Reset Link above to test and complete the reset!\n",
       );
       return { resetLink };
     }
