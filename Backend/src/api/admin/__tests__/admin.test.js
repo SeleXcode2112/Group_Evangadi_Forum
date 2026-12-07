@@ -82,6 +82,21 @@ describe('small helpers', () => {
     assert.ok(long.endsWith('…'));
   });
 
+  test('toExcerpt strips rich-text HTML and Markdown formatting', () => {
+    assert.equal(
+      toExcerpt('<p><strong>HTML</strong> stands for <strong>HyperText</strong>.</p>'),
+      'HTML stands for HyperText.',
+    );
+    assert.equal(
+      toExcerpt('<p>Line one</p><p>Line&nbsp;two &amp; <code>&lt;div&gt;</code></p>'),
+      'Line one Line two & <div>',
+    );
+    assert.equal(
+      toExcerpt('## Heading\n**Bold** and *italic* with [docs](https://example.com) and `code`'),
+      'Heading Bold and italic with docs and code',
+    );
+  });
+
   test('parseDetails accepts objects, JSON strings and junk', () => {
     assert.deepEqual(parseDetails({ a: 1 }), { a: 1 });
     assert.deepEqual(parseDetails('{"a":1}'), { a: 1 });

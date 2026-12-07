@@ -42,7 +42,8 @@ const INLINE_SECTION_REGEX =
   /^(what\s+i(?:'|’|\s+a)?m\s+trying\s+to\s+do|expected(?:\s+(?:behaviou?r|result|output))?|actual(?:\s+(?:behaviou?r|result|output))?|current(?:\s+(?:behaviou?r|result|output))?|code(?:\s+snippet)?|relevant\s+code|my\s+code|environment|env|tech\s+stack|system\s+environment|steps\s+to\s+reproduce|reproduction\s+steps|error(?:\s+(?:message|output))?)\s*:\s*(.*)$/i;
 
 const HTML_BLOCK_OR_BREAK_REGEX =
-  /<\/(?:p|h[1-6]|ul|ol|li|pre|blockquote|div|table)\s*>|<(?:p|h[1-6]|ul|ol|pre|blockquote|div|hr|table)(?:\s[^>]*)?>|<br\s*\/?>/i;
+  // /<\/(?:p|h[1-6]|ul|ol|li|pre|blockquote|div|table)\s*>|<(?:p|h[1-6]|ul|ol|pre|blockquote|div|hr|table)(?:\s[^>]*)?>|<br\s*\/?>/i;
+   /<\/?(?:p|h[1-6]|ul|ol|li|pre|blockquote|div|table|br|strong|b|em|i|u|s|del|code|a|hr)(?:\s[^>]*)?\s*\/?>/i;
 
 const ENCODED_HTML_DOC_REGEX =
   /^\s*&lt;(?:p|h[1-6]|ul|ol|pre|blockquote|div)\b[\s\S]*&lt;\/(?:p|h[1-6]|ul|ol|pre|blockquote|div)&gt;\s*$/i;

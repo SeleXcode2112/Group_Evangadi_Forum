@@ -440,9 +440,58 @@ export const deleteAdminQuestionService = async ({ actor, questionId, reason }) 
 
 export const ANSWER_EXCERPT_LENGTH = 160;
 
-/** Shortens answer text for the table view. */
+const HTML_ENTITY_MAP = {
+  nbsp: " ",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  "#39": "'",
+};
+
+const ENCODED_HTML_DOC_REGEX =
+  /^\s*&lt;(?:p|h[1-6]|ul|ol|pre|blockquote|div)\b[\s\S]*&lt;\/(?:p|h[1-6]|ul|ol|pre|blockquote|div)&gt;\s*$/i;
+
+const decodeHtmlEntities = (value) =>
+  value.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (match, entity) => {
+    const lower = entity.toLowerCase();
+    if (lower in HTML_ENTITY_MAP) return HTML_ENTITY_MAP[lower];
+    if (lower.startsWith("#x") || lower.startsWith("#")) {
+      const code = lower.startsWith("#x")
+        ? Number.parseInt(lower.slice(2), 16)
+        : Number.parseInt(lower.slice(1), 10);
+      if (Number.isFinite(code) && code >= 0 && code <= 0x10ffff) {
+        return String.fromCodePoint(code);
+      }
+    }
+    return match;
+  });
+
+/** Converts HTML or Markdown answer content into a plain-text excerpt for the table view. */
 export const toExcerpt = (text, max = ANSWER_EXCERPT_LENGTH) => {
-  const clean = String(text ?? "").replace(/\s+/g, " ").trim();
+  let source = String(text ?? "");
+  if (ENCODED_HTML_DOC_REGEX.test(source)) {
+    source = decodeHtmlEntities(source);
+  }
+
+  const withoutHtml = source
+    // Preserve word boundaries across block and break tags before stripping remaining inline tags.
+    .replace(/<\/?(?:p|div|br|hr|li|ul|ol|h[1-6]|blockquote|pre|tr|td|th)\b[^>]*>/gi, " ")
+    .replace(/<[^>]+>/g, "");
+
+  const plainText = decodeHtmlEntities(withoutHtml)
+    .replace(/```[a-z0-9_-]*\s*\n?([\s\S]*?)```/gi, " $1 ")
+    .replace(/`([^`\n]+)`/g, "$1")
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^\s{0,3}(?:#{1,6}|>|[-*+•]|\d+[.)])\s+/gm, "")
+    .replace(/\*\*([^*\n]+)\*\*/g, "$1")
+    .replace(/__([^_\n]+)__/g, "$1")
+    .replace(/(^|[^*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?!\*)/g, "$1$2")
+    .replace(/~~([^~\n]+)~~/g, "$1");
+
+  const clean = plainText.replace(/\s+/g, " ").trim();
   return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
 };
 
