@@ -16,6 +16,7 @@ import jwt from 'jsonwebtoken';
 import { safeExecute } from '../../../../db/config.js';
 import {
   BadRequestError,
+  ForbiddenError,
   NotFoundError,
   UnauthenticatedError,
 } from '../../../utils/errors/index.js';
@@ -103,7 +104,7 @@ export const loginService = async ({ email, password }) => {
   const normalizedEmail = normalizeEmail(email);
 
   const sql =
-    'SELECT user_id, first_name, last_name, email, password_hash FROM users WHERE email = ? LIMIT 1';
+    'SELECT user_id, first_name, last_name, email, password_hash, role, is_suspended FROM users WHERE email = ? LIMIT 1';
   const rows = await safeExecute(sql, [normalizedEmail]);
 
   if (rows.length === 0) {
@@ -115,6 +116,14 @@ export const loginService = async ({ email, password }) => {
   const isMatch = await bcrypt.compare(password, user.password_hash);
   if (!isMatch) {
     throw new UnauthenticatedError('Invalid email or password');
+  }
+
+  // Checked only after the password matches, so suspension status is never
+  // revealed to someone who does not know the password.
+  if (Number(user.is_suspended) === 1) {
+    throw new ForbiddenError(
+      'Your account has been suspended. Please contact the forum staff.'
+    );
   }
 
   const payload = {
@@ -131,6 +140,7 @@ export const loginService = async ({ email, password }) => {
       firstName: user.first_name,
       lastName: user.last_name,
       email: user.email,
+      role: user.role || 'user',
     },
     token,
   };

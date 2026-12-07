@@ -4,6 +4,7 @@ import questionRoutes from "./question/routes/question.routes.js";
 import answerRoute from "./answer/routes/answer.routes.js";
 import ragRoutes from "./Rag/routes/Rag.routes.js";
 import userRoutes from "./user/routes/user.routes.js";
+import adminRoutes from "./admin/routes/admin.routes.js";
 
 import notificationRoutes from "./notification/routes/notification.routes.js";
 
@@ -23,6 +24,9 @@ mainRouter.use("/answers", answerRoute);
 
 // Knowledge Base (RAG) routes
 mainRouter.use("/rag", ragRoutes);
+
+// Admin dashboard routes (moderator / super admin only)
+mainRouter.use("/admin", adminRoutes);
 
 
 

@@ -18,12 +18,15 @@ CREATE TABLE `users` (
     `bio` VARCHAR(300) NULL,
     `password_hash` VARCHAR(255) NOT NULL,
     `reputation` INT DEFAULT 0,
+    `role` ENUM('user', 'moderator', 'super_admin') NOT NULL DEFAULT 'user', -- Admin dashboard access level
+    `is_suspended` BOOLEAN NOT NULL DEFAULT FALSE, -- Suspended users cannot log in or call the API
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CHECK (`email` = LOWER(`email`)),
     
     INDEX `idx_users_email` (`email`),
-    INDEX `idx_users_username` (`username`)
+    INDEX `idx_users_username` (`username`),
+    INDEX `idx_users_role` (`role`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------------------------------
@@ -200,6 +203,24 @@ CREATE TABLE `document_chunk_vectors` (
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (`chunk_id`) REFERENCES `document_chunks`(`chunk_id`) ON DELETE CASCADE,
     UNIQUE KEY `uniq_chunk_vectors_chunk_id` (`chunk_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------------
+-- Admin Audit Log
+-- Records every action taken from the admin dashboard (role changes,
+-- suspensions, content removal) so staff actions are always traceable.
+-- -----------------------------------------------------------------------------
+DROP TABLE IF EXISTS `admin_audit_log`;
+CREATE TABLE `admin_audit_log` (
+    `log_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `actor_id` INT NULL,                -- Staff member who performed the action
+    `action` VARCHAR(50) NOT NULL,      -- e.g. 'user.role_changed', 'question.deleted'
+    `target_type` VARCHAR(20) NOT NULL, -- 'user', 'question', 'answer'
+    `target_id` INT NOT NULL,
+    `details` JSON NULL,                -- Extra context (old/new role, reason, title...)
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (`actor_id`) REFERENCES `users`(`user_id`) ON DELETE SET NULL,
+    INDEX `idx_admin_audit_log_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

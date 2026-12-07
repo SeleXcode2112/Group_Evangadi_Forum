@@ -1,4 +1,4 @@
-import { test, describe, before, after } from 'node:test';
+import { test, describe, before, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import jwt from 'jsonwebtoken';
@@ -16,6 +16,7 @@ const {
 const { default: questionRoutes } = await import(
   '../routes/question.routes.js'
 );
+const { db } = await import('../../../../db/config.js');
 const { errorHandler } = await import('../../../middleware/error-handler.js');
 
 describe('parseListQuestionsQuery', () => {
@@ -161,6 +162,10 @@ describe('GET /api/questions (auth + validation)', () => {
   );
 
   before(async () => {
+    // authenticateUser loads role/suspension from the DB; stub that lookup
+    // so these tests stay database-free.
+    mock.method(db, 'execute', async () => [[{ role: 'user', is_suspended: 0 }]]);
+
     const app = express();
     app.use('/api/questions', questionRoutes);
     app.use(errorHandler);
@@ -170,7 +175,10 @@ describe('GET /api/questions (auth + validation)', () => {
     baseUrl = `http://127.0.0.1:${server.address().port}/api/questions`;
   });
 
-  after(() => server.close());
+  after(() => {
+    mock.restoreAll();
+    server.close();
+  });
 
   test('returns 401 without a token', async () => {
     const res = await fetch(baseUrl);

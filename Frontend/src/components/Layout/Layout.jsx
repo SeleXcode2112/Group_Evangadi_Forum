@@ -28,6 +28,7 @@ export default function Layout() {
     if (path.startsWith('/question')) return 'Discussion';
     if (path.startsWith('/members/')) return 'Member profile';
     if (path === '/rag-documents') return 'Knowledge base';
+    if (path === '/admin') return 'Admin';
     return 'Forum';
   };
 
@@ -49,6 +50,8 @@ export default function Layout() {
       return 'Cohort contributions, accepted solutions, active topics, and recent discussions.';
     if (path === '/rag-documents')
       return 'Private PDF library: reader, semantic search, and AI answers with citations per document.';
+    if (path === '/admin')
+      return 'Community health, member management and content moderation.';
     return '';
   };
 
