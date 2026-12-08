@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { Search, LogOut, Sparkles } from "lucide-react";
+import { Search, LogOut, Sparkles, Menu } from "lucide-react";
 import styles from "./Navbar.module.css";
 import ProfileModal from "../ProfileModal/ProfileModal.jsx";
 import ThemeToggle from "../ThemeToggle/ThemeToggle.jsx";
@@ -18,6 +18,7 @@ export default function Navbar({
     user,
     onLogout,
     onUserUpdate,
+    onOpenMobileMenu,
 }) {
     const navigate = useNavigate();
     const location = useLocation();
@@ -103,11 +104,24 @@ export default function Navbar({
 
     return (
         <header className={styles.navbar}>
-            <div className={styles.navbar__titleBlock}>
-                <h2 className={styles.navbar__pageTitle}>{title}</h2>
-                {subtitle ? (
-                    <p className={styles.navbar__pageSubtitle}>{subtitle}</p>
-                ) : null}
+            <div className={styles.navbar__left}>
+                {onOpenMobileMenu && (
+                    <button
+                        type="button"
+                        onClick={onOpenMobileMenu}
+                        className={styles.navbar__menuButton}
+                        aria-label="Open navigation menu"
+                        title="Open menu"
+                    >
+                        <Menu size={20} />
+                    </button>
+                )}
+                <div className={styles.navbar__titleBlock}>
+                    <h2 className={styles.navbar__pageTitle}>{title}</h2>
+                    {subtitle ? (
+                        <p className={styles.navbar__pageSubtitle}>{subtitle}</p>
+                    ) : null}
+                </div>
             </div>
 
             <form
@@ -123,7 +137,11 @@ export default function Navbar({
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Search questions by keyword…"
-                    className={styles["navbar__search-input"]}
+                    className={`${styles["navbar__search-input"]} ${
+                        searchTerm.length >= 3
+                            ? styles["navbar__search-input--withAction"]
+                            : ""
+                    }`}
                     aria-label="Search questions by keyword"
                 />
                 {searchTerm.length >= 3 && (

@@ -4,12 +4,15 @@
 
 .layout {
     min-height: 100vh;
+    width: 100%;
+    overflow-x: clip;
     background-color: var(--background);
 }
 
 .layout__content {
     margin-left: var(--app-sidebar-width, 15rem);
     min-height: 100vh;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     transition: margin-left 0.25s ease;
@@ -100,7 +103,42 @@
 
 .layout__footer-nav {
     display: flex;
-    gap: var(--spacing-lg);
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--spacing-md) var(--spacing-lg);
+}
+
+/* Tablet & Mobile: sidebar becomes an overlay drawer */
+@media (max-width: 768px) {
+    .layout__content,
+    .layout__content--collapsed {
+        margin-left: 0;
+    }
+
+    .layout__main {
+        padding: var(--spacing-md) var(--spacing-md) var(--spacing-xl);
+    }
+
+    .layout__footer {
+        padding-top: var(--spacing-lg);
+        padding-bottom: var(--spacing-lg);
+    }
+
+    .layout__footer-content {
+        padding-left: var(--spacing-md);
+        padding-right: var(--spacing-md);
+    }
+}
+
+@media (max-width: 480px) {
+    .layout__main {
+        padding: var(--spacing-sm) var(--spacing-sm) var(--spacing-lg);
+    }
+
+    .layout__footer-content {
+        padding-left: var(--spacing-sm);
+        padding-right: var(--spacing-sm);
+    }
 }
 
 .layout__footer-link {

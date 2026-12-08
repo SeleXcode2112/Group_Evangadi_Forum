@@ -13,6 +13,8 @@ export default function Layout() {
   const location = useLocation();
   const { user, logout, updateUser } = useAuth();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [mobileSidebarPath, setMobileSidebarPath] = useState(null);
+  const isMobileSidebarOpen = mobileSidebarPath === location.pathname;
 
   // Toggle between full sidebar and icon-only rail
   const toggleSidebar = () => setIsSidebarCollapsed((prev) => !prev);
@@ -60,6 +62,8 @@ export default function Layout() {
       <Sidebar
         isSidebarCollapsed={isSidebarCollapsed}
         onToggleSidebar={toggleSidebar}
+        isMobileOpen={isMobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarPath(null)}
       />
       <div
         className={`${styles.layout__content} ${
@@ -72,6 +76,7 @@ export default function Layout() {
           user={user}
           onLogout={logout}
           onUserUpdate={updateUser}
+          onOpenMobileMenu={() => setMobileSidebarPath(location.pathname)}
         />
         <main className={styles.layout__main}>
           <div className={styles.layout__mainInner}>

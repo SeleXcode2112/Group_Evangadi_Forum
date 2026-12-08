@@ -4,6 +4,8 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  width: 100%;
+  min-width: 0;
 }
 
 .heroCard {
@@ -12,6 +14,7 @@
   border-radius: 12px;
   padding: 24px;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
 }
 
 .eyebrow {
@@ -31,9 +34,14 @@
   flex-wrap: wrap;
 }
 
+.heroTop > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
 .heroTitle {
   margin: 0 0 6px;
-  font-size: 24px;
+  font-size: clamp(1.25rem, 2.5vw, 1.5rem);
   font-weight: 700;
   color: var(--text-primary, #0f172a);
 }
@@ -42,11 +50,13 @@
   margin: 0;
   font-size: 14px;
   color: var(--text-secondary, #475569);
+  line-height: 1.5;
 }
 
 .browseBtn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 9px 16px;
   border-radius: 8px;
@@ -55,6 +65,8 @@
   font-size: 13.5px;
   font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color 0.15s ease;
 }
 
@@ -81,6 +93,7 @@
 
 .searchInput {
   width: 100%;
+  box-sizing: border-box;
   padding: 9px 12px 9px 36px;
   font-size: 13.5px;
   border: 1px solid var(--border, #cbd5e1);
@@ -147,6 +160,8 @@
   font-size: 16px;
   font-weight: 600;
   color: var(--text-primary, #0f172a);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .solvedBadge {
@@ -166,6 +181,8 @@
   font-size: 13.5px;
   color: var(--text-secondary, #475569);
   line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .itemMeta {
@@ -279,4 +296,89 @@
 .authorBtn:hover {
   color: var(--primary, #f97316);
   text-decoration: underline;
+}
+
+/* Tablet */
+@media (max-width: 768px) {
+  .page {
+    gap: 16px;
+  }
+
+  .heroCard {
+    padding: 18px;
+  }
+
+  .listCard {
+    padding: 16px;
+  }
+
+  .searchWrap {
+    max-width: 100%;
+    margin-top: 14px;
+  }
+}
+
+/* Small tablets & large phones */
+@media (max-width: 600px) {
+  .itemCard {
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .removeBtn {
+    align-self: flex-end;
+  }
+}
+
+/* Mobile phones */
+@media (max-width: 480px) {
+  .page {
+    gap: 12px;
+  }
+
+  .heroCard,
+  .listCard {
+    padding: 14px;
+    border-radius: 10px;
+  }
+
+  .heroTop {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .heroTop > div {
+    flex: 0 0 auto;
+  }
+
+  .browseBtn {
+    width: 100%;
+  }
+
+  .itemTitle {
+    font-size: 15px;
+  }
+
+  .itemSnippet {
+    font-size: 13px;
+  }
+
+  .itemMeta {
+    gap: 8px 12px;
+    font-size: 11.5px;
+  }
+
+  .emptyState {
+    padding: 28px 14px;
+  }
+
+  .emptyAction {
+    width: 100%;
+    max-width: 240px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
 }

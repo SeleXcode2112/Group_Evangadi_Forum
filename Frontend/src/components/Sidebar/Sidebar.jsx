@@ -35,11 +35,23 @@ const ADMIN_NAV_ITEM = { icon: ShieldCheck, label: "Admin", path: "/admin" };
 export default function Sidebar({
     isSidebarCollapsed = false,
     onToggleSidebar,
+    isMobileOpen = false,
+    onCloseMobile,
 }) {
     const navigate = useNavigate();
     const { user, logout, updateUser } = useAuth();
     const [profileOpen, setProfileOpen] = useState(false);
     const [deleteAccountError, setDeleteAccountError] = useState("");
+
+    // Close mobile drawer on Escape key
+    useEffect(() => {
+        if (!isMobileOpen || !onCloseMobile) return;
+        const handleKeyDown = (e) => {
+            if (e.key === "Escape") onCloseMobile();
+        };
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [isMobileOpen, onCloseMobile]);
 
     // Auto-dismiss sidebar deletion error toast after 5 seconds
     useEffect(() => {
@@ -53,16 +65,30 @@ export default function Sidebar({
     }, [deleteAccountError]);
 
     return (
-        <aside
-            className={`${styles.sidebar} ${
-                isSidebarCollapsed ? styles["sidebar--collapsed"] : ""
-            }`}
-        >
-            <div className={styles.sidebar__header}>
-                {!isSidebarCollapsed && (
+        <>
+            {isMobileOpen && (
+                <div
+                    className={styles.sidebarBackdrop}
+                    onClick={onCloseMobile}
+                    aria-hidden="true"
+                />
+            )}
+            <aside
+                className={`${styles.sidebar} ${
+                    isSidebarCollapsed ? styles["sidebar--collapsed"] : ""
+                } ${isMobileOpen ? styles["sidebar--mobileOpen"] : ""}`}
+            >
+                <div className={styles.sidebar__header}>
                     <div
-                        className={styles.sidebar__branding}
-                        onClick={() => navigate("/")}
+                        className={`${styles.sidebar__branding} ${
+                            isSidebarCollapsed
+                                ? styles["sidebar__branding--hideDesktop"]
+                                : ""
+                        }`}
+                        onClick={() => {
+                            navigate("/");
+                            onCloseMobile?.();
+                        }}
                         title="Go to Home"
                         role="button"
                         tabIndex={0}
@@ -70,6 +96,7 @@ export default function Sidebar({
                             if (e.key === "Enter" || e.key === " ") {
                                 e.preventDefault();
                                 navigate("/");
+                                onCloseMobile?.();
                             }
                         }}
                     >
@@ -84,123 +111,168 @@ export default function Sidebar({
                             </p>
                         </div>
                     </div>
-                )}
 
-                {onToggleSidebar && (
-                    <button
-                        type="button"
-                        onClick={onToggleSidebar}
-                        className={styles.sidebar__toggleButton}
-                        aria-label={
-                            isSidebarCollapsed
-                                ? "Expand sidebar"
-                                : "Collapse sidebar"
-                        }
-                        aria-expanded={!isSidebarCollapsed}
-                        title={
-                            isSidebarCollapsed
-                                ? "Expand sidebar"
-                                : "Collapse sidebar"
-                        }
-                    >
-                        {isSidebarCollapsed ? (
-                            <PanelLeftOpen size={18} />
-                        ) : (
-                            <PanelLeftClose size={18} />
-                        )}
-                    </button>
-                )}
-            </div>
-
-            <nav className={styles.sidebar__nav} aria-label="Main navigation">
-                {!isSidebarCollapsed && (
-                    <p className={styles.sidebar__navLabel}>Navigate</p>
-                )}
-
-                {[...NAV_ITEMS, ...(isStaff(user) ? [ADMIN_NAV_ITEM] : [])].map((item) => (
-                    <div
-                        key={item.path}
-                        className={styles["sidebar__nav-item-wrapper"]}
-                    >
-                        <NavLink
-                            to={item.path}
-                            title={isSidebarCollapsed ? item.label : undefined}
-                            aria-label={item.label}
-                            className={({ isActive }) =>
-                                `${styles.sidebar__link} ${
-                                    isActive
-                                        ? styles["sidebar__link--active"]
-                                        : styles["sidebar__link--inactive"]
-                                }`
-                            }
-                        >
-                            {({ isActive }) => (
-                                <>
-                                    <item.icon
-                                        size={18}
-                                        className={`${styles.sidebar__icon} ${
-                                            isActive
-                                                ? styles[
-                                                      "sidebar__icon--active"
-                                                  ]
-                                                : styles[
-                                                      "sidebar__icon--inactive"
-                                                  ]
-                                        }`}
-                                    />
-                                    {!isSidebarCollapsed && (
-                                        <span>{item.label}</span>
-                                    )}
-                                </>
-                            )}
-                        </NavLink>
-                    </div>
-                ))}
-            </nav>
-
-            <div className={styles.sidebar__footer}>
-                <button
-                    type="button"
-                    onClick={() => navigate("/questions/ask")}
-                    className={styles.sidebar__button}
-                    title={isSidebarCollapsed ? "New Question" : undefined}
-                    aria-label="New Question"
-                >
-                    {isSidebarCollapsed ? <Plus size={18} /> : "New Question"}
-                </button>
-
-                <div className={styles.sidebar__user}>
-                    <div className={styles.sidebar__profile}>
+                    {onToggleSidebar && (
                         <button
                             type="button"
-                            className={styles.sidebar__avatar}
-                            onClick={() => {
-                                if (user?.id) {
-                                    navigate(`/members/${user.id}`);
-                                } else {
-                                    setProfileOpen(true);
-                                }
-                            }}
-                            title="View your profile"
-                            aria-label="View your profile"
+                            onClick={onToggleSidebar}
+                            className={styles.sidebar__toggleButton}
+                            aria-label={
+                                isSidebarCollapsed
+                                    ? "Expand sidebar"
+                                    : "Collapse sidebar"
+                            }
+                            aria-expanded={!isSidebarCollapsed}
+                            title={
+                                isSidebarCollapsed
+                                    ? "Expand sidebar"
+                                    : "Collapse sidebar"
+                            }
                         >
-                            <img
-                                src={
-                                    user?.avatar ||
-                                    `https://ui-avatars.com/api/?name=${
-                                        user?.firstName || "User"
-                                    }+${user?.lastName || ""}&background=random`
-                                }
-                                alt={`${user?.firstName || "User"} ${user?.lastName || ""}`}
-                                className={styles["sidebar__avatar-image"]}
-                                referrerPolicy="no-referrer"
-                            />
+                            {isSidebarCollapsed ? (
+                                <PanelLeftOpen size={18} />
+                            ) : (
+                                <PanelLeftClose size={18} />
+                            )}
                         </button>
+                    )}
 
-                        {!isSidebarCollapsed && (
+                    {onCloseMobile && (
+                        <button
+                            type="button"
+                            onClick={onCloseMobile}
+                            className={styles.sidebar__mobileClose}
+                            aria-label="Close navigation menu"
+                            title="Close menu"
+                        >
+                            <X size={18} />
+                        </button>
+                    )}
+                </div>
+
+                <nav className={styles.sidebar__nav} aria-label="Main navigation">
+                    <p
+                        className={`${styles.sidebar__navLabel} ${
+                            isSidebarCollapsed
+                                ? styles["sidebar__label--hideDesktop"]
+                                : ""
+                        }`}
+                    >
+                        Navigate
+                    </p>
+
+                    {[...NAV_ITEMS, ...(isStaff(user) ? [ADMIN_NAV_ITEM] : [])].map((item) => (
+                        <div
+                            key={item.path}
+                            className={styles["sidebar__nav-item-wrapper"]}
+                        >
+                            <NavLink
+                                to={item.path}
+                                onClick={() => onCloseMobile?.()}
+                                title={isSidebarCollapsed ? item.label : undefined}
+                                aria-label={item.label}
+                                className={({ isActive }) =>
+                                    `${styles.sidebar__link} ${
+                                        isActive
+                                            ? styles["sidebar__link--active"]
+                                            : styles["sidebar__link--inactive"]
+                                    }`
+                                }
+                            >
+                                {({ isActive }) => (
+                                    <>
+                                        <item.icon
+                                            size={18}
+                                            className={`${styles.sidebar__icon} ${
+                                                isActive
+                                                    ? styles[
+                                                          "sidebar__icon--active"
+                                                      ]
+                                                    : styles[
+                                                          "sidebar__icon--inactive"
+                                                      ]
+                                            }`}
+                                        />
+                                        <span
+                                            className={
+                                                isSidebarCollapsed
+                                                    ? styles[
+                                                          "sidebar__label--hideDesktop"
+                                                      ]
+                                                    : ""
+                                            }
+                                        >
+                                            {item.label}
+                                        </span>
+                                    </>
+                                )}
+                            </NavLink>
+                        </div>
+                    ))}
+                </nav>
+
+                <div className={styles.sidebar__footer}>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            navigate("/questions/ask");
+                            onCloseMobile?.();
+                        }}
+                        className={styles.sidebar__button}
+                        title={isSidebarCollapsed ? "New Question" : undefined}
+                        aria-label="New Question"
+                    >
+                        {isSidebarCollapsed ? (
+                            <>
+                                <Plus
+                                    size={18}
+                                    className={styles.sidebar__plusIconDesktop}
+                                />
+                                <span className={styles.sidebar__mobileOnlyText}>
+                                    New Question
+                                </span>
+                            </>
+                        ) : (
+                            "New Question"
+                        )}
+                    </button>
+
+                    <div className={styles.sidebar__user}>
+                        <div className={styles.sidebar__profile}>
                             <button
                                 type="button"
-                                className={styles.sidebar__info}
+                                className={styles.sidebar__avatar}
+                                onClick={() => {
+                                    if (user?.id) {
+                                        navigate(`/members/${user.id}`);
+                                    } else {
+                                        setProfileOpen(true);
+                                    }
+                                    onCloseMobile?.();
+                                }}
+                                title="View your profile"
+                                aria-label="View your profile"
+                            >
+                                <img
+                                    src={
+                                        user?.avatar ||
+                                        `https://ui-avatars.com/api/?name=${
+                                            user?.firstName || "User"
+                                        }+${user?.lastName || ""}&background=random`
+                                    }
+                                    alt={`${user?.firstName || "User"} ${user?.lastName || ""}`}
+                                    className={styles["sidebar__avatar-image"]}
+                                    referrerPolicy="no-referrer"
+                                />
+                            </button>
+
+                            <button
+                                type="button"
+                                className={`${styles.sidebar__info} ${
+                                    isSidebarCollapsed
+                                        ? styles["sidebar__label--hideDesktop"]
+                                        : ""
+                                }`}
                                 onClick={() => {
                                     setDeleteAccountError("");
                                     setProfileOpen(true);
@@ -219,48 +291,59 @@ export default function Sidebar({
                                         : "Edit your profile"}
                                 </p>
                             </button>
-                        )}
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => {
+                                onCloseMobile?.();
+                                logout();
+                            }}
+                            className={styles.sidebar__logout}
+                            title={isSidebarCollapsed ? "Logout" : undefined}
+                            aria-label="Logout"
+                        >
+                            <LogOut size={16} />
+                            <span
+                                className={
+                                    isSidebarCollapsed
+                                        ? styles["sidebar__label--hideDesktop"]
+                                        : ""
+                                }
+                            >
+                                Logout
+                            </span>
+                        </button>
                     </div>
-
-                    <button
-                        type="button"
-                        onClick={logout}
-                        className={styles.sidebar__logout}
-                        title={isSidebarCollapsed ? "Logout" : undefined}
-                        aria-label="Logout"
-                    >
-                        <LogOut size={16} />
-                        {!isSidebarCollapsed && <span>Logout</span>}
-                    </button>
                 </div>
-            </div>
 
-            {profileOpen && (
-                <ProfileModal
-                    user={user}
-                    onClose={() => setProfileOpen(false)}
-                    onDeleteError={(message) => setDeleteAccountError(message)}
-                    onUpdate={(updatedUser) => {
-                        updateUser(updatedUser);
-                    }}
-                />
-            )}
+                {profileOpen && (
+                    <ProfileModal
+                        user={user}
+                        onClose={() => setProfileOpen(false)}
+                        onDeleteError={(message) => setDeleteAccountError(message)}
+                        onUpdate={(updatedUser) => {
+                            updateUser(updatedUser);
+                        }}
+                    />
+                )}
 
-            {/* Floating error toast if account deletion fails from the sidebar modal */}
-            {deleteAccountError && (
-                <div className={styles.sidebar__deleteToast} role="alert">
-                    <AlertCircle size={16} />
-                    <span>{deleteAccountError}</span>
-                    <button
-                        type="button"
-                        onClick={() => setDeleteAccountError("")}
-                        className={styles.sidebar__deleteToastClose}
-                        aria-label="Dismiss error message"
-                    >
-                        <X size={14} />
-                    </button>
-                </div>
-            )}
-        </aside>
+                {/* Floating error toast if account deletion fails from the sidebar modal */}
+                {deleteAccountError && (
+                    <div className={styles.sidebar__deleteToast} role="alert">
+                        <AlertCircle size={16} />
+                        <span>{deleteAccountError}</span>
+                        <button
+                            type="button"
+                            onClick={() => setDeleteAccountError("")}
+                            className={styles.sidebar__deleteToastClose}
+                            aria-label="Dismiss error message"
+                        >
+                            <X size={14} />
+                        </button>
+                    </div>
+                )}
+            </aside>
+        </>
     );
 }
