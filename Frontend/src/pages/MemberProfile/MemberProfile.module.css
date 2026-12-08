@@ -135,22 +135,6 @@
   color: var(--text-primary);
 }
 
-.youBadge {
-  padding: 2px 9px;
-  border-radius: 9999px;
-  background-color: #fff3eb;
-  border: 1px solid #fdba74;
-  color: #c2410c;
-  font-size: 11.5px;
-  font-weight: 700;
-}
-
-:global([data-theme="dark"]) .youBadge {
-  background-color: rgba(249, 115, 22, 0.18);
-  border-color: rgba(251, 146, 60, 0.45);
-  color: #fdba74;
-}
-
 .memberBio {
   margin: 0;
   font-size: 14px;

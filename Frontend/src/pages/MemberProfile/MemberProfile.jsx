@@ -221,7 +221,6 @@ export default function MemberProfile() {
           <div className={styles.heroInfo}>
             <div className={styles.nameRow}>
               <h1 className={styles.memberName}>{member.fullName}</h1>
-              {isOwnProfile && <span className={styles.youBadge}>You</span>}
               {(memberRole === "super_admin" || memberRole === "moderator") && (
                 <RoleBadge role={memberRole} />
               )}
