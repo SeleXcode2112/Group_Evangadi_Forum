@@ -184,12 +184,13 @@ const SEARCH_DEFAULT_K = 5;
 export const searchQuestionsSemanticController = async (req, res, next) => {
   try {
     const queryText = req.query.query.trim();
-    const k =
-      req.query.k !== undefined ? Number(req.query.k) : SEARCH_DEFAULT_K;
-    const threshold =
-      req.query.threshold !== undefined
-        ? Number(req.query.threshold)
-        : Number(process.env.RECOMMEND_THRESHOLD) || 0.75;
+    const hasK = req.query.k !== undefined && req.query.k !== "";
+    const hasThreshold =
+      req.query.threshold !== undefined && req.query.threshold !== "";
+    const k = hasK ? Number(req.query.k) : SEARCH_DEFAULT_K;
+    const threshold = hasThreshold
+      ? Number(req.query.threshold)
+      : Number(process.env.RECOMMEND_THRESHOLD) || 0.75;
 
     const results = await searchQuestionsSemanticService(
       queryText,

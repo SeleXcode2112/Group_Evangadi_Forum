@@ -264,12 +264,12 @@ export const searchQuestionsSemanticValidation = [
         ),
 
     query("k")
-        .optional()
+        .optional({ values: "falsy" })
         .isInt({ min: 1, max: SEARCH_MAX_K })
         .withMessage(`k must be an integer between 1 and ${SEARCH_MAX_K}`),
 
     query("threshold")
-        .optional()
+        .optional({ values: "falsy" })
         .isFloat({ min: 0, max: 1 })
         .withMessage("threshold must be a number between 0 and 1"),
 
