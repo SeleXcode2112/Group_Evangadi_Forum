@@ -814,16 +814,33 @@ export const getSimilarQuestionsService = async ({
 // ============================================================================
 
 export const searchEmbedText = async (text) => {
+    const apiKey = process.env.GEMINI_API_KEY || process.env.Gemini_API_KEY;
+    if (!apiKey) {
+        throw new ServiceUnavailableError(
+            "Semantic search AI key is not configured.",
+        );
+    }
+
     try {
-        const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+        const ai = new GoogleGenAI({ apiKey });
+        const normalizedText = normalizeQuestionText({ title: text });
 
         const response = await ai.models.embedContent({
             model: process.env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-001",
-            contents: text,
-            config: { taskType: "RETRIEVAL_QUERY" },
+            contents: normalizedText || text,
+            config: {
+                taskType: "RETRIEVAL_QUERY",
+                // Must match vector.service.js (768 dims) so cosineSimilarity compares equal-length vectors
+                outputDimensionality: 768,
+            },
         });
 
-        return response.embeddings[0].values;
+        const values = response?.embeddings?.[0]?.values;
+        if (!Array.isArray(values) || values.length === 0) {
+            throw new Error("Gemini returned an empty embedding vector.");
+        }
+
+        return values;
     } catch (error) {
         console.error("Gemini embedding failed:", error.message);
 
@@ -847,7 +864,7 @@ export const searchQuestionsSemanticService = async (
     const savedVectors = await safeExecute(
         `SELECT question_id, embedding
          FROM question_vectors
-         WHERE status = 'ready'`,
+         WHERE status = 'ready' OR status IS NULL`,
         [],
     );
 
