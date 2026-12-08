@@ -236,6 +236,7 @@ export const getPublicMemberProfileService = async (memberId) => {
             last_name,
             avatar,
             bio,
+            role,
             COALESCE(reputation, 0) AS reputation,
             created_at
          FROM users
@@ -364,6 +365,7 @@ export const getPublicMemberProfileService = async (memberId) => {
       fullName: fullName || "Community Member",
       avatar: userRecord.avatar || null,
       bio: userRecord.bio || "",
+      role: userRecord.role || "user",
       joinedAt: userRecord.created_at,
     },
     stats: {

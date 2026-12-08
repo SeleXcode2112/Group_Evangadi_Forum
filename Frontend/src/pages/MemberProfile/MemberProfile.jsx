@@ -18,6 +18,7 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import { userService } from "../../services/user/user.service";
 import ProfileModal from "../../components/ProfileModal/ProfileModal.jsx";
+import { RoleBadge } from "../Admin/AdminUI.jsx";
 import { timeAgo } from "../../lib/utils";
 import styles from "./MemberProfile.module.css";
 
@@ -133,6 +134,13 @@ export default function MemberProfile() {
     answers = [],
   } = profileData;
   const isOwnProfile = Number(currentUser?.id) === Number(member.id);
+  const memberRole = member.role || (isOwnProfile ? currentUser?.role : "user");
+  const defaultRoleBio =
+    memberRole === "super_admin"
+      ? "Evangadi Forum Super Admin."
+      : memberRole === "moderator"
+        ? "Evangadi Forum Moderator."
+        : "Evangadi Forum learner & contributor.";
 
   // Keep hero profile summary synchronized immediately after saving changes in ProfileModal
   const handleProfileUpdated = (updatedUser) => {
@@ -214,10 +222,13 @@ export default function MemberProfile() {
             <div className={styles.nameRow}>
               <h1 className={styles.memberName}>{member.fullName}</h1>
               {isOwnProfile && <span className={styles.youBadge}>You</span>}
+              {(memberRole === "super_admin" || memberRole === "moderator") && (
+                <RoleBadge role={memberRole} />
+              )}
             </div>
 
             <p className={styles.memberBio}>
-              {member.bio || "Evangadi Forum learner & contributor."}
+              {member.bio || defaultRoleBio}
             </p>
 
             <div className={styles.metaRow}>
