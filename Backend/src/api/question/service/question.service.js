@@ -1248,8 +1248,11 @@ export const toggleQuestionBookmarkService = async ({ questionHash, userId }) =>
 
 // Fetch all questions saved/bookmarked by the authenticated user
 export const getSavedQuestionsService = async ({ userId }) => {
-    await ensureQuestionBookmarksTable();
-    await ensureQuestionViewsTable();
+    await Promise.all([
+        ensureQuestionBookmarksTable(),
+        ensureQuestionViewsTable(),
+        ensureQuestionLikesTable(),
+    ]);
 
     const savedRows = await safeExecute(
         `SELECT
@@ -1257,8 +1260,6 @@ export const getSavedQuestionsService = async ({ userId }) => {
             q.question_hash,
             q.title,
             q.content,
-            q.tags,
-            COALESCE(q.views, 0) AS views,
             LEFT(q.content, ${CONTENT_PREVIEW_LENGTH}) AS content_preview,
             q.created_at,
             q.updated_at,
@@ -1284,6 +1285,7 @@ export const getSavedQuestionsService = async ({ userId }) => {
     // Format rows consistently with standard question cards
     const questions = savedRows.map((row) => ({
         ...mapQuestionRow(row),
+        hasAcceptedAnswer: Boolean(row.has_accepted_answer),
         isBookmarked: true,
         savedAt: row.saved_at,
     }));
