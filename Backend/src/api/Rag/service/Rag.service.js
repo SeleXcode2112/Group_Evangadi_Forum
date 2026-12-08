@@ -627,7 +627,7 @@ export const extractCitations = (answer, chunks) => {
 const GEMINI_TEXT_MODEL =
   process.env.GEMINI_TEXT_MODEL ||
   process.env.GEMINI_MODEL ||
-  "gemini-2.5-flash-lite";
+  "gemini-3.5-flash-lite";
 
 // How long to wait for Gemini before giving up (override with RAG_QUERY_TIMEOUT_MS).
 const RAG_QUERY_TIMEOUT_MS = Number(process.env.RAG_QUERY_TIMEOUT_MS) || 20000;
