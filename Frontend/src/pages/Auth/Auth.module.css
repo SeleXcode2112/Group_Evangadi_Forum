@@ -31,18 +31,41 @@
 
 @media (min-width: 768px) {
   .auth__info {
-    width: 45%;
-    padding: 4rem;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 50%;
+    height: 100vh;
+    height: 100dvh;
+    justify-content: flex-start;
+    padding: clamp(2rem, 4.5vh, 3.75rem) clamp(1.75rem, 3.5vw, 3.5rem);
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    z-index: 20;
+  }
+
+  .auth__info::-webkit-scrollbar {
+    display: none;
+  }
+
+  .auth__infoContent {
+    min-height: min(40rem, calc(100dvh - 5rem));
   }
 }
 
 .auth__infoContent {
-  max-width: var(--app-prose-max, 32rem);
-  margin: 0 auto;
+  max-width: min(39rem, 100%);
+  width: 100%;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
 .auth__infoHeader {
-  margin-bottom: 2.5rem;
+  margin-bottom: clamp(1.5rem, 3vh, 2.5rem);
 }
 
 /* Brand row: displays the Evangadi Forum logo lockup + tagline. */
@@ -84,7 +107,7 @@
 
 .auth__infoLogoImg {
   display: block;
-  height: clamp(1.5rem, 3vw, 1.85rem);
+  height: clamp(1.75rem, 2.6vw, 2.2rem);
   width: auto;
   max-width: 100%;
   object-fit: contain;
@@ -92,17 +115,17 @@
 
 .auth__infoTagline {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: var(--font-normal);
   line-height: 1.4;
-  color: rgba(255, 255, 255, 0.88);
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .auth__infoDescription {
-  margin: var(--spacing-lg) 0 0;
-  font-size: var(--text-base);
-  opacity: 0.92;
-  line-height: 1.65;
+  margin: clamp(0.75rem, 1.8vh, 1.25rem) 0 0;
+  font-size: clamp(1rem, 1.2vw, 1.125rem);
+  opacity: 0.94;
+  line-height: 1.6;
   color: rgba(255, 255, 255, 0.95);
 }
 
@@ -110,14 +133,14 @@
 .auth__features {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  margin-bottom: 3rem;
+  gap: clamp(1rem, 2.4vh, 1.65rem);
+  margin-bottom: clamp(1.5rem, 3vh, 2.5rem);
 }
 
 .auth__feature {
   display: flex;
   gap: 1rem;
-  padding: 1.5rem;
+  padding: clamp(1.25rem, 2.8vh, 1.85rem);
   background-color: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--radius-lg);
@@ -136,8 +159,8 @@
 
 .auth__featureIcon {
   flex-shrink: 0;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -150,22 +173,22 @@
 }
 
 .auth__featureTitle {
-  font-size: var(--text-lg);
+  font-size: clamp(1.125rem, 1.3vw, 1.25rem);
   font-weight: var(--font-semibold);
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.3rem;
   color: var(--text-inverse);
   letter-spacing: -0.02em;
 }
 
 .auth__featureDescription {
-  font-size: var(--text-sm);
-  color: rgba(255, 255, 255, 0.88);
+  font-size: clamp(0.9rem, 1.05vw, 0.975rem);
+  color: rgba(255, 255, 255, 0.9);
   line-height: 1.55;
 }
 
 /* Info Footer */
 .auth__infoFooter {
-  padding-top: 2rem;
+  padding-top: clamp(1.25rem, 2.6vh, 2rem);
   border-top: 1px solid rgba(255, 255, 255, 0.2);
 }
 
@@ -181,8 +204,8 @@
 }
 
 .auth__infoAvatar {
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.65rem;
+  height: 2.65rem;
   border-radius: 50%;
   border: 2px solid white;
   margin-left: -0.5rem;
@@ -231,14 +254,17 @@
 
 @media (min-width: 768px) {
   .auth__formSection {
-    width: 55%;
-    padding: 4rem;
+    margin-left: 50%;
+    width: 50%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 3.5rem 2.5rem 2.5rem;
   }
 }
 
 .auth__formContainer {
   width: 100%;
-  max-width: var(--app-form-max, 28rem);
+  max-width: min(31rem, 100%);
   padding: var(--spacing-xl);
   background-color: var(--surface);
   border: 1px solid var(--border);

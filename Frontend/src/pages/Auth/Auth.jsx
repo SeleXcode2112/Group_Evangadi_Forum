@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import ThemeToggle from '../../components/ThemeToggle/ThemeToggle';
+import PasswordRequirements from '../../components/PasswordRequirements/PasswordRequirements';
 import { validatePasswordStrength } from '../../utils/passwordValidator';
 import evangadiForumLogo from '../../assets/Logo.png';
 import styles from './Auth.module.css';
@@ -36,6 +37,7 @@ export default function Auth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
 
   // Forgot password form state
   const [resetEmail, setResetEmail] = useState('');
@@ -50,6 +52,7 @@ export default function Auth() {
     setError(null);
     setSuccessMessage(null);
     setResetSuccess(false);
+    setIsPasswordFocused(false);
     setAuthMode(mode);
   };
 
@@ -426,7 +429,15 @@ export default function Auth() {
                         Password
                       </label>
                     </div>
-                    <div className={styles.auth__passwordWrap}>
+                    <div
+                      className={styles.auth__passwordWrap}
+                      onFocus={() => setIsPasswordFocused(true)}
+                      onBlur={e => {
+                        if (!e.currentTarget.contains(e.relatedTarget)) {
+                          setIsPasswordFocused(false);
+                        }
+                      }}
+                    >
                       <input
                         id='password'
                         type={showPassword ? 'text' : 'password'}
@@ -451,6 +462,11 @@ export default function Auth() {
                         )}
                       </button>
                     </div>
+
+                    {/* Password criteria appear when password input is clicked/focused or non-empty */}
+                    {!isLogin && (isPasswordFocused || password.length > 0) && (
+                      <PasswordRequirements password={password} />
+                    )}
 
                     {/* Forgot password link placed below the password input */}
                     {isLogin && (
