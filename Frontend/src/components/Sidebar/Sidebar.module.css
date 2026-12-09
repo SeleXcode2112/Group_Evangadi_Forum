@@ -36,13 +36,6 @@
   display: inline-flex;
 }
 
-@media (min-width: 769px) {
-  .sidebar__branding--hideDesktop,
-  .sidebar__label--hideDesktop {
-    display: none;
-  }
-}
-
 /* Collapsed icon-only sidebar rail */
 .sidebar--collapsed {
   width: 4.5rem;
@@ -136,6 +129,7 @@
 .sidebar__branding {
   display: flex;
   align-items: center;
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   cursor: pointer;
@@ -160,18 +154,18 @@
 
 .sidebar__brandWrap {
   width: 100%;
-  min-width: 10rem;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
 }
 
 .sidebar__logoImg {
-  height: 1.6rem;
-  width: auto;
-  max-width: 100%;
+  width: 100%;
+  height: auto;
+  box-sizing: border-box;
   object-fit: contain;
-  align-self: flex-start;
+  align-self: stretch;
   display: block;
   flex-shrink: 0;
   border-radius: var(--radius-sm);
@@ -179,8 +173,15 @@
 
 :global([data-theme="dark"]) .sidebar__logoImg {
   background-color: rgba(255, 255, 255, 0.94);
-  padding: 0.2rem 0.5rem;
+  padding: 0.3rem 0.5rem;
   border-radius: var(--radius-md);
+}
+
+@media (min-width: 769px) {
+  .sidebar--collapsed .sidebar__branding--hideDesktop,
+  .sidebar--collapsed .sidebar__label--hideDesktop {
+    display: none;
+  }
 }
 
 .sidebar__tagline {
