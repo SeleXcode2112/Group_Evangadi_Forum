@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { motion as Motion } from "framer-motion";
 import { Eye, EyeOff, ArrowRight } from "lucide-react";
 import { authService } from "../../services/auth/auth.service";
+import PasswordRequirements from "../../components/PasswordRequirements/PasswordRequirements";
 import { validatePasswordStrength } from "../../utils/passwordValidator";
 import styles from "./ResetPassword.module.css";
 import evangadiForumLogo from "../../assets/Logo.png";
@@ -16,6 +17,7 @@ export default function ResetPassword() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
 
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
@@ -108,7 +110,15 @@ export default function ResetPassword() {
               <label htmlFor="newPassword" className={styles.label}>
                 Password
               </label>
-              <div className={styles.passwordWrap}>
+              <div
+                className={styles.passwordWrap}
+                onFocus={() => setIsPasswordFocused(true)}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget)) {
+                    setIsPasswordFocused(false);
+                  }
+                }}
+              >
                 <input
                   id="newPassword"
                   type={showPassword ? "text" : "password"}
@@ -127,6 +137,9 @@ export default function ResetPassword() {
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+              {(isPasswordFocused || password.length > 0) && (
+                <PasswordRequirements password={password} />
+              )}
             </div>
 
             <div className={styles.inputGroup}>
