@@ -16,17 +16,53 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
+  ChevronDown,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { authService } from '../../services/auth/auth.service';
 import ThemeToggle from '../../components/ThemeToggle/ThemeToggle';
 import { validatePasswordStrength } from '../../utils/passwordValidator';
 import evangadiForumLogo from '../../assets/Logo.png';
+import GoogleAuthModal, { GoogleLogo } from './GoogleAuthModal';
 import styles from './Auth.module.css';
+
+function loadGoogleIdentityScript() {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('Browser window is unavailable.'));
+  }
+  if (window.google?.accounts?.oauth2) {
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(
+      'script[src="https://accounts.google.com/gsi/client"]',
+    );
+    if (existing) {
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener(
+        'error',
+        () => reject(new Error('Failed to load Google Sign-In script.')),
+        { once: true },
+      );
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () =>
+      reject(new Error('Failed to load Google Sign-In script.'));
+    document.head.appendChild(script);
+  });
+}
 
 export default function Auth() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { register, login, requestPasswordReset } = useAuth();
+  const { register, login, loginWithGoogle, requestPasswordReset } = useAuth();
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'register' | 'forgot'
   const isLogin = authMode === 'login';
 
@@ -46,11 +82,112 @@ export default function Auth() {
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState(null);
 
+  // Additional options & Google OAuth / Gmail picker state
+  const [showAdditionalOptions, setShowAdditionalOptions] = useState(false);
+  const [googleModalOpen, setGoogleModalOpen] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleModalError, setGoogleModalError] = useState(null);
+  const [connectedGoogleAccount, setConnectedGoogleAccount] = useState(null);
+
   const switchMode = mode => {
     setError(null);
     setSuccessMessage(null);
     setResetSuccess(false);
+    setShowAdditionalOptions(false);
+    setGoogleModalOpen(false);
+    setGoogleModalError(null);
+    setConnectedGoogleAccount(null);
     setAuthMode(mode);
+  };
+
+  const completeGoogleSignIn = async payload => {
+    setError(null);
+    setGoogleModalError(null);
+    setGoogleLoading(true);
+    try {
+      const result = await loginWithGoogle(payload);
+      const signedInUser = result?.user || null;
+      if (signedInUser) {
+        setConnectedGoogleAccount(signedInUser);
+        setSuccessMessage(
+          `Signed in with Google (${signedInUser.email}). Redirecting...`,
+        );
+      } else {
+        setSuccessMessage('Google sign-in successful. Redirecting...');
+      }
+      setGoogleModalOpen(false);
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      const from = location.state?.from?.pathname || '/dashboard';
+      navigate(from, { replace: true });
+    } catch (err) {
+      const msg = err.message || 'Google sign-in failed. Please try again.';
+      setGoogleModalError(msg);
+      setError(msg);
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleGoogleButtonClick = async () => {
+    setError(null);
+    setSuccessMessage(null);
+    setGoogleModalError(null);
+    setGoogleLoading(true);
+
+    try {
+      const config = await authService.getGoogleAuthConfig();
+
+      if (config.googleOAuthEnabled && config.clientId) {
+        try {
+          await loadGoogleIdentityScript();
+          if (window.google?.accounts?.oauth2) {
+            const tokenClient = window.google.accounts.oauth2.initTokenClient({
+              client_id: config.clientId,
+              scope: 'openid email profile',
+              callback: tokenResponse => {
+                if (tokenResponse?.error) {
+                  setGoogleLoading(false);
+                  setError(
+                    tokenResponse.error_description ||
+                      'Google sign-in was cancelled.',
+                  );
+                  return;
+                }
+                if (tokenResponse?.access_token) {
+                  completeGoogleSignIn({
+                    accessToken: tokenResponse.access_token,
+                  });
+                } else {
+                  setGoogleLoading(false);
+                  setError('Google did not return an access token.');
+                }
+              },
+              error_callback: () => {
+                setGoogleLoading(false);
+                if (config.localFallbackEnabled) {
+                  setGoogleModalOpen(true);
+                } else {
+                  setError('Google sign-in popup was closed or blocked.');
+                }
+              },
+            });
+
+            tokenClient.requestAccessToken({ prompt: 'select_account' });
+            return;
+          }
+        } catch (gisErr) {
+          if (!config.localFallbackEnabled) {
+            throw gisErr;
+          }
+        }
+      }
+
+      setGoogleLoading(false);
+      setGoogleModalOpen(true);
+    } catch (err) {
+      setGoogleLoading(false);
+      setError(err.message || 'Unable to start Google sign-in.');
+    }
   };
 
   // Handle forgot password submission
@@ -466,6 +603,40 @@ export default function Auth() {
                     )}
                   </div>
 
+                  {connectedGoogleAccount && (
+                    <div
+                      className={styles.auth__googleAccountCard}
+                      role='status'
+                    >
+                      <div className={styles.auth__googleAccountAvatar}>
+                        {connectedGoogleAccount.avatar ? (
+                          <img
+                            src={connectedGoogleAccount.avatar}
+                            alt={`${connectedGoogleAccount.firstName} ${connectedGoogleAccount.lastName}`}
+                            referrerPolicy='no-referrer'
+                          />
+                        ) : (
+                          <span>
+                            {(connectedGoogleAccount.firstName?.[0] || 'G') +
+                              (connectedGoogleAccount.lastName?.[0] || '')}
+                          </span>
+                        )}
+                      </div>
+                      <div className={styles.auth__googleAccountInfo}>
+                        <span className={styles.auth__googleAccountName}>
+                          {connectedGoogleAccount.firstName}{' '}
+                          {connectedGoogleAccount.lastName}
+                        </span>
+                        <span className={styles.auth__googleAccountEmail}>
+                          {connectedGoogleAccount.email}
+                        </span>
+                      </div>
+                      <span className={styles.auth__googleAccountBadge}>
+                        Google
+                      </span>
+                    </div>
+                  )}
+
                   {successMessage && (
                     <div className={styles.auth__success}>{successMessage}</div>
                   )}
@@ -476,7 +647,7 @@ export default function Auth() {
                     <button
                       type='submit'
                       className={`${styles.auth__button} ${styles['auth__button--primary']}`}
-                      disabled={loading}
+                      disabled={loading || googleLoading}
                     >
                       {loading
                         ? 'Processing...'
@@ -496,10 +667,53 @@ export default function Auth() {
                     <div className={styles.auth__dividerLine}>
                       <div className={styles.auth__dividerBorder}></div>
                     </div>
-                    <div className={styles.auth__dividerText}>
-                      Additional options
-                    </div>
+                    <button
+                      type='button'
+                      onClick={() => setShowAdditionalOptions(v => !v)}
+                      className={styles.auth__dividerButton}
+                      aria-expanded={showAdditionalOptions}
+                    >
+                      <span>Additional options</span>
+                      <ChevronDown
+                        size={14}
+                        className={`${styles.auth__dividerChevron} ${
+                          showAdditionalOptions
+                            ? styles['auth__dividerChevron--open']
+                            : ''
+                        }`}
+                        aria-hidden
+                      />
+                    </button>
                   </div>
+
+                  <AnimatePresence initial={false}>
+                    {showAdditionalOptions && (
+                      <Motion.div
+                        key='additional-options'
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.18 }}
+                        className={styles.auth__additionalOptionsWrap}
+                      >
+                        <div className={styles.auth__socialButtons}>
+                          <button
+                            type='button'
+                            className={`${styles.auth__button} ${styles['auth__button--social']}`}
+                            onClick={handleGoogleButtonClick}
+                            disabled={loading || googleLoading}
+                          >
+                            <GoogleLogo size={18} />
+                            <span>
+                              {googleLoading
+                                ? 'Connecting Google...'
+                                : 'Login with Google account'}
+                            </span>
+                          </button>
+                        </div>
+                      </Motion.div>
+                    )}
+                  </AnimatePresence>
                 </form>
 
                 <footer className={styles.auth__formFooter}>
@@ -521,6 +735,22 @@ export default function Auth() {
           </AnimatePresence>
         </div>
       </section>
+
+      {googleModalOpen && (
+        <GoogleAuthModal
+          isOpen={googleModalOpen}
+          onClose={() => {
+            if (!googleLoading) {
+              setGoogleModalOpen(false);
+              setGoogleModalError(null);
+            }
+          }}
+          onSelectAccount={completeGoogleSignIn}
+          loading={googleLoading}
+          initialEmail={email}
+          error={googleModalError}
+        />
+      )}
     </div>
   );
 }
