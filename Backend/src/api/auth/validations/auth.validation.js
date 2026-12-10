@@ -82,3 +82,26 @@ export const resetPasswordValidation = [
 
   validationErrorHandler,
 ];
+
+export const googleLoginValidation = [
+  body('credential').optional().isString().trim(),
+  body('accessToken').optional().isString().trim(),
+  body('mode').optional().isIn(['local']).withMessage('Invalid Google auth mode'),
+  body('email')
+    .if((value, { req }) => !req.body.credential && !req.body.accessToken)
+    .notEmpty()
+    .withMessage('Gmail address is required')
+    .isEmail()
+    .withMessage('Please enter a valid Gmail address')
+    .trim()
+    .toLowerCase(),
+  body('password')
+    .if((value, { req }) => !req.body.credential && !req.body.accessToken)
+    .notEmpty()
+    .withMessage('Password is required'),
+  body('firstName').optional().isString().trim().isLength({ max: 50 }),
+  body('lastName').optional().isString().trim().isLength({ max: 50 }),
+  body('avatar').optional({ nullable: true }).isString().trim().isLength({ max: 1024 }),
+
+  validationErrorHandler,
+];

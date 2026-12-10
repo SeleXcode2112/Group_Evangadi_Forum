@@ -11,6 +11,7 @@
  * Future improvement: Add rate limiting for login attempts and refresh token rotation.
  */
 
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { safeExecute } from '../../../../db/config.js';
@@ -30,6 +31,105 @@ if (!JWT_SECRET) {
 }
 
 const normalizeEmail = email => email.trim().toLowerCase();
+
+const buildAuthSessionResponse = user => {
+  const payload = {
+    id: user.user_id,
+    firstName: user.first_name,
+    lastName: user.last_name,
+  };
+
+  const token = jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+
+  return {
+    user: {
+      id: user.user_id,
+      firstName: user.first_name,
+      lastName: user.last_name,
+      email: user.email,
+      avatar: user.avatar || null,
+      role: user.role || 'user',
+    },
+    token,
+  };
+};
+
+const capitalizeNamePart = value => {
+  const cleaned = String(value || '').replace(/[^a-zA-Z0-9]/g, '').trim();
+  if (!cleaned) return '';
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1).toLowerCase();
+};
+
+const deriveNamesFromEmail = email => {
+  const localPart = normalizeEmail(email).split('@')[0] || 'google.user';
+  const parts = localPart
+    .split(/[._-]+/)
+    .map(capitalizeNamePart)
+    .filter(Boolean);
+
+  return {
+    firstName: (parts[0] || 'Google').slice(0, 50),
+    lastName: (parts.slice(1).join(' ') || 'User').slice(0, 50),
+  };
+};
+
+const isLocalGoogleAuthAllowed = () => {
+  if (process.env.ALLOW_LOCAL_GOOGLE_AUTH === 'true') return true;
+  return !process.env.GOOGLE_CLIENT_ID && process.env.NODE_ENV !== 'production';
+};
+
+const fetchGoogleProfileFromCredential = async credential => {
+  const response = await fetch(
+    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+  );
+
+  if (!response.ok) {
+    throw new UnauthenticatedError('Invalid or expired Google credential.');
+  }
+
+  const data = await response.json();
+  const configuredClientId = process.env.GOOGLE_CLIENT_ID;
+  if (configuredClientId && data.aud !== configuredClientId) {
+    throw new UnauthenticatedError('Google token audience mismatch.');
+  }
+
+  const isVerified =
+    data.email_verified === true || data.email_verified === 'true';
+  if (!data.email || !isVerified) {
+    throw new UnauthenticatedError('Google account email is not verified.');
+  }
+
+  return {
+    email: normalizeEmail(data.email),
+    firstName: data.given_name,
+    lastName: data.family_name,
+    avatar: data.picture || null,
+  };
+};
+
+const fetchGoogleProfileFromAccessToken = async accessToken => {
+  const response = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    throw new UnauthenticatedError('Invalid or expired Google access token.');
+  }
+
+  const data = await response.json();
+  if (!data.email || data.email_verified === false) {
+    throw new UnauthenticatedError('Google account email is not verified.');
+  }
+
+  return {
+    email: normalizeEmail(data.email),
+    firstName: data.given_name,
+    lastName: data.family_name,
+    avatar: data.picture || null,
+  };
+};
 
 /**
  * Checks if a user exists by email.
@@ -104,7 +204,7 @@ export const loginService = async ({ email, password }) => {
   const normalizedEmail = normalizeEmail(email);
 
   const sql =
-    'SELECT user_id, first_name, last_name, email, password_hash, role, is_suspended FROM users WHERE email = ? LIMIT 1';
+    'SELECT user_id, first_name, last_name, email, avatar, password_hash, role, is_suspended FROM users WHERE email = ? LIMIT 1';
   const rows = await safeExecute(sql, [normalizedEmail]);
 
   if (rows.length === 0) {
@@ -126,24 +226,163 @@ export const loginService = async ({ email, password }) => {
     );
   }
 
-  const payload = {
-    id: user.user_id,
-    firstName: user.first_name,
-    lastName: user.last_name,
-  };
+  return buildAuthSessionResponse(user);
+};
 
-  const token = jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
-
+/**
+ * Returns public Google OAuth availability for the frontend login page.
+ *
+ * @returns {{ googleOAuthEnabled: boolean, clientId: string | null, localFallbackEnabled: boolean }}
+ */
+export const getGoogleAuthConfigService = () => {
+  const clientId = process.env.GOOGLE_CLIENT_ID || null;
   return {
-    user: {
-      id: user.user_id,
-      firstName: user.first_name,
-      lastName: user.last_name,
-      email: user.email,
-      role: user.role || 'user',
-    },
-    token,
+    googleOAuthEnabled: Boolean(clientId),
+    clientId,
+    localFallbackEnabled: isLocalGoogleAuthAllowed(),
   };
+};
+
+/**
+ * Authenticates or provisions a user via Google OAuth (ID token / access token)
+ * or local Gmail/Google account picker fallback in development when GOOGLE_CLIENT_ID is unset.
+ *
+ * @param {Object} params
+ * @returns {Promise<{ user: Object, token: string }>}
+ */
+export const googleLoginService = async ({
+  credential,
+  accessToken,
+  mode,
+  email,
+  password,
+  firstName,
+  lastName,
+  avatar,
+}) => {
+  let profile;
+  let requirePasswordCheck = false;
+
+  if (credential) {
+    profile = await fetchGoogleProfileFromCredential(credential);
+  } else if (accessToken) {
+    profile = await fetchGoogleProfileFromAccessToken(accessToken);
+  } else if (mode === 'local') {
+    if (!isLocalGoogleAuthAllowed()) {
+      throw new BadRequestError(
+        'Direct Google OAuth verification is required in this environment.'
+      );
+    }
+    if (!email) {
+      throw new BadRequestError('A valid Gmail address is required.');
+    }
+    if (!password || typeof password !== 'string' || !password.trim()) {
+      throw new BadRequestError('Password is required.');
+    }
+    requirePasswordCheck = true;
+    const normalized = normalizeEmail(email);
+    const derived = deriveNamesFromEmail(normalized);
+    profile = {
+      email: normalized,
+      firstName: (firstName || '').trim() || derived.firstName,
+      lastName: (lastName || '').trim() || derived.lastName,
+      avatar: avatar || null,
+    };
+  } else {
+    throw new BadRequestError('Google authentication details are required.');
+  }
+
+  const normalizedEmail = normalizeEmail(profile.email);
+  const derivedNames = deriveNamesFromEmail(normalizedEmail);
+  const resolvedFirstName = (profile.firstName || derivedNames.firstName)
+    .trim()
+    .slice(0, 50);
+  const resolvedLastName = (profile.lastName || derivedNames.lastName)
+    .trim()
+    .slice(0, 50);
+  const resolvedAvatar = profile.avatar
+    ? String(profile.avatar).slice(0, 1024)
+    : null;
+
+  const findSql =
+    'SELECT user_id, first_name, last_name, email, avatar, password_hash, role, is_suspended FROM users WHERE email = ? LIMIT 1';
+  let rows = await safeExecute(findSql, [normalizedEmail]);
+
+  if (rows.length > 0) {
+    const existingUser = rows[0];
+
+    if (requirePasswordCheck) {
+      const isMatch = await bcrypt.compare(
+        password,
+        existingUser.password_hash
+      );
+      if (!isMatch) {
+        throw new UnauthenticatedError('Invalid email or password');
+      }
+    }
+
+    if (Number(existingUser.is_suspended) === 1) {
+      throw new ForbiddenError(
+        'Your account has been suspended. Please contact the forum staff.'
+      );
+    }
+
+    if (!existingUser.avatar && resolvedAvatar) {
+      await safeExecute('UPDATE users SET avatar = ? WHERE user_id = ?', [
+        resolvedAvatar,
+        existingUser.user_id,
+      ]);
+      existingUser.avatar = resolvedAvatar;
+    }
+
+    return buildAuthSessionResponse(existingUser);
+  }
+
+  if (requirePasswordCheck && password.length < 6) {
+    throw new BadRequestError('Password must be at least 6 characters long.');
+  }
+
+  // Use the user-provided password in local Gmail mode, or an unguessable secret for verified OAuth tokens.
+  const passwordPlain = requirePasswordCheck
+    ? password
+    : crypto.randomBytes(32).toString('hex');
+  const salt = await bcrypt.genSalt(10);
+  const hashedPassword = await bcrypt.hash(passwordPlain, salt);
+
+  try {
+    const insertResult = await safeExecute(
+      'INSERT INTO users (first_name, last_name, email, avatar, password_hash) VALUES (?, ?, ?, ?, ?)',
+      [
+        resolvedFirstName,
+        resolvedLastName,
+        normalizedEmail,
+        resolvedAvatar,
+        hashedPassword,
+      ]
+    );
+
+    return buildAuthSessionResponse({
+      user_id: insertResult.insertId,
+      first_name: resolvedFirstName,
+      last_name: resolvedLastName,
+      email: normalizedEmail,
+      avatar: resolvedAvatar,
+      role: 'user',
+    });
+  } catch (error) {
+    if (error?.code === 'ER_DUP_ENTRY') {
+      rows = await safeExecute(findSql, [normalizedEmail]);
+      if (rows.length > 0) {
+        if (Number(rows[0].is_suspended) === 1) {
+          throw new ForbiddenError(
+            'Your account has been suspended. Please contact the forum staff.'
+          );
+        }
+        return buildAuthSessionResponse(rows[0]);
+      }
+    }
+    throw error;
+  }
 };
 
 /**
