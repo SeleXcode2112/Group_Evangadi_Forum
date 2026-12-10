@@ -148,6 +148,16 @@ export const runSchemaMigrations = async () => {
         INDEX idx_admin_audit_log_created_at (created_at)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
     );
+
+    // 8. Reconcile users.reputation with accepted answers (+15 each)
+    await db.execute(
+      `UPDATE users u
+       SET u.reputation = COALESCE((
+         SELECT COUNT(*) * 15
+         FROM answers a
+         WHERE a.user_id = u.user_id AND COALESCE(a.is_accepted, 0) = 1
+       ), 0)`
+    );
   } catch (err) {
     console.error('Schema migration check error:', err.message);
   }

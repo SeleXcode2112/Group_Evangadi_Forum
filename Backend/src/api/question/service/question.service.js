@@ -16,6 +16,7 @@ import { LIST_QUESTIONS_MAX_LIMIT } from "../validations/question.validation.js"
 import {
     ensureAnswerReactionsTable,
     ensureAnswerCommentsTable,
+    syncUsersReputation,
 } from "../../answer/service/answer.sevice.js";
 
 /**
@@ -985,12 +986,24 @@ export const deleteQuestionService = async ({ questionHash, userId }) => {
         );
     }
 
-    // Step 4: Execute DELETE (compound WHERE adds defense-in-depth; DB cascades children)
+    // Step 4: Record any accepted answer authors before cascade-deleting the question
+    const acceptedAuthors = await safeExecute(
+        `SELECT DISTINCT user_id
+         FROM answers
+         WHERE question_id = ? AND COALESCE(is_accepted, 0) = 1`,
+        [question.question_id],
+    );
+
+    // Step 5: Execute DELETE (compound WHERE adds defense-in-depth; DB cascades children)
     await safeExecute(
         `DELETE FROM questions
          WHERE question_id = ? AND user_id = ?`,
         [question.question_id, userId],
     );
+
+    if (acceptedAuthors.length > 0) {
+        await syncUsersReputation(acceptedAuthors.map((row) => row.user_id));
+    }
 
     return {
         deleted: true,
