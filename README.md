@@ -516,12 +516,40 @@ A role-based dashboard at **`/admin`** that keeps the forum healthy: platform st
 
 ---
 
+## 🌟 Additional Functionality 1: Google OAuth & Gmail Sign-In
+
+This section documents Google account authentication and the development-friendly local Gmail picker fallback integrated into the login flow.
+
+### 1. Overview & Architecture
+
+* **Dual Authentication Modes**: Supports standard Google OAuth (`credential` ID token / `accessToken` verified via Google userinfo) as well as a local Gmail picker fallback when `GOOGLE_CLIENT_ID` is not configured in development.
+* **Auto-Provisioning & Avatar Sync**: Signing in with a new Google account automatically provisions a record in `users` and syncs the user's profile avatar if none is set.
+* **Suspension & Password Safety**: In local fallback mode, existing accounts require password verification before revealing account status; suspended accounts receive `HTTP 403 Forbidden`.
+
+### 2. Features Breakdown
+
+* **Endpoints**:
+  * `GET /api/auth/google/config` — Public endpoint exposing `{ googleOAuthEnabled, clientId, localFallbackEnabled }`.
+  * `POST /api/auth/google` — Public endpoint authenticating or provisioning a user from `credential`, `accessToken`, or local `mode: "local"` credentials.
+* **Validation (`auth.validation.js`)**:
+  * Validates optional `credential`, `accessToken`, `mode` (`"local"`), and enforces valid `email` and non-empty `password` when using local fallback mode.
+
+### 3. UI / UX Specifications
+
+* **Auth Page (`Auth.jsx` & `GoogleAuthModal.jsx`)**:
+  * Reveals the **Login with Google account** trigger under **Additional options** and opens `GoogleAuthModal` for selecting/signing in with a Google or local Gmail account.
+  * Stores the issued JWT and hydrated user profile in `localStorage` and `AuthContext`, then navigates to `/dashboard` or the originally requested route.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
 | :-----------: | :--------: | :------------------------------------------ | :--------: | :-------------------------------------------------------- |
 | **M-1** |  `POST`  | `/api/auth/register`                      |   Public   | Register new user with bcrypt password hash               |
 | **M-1** |  `POST`  | `/api/auth/login`                         |   Public   | Verify credentials and issue signed JWT                   |
+| **Add-on** |  `GET`   | `/api/auth/google/config`                 |   Public   | Expose Google OAuth and local fallback configuration      |
+| **Add-on** |  `POST`  | `/api/auth/google`                        |   Public   | Sign in or register via Google OAuth or local Gmail mode  |
 | **M-2** |  `POST`  | `/api/questions`                          | Protected | Create question & auto-embed via Gemini                   |
 | **M-2** |  `GET`  | `/api/questions`                          | Protected | List questions (supports keyword search & `mine=true`)  |
 | **M-2** |  `GET`  | `/api/questions/:questionHash`            | Protected | Get question details & community answers                  |
