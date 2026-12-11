@@ -22,15 +22,6 @@ async function updateProfile(data) {
 }
 
 /**
- * Changes the user's password.
- * @param {{ currentPassword, newPassword }} data
- */
-async function updatePassword(data) {
-  const response = await apiClient.put("/api/users/password", data);
-  return response.data;
-}
-
-/**
  * Uploads a new avatar image.
  * @param {File} file
  */
@@ -66,7 +57,6 @@ async function deleteAccount(password) {
 export const userService = {
   getProfile,
   updateProfile,
-  updatePassword,
   updateAvatar,
   getMemberProfile,
   deleteAccount,
