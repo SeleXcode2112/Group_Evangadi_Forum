@@ -812,6 +812,24 @@ This section documents global light and dark (night) mode switching across publi
 
 ---
 
+## 🌟 Additional Functionality 16: Dashboard Advanced Filters, Date Range & Pagination
+
+This section documents feed filtering, date-range queries, URL state synchronization, and client/server pagination across the forum feed.
+
+### 1. Overview & Architecture
+
+* **Server-Side Filtering & Date Validation (`question.validation.js` & `question.service.js`)**: Validates `page`, `limit` (1–100), `q`/`search`, `mine`, and inclusive `startDate` / `endDate` (`YYYY-MM-DD` or ISO-8601) ensuring `startDate <= endDate`.
+* **URL-Synced Feed State (`Dashboard.jsx`)**: Synchronizes keyword/semantic search, feed type filters (`?type=`), and date ranges in query parameters so filtered views survive refreshes and shared links.
+
+### 2. UI / UX Specifications
+
+* **Interactive Stat Filter Cards (`Dashboard.jsx`)**:
+  * Clicking **Questions**, **Replies**, **Unanswered**, or **Yours** filters the feed dynamically.
+* **Date Range Panel & Pagination (`Pagination.jsx`)**:
+  * Expandable **Filter** panel (`#home-date-filter-panel`) applies inclusive start/end date filters with reset support, paired with numbered pagination controls across `Dashboard.jsx` and `MyQuestions.jsx`.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
