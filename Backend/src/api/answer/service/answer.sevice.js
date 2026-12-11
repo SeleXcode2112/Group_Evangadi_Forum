@@ -85,24 +85,72 @@ const getQuestionOwner = async (questionId) => {
     return rows[0];
 };
 
+// export const createAnswerService = async ({ questionId, userId, content }) => {
+//     const question = await getQuestionOwner(questionId);
+//     if (question.user_id === userId) {
+//         throw new BadRequestError("You cannot answer your own question");
+//     }
+
+//     const insertSql =
+//         "INSERT INTO answers (question_id, user_id, content) VALUES (?, ?, ?);";
+//     const result = await safeExecute(insertSql, [questionId, userId, content]);
+
+//     return {
+//         id: result.insertId,
+//         questionId,
+//         content,
+//         author: {
+//             id: userId,
+//         },
+//     };
+// };
+
+
+
 export const createAnswerService = async ({ questionId, userId, content }) => {
-    const question = await getQuestionOwner(questionId);
-    if (question.user_id === userId) {
-        throw new BadRequestError("You cannot answer your own question");
-    }
+  const question = await getQuestionOwner(questionId);
 
-    const insertSql =
-        "INSERT INTO answers (question_id, user_id, content) VALUES (?, ?, ?);";
-    const result = await safeExecute(insertSql, [questionId, userId, content]);
+  if (Number(question.user_id) === Number(userId)) {
+    throw new BadRequestError("You cannot answer your own question");
+  }
 
-    return {
-        id: result.insertId,
-        questionId,
-        content,
-        author: {
-            id: userId,
-        },
-    };
+  await safeExecute(
+    `
+        CREATE TABLE IF NOT EXISTS answer_id_sequence (
+            id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY
+        )
+    `,
+    [],
+  );
+
+  await safeExecute(
+    `INSERT IGNORE INTO answer_id_sequence (id)
+         SELECT MAX(answer_id) FROM answers`,
+    [],
+  );
+
+  const idResult = await safeExecute(
+    `INSERT INTO answer_id_sequence () VALUES ()`,
+    [],
+  );
+
+  const answerId = Number(idResult.insertId);
+
+  const insertSql = `
+        INSERT INTO answers (answer_id, question_id, user_id, content)
+        VALUES (?, ?, ?, ?)
+    `;
+
+  await safeExecute(insertSql, [answerId, questionId, userId, content]);
+
+  return {
+    id: answerId,
+    questionId,
+    content,
+    author: {
+      id: userId,
+    },
+  };
 };
 
 export const getSingleQuestionService = async (paramInput) => {
