@@ -680,6 +680,28 @@ This section documents the thumbs-up like and thumbs-down dislike reaction syste
 
 ---
 
+## 🌟 Additional Functionality 10: Accepted Answer & User Reputation Tracking
+
+This section documents solution acceptance controls restricted to question authors and automatic member reputation synchronization.
+
+### 1. Overview & Architecture
+
+* **Question-Author-Only Control**: Only the author of the parent question can mark or unmark an answer as the accepted solution (`403 Forbidden` for all other users).
+* **Single Accepted Solution Per Thread**: Accepting a new answer automatically clears any previously accepted answer on the same question so only one solution is active at a time.
+* **Authoritative Reputation Sync**: `syncUsersReputation` recalculates solver reputation (`+15` per accepted solution) across affected authors without double-counting when switching accepted answers.
+
+### 2. Features Breakdown
+
+* **Endpoint**: `POST /api/answers/:answerId/accept` (Protected — Question Author Only)
+* **Response Data**: `{ answerId, questionId, isAccepted, solverId, solverReputation, updatedReputations }`
+
+### 3. UI / UX Specifications
+
+* **Question Detail Page (`QuestionDetail.jsx`)**:
+  * Displays an accept/unaccept solution toggle on each answer when viewed by the question author, highlights accepted answers with an **Accepted Solution** badge, and updates solver reputation badges in real time.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
@@ -713,6 +735,7 @@ This section documents the thumbs-up like and thumbs-down dislike reaction syste
 | **Add-on** |  `GET`   | `/api/answers/:answerId/likes`              | Protected | Fetch answer like/dislike counts and reaction status      |
 | **Add-on** |  `PUT`   | `/api/answers/:answerId`                    | Protected | Update answer content (author only)                       |
 | **Add-on** | `DELETE` | `/api/answers/:answerId`                    | Protected | Delete answer (author only)                               |
+| **Add-on** |  `POST`  | `/api/answers/:answerId/accept`             | Protected | Mark/unmark accepted solution & sync reputation (Q author)|
 | **M-3** |  `GET`  | `/api/rag/documents`                      | Protected | List all uploaded PDF documents for current user          |
 | **M-3** |  `POST`  | `/api/rag/documents/upload`               | Protected | Upload PDF file via Multer into memory buffer             |
 | **M-3** |  `POST`  | `/api/rag/documents/:documentId/process`  | Protected | Extract text, chunk with overlap, generate Gemini vectors |
