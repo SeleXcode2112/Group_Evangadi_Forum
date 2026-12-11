@@ -617,6 +617,28 @@ This section documents personal profile management, bio customization, password 
 
 ---
 
+## 🌟 Additional Functionality 5: Password-Confirmed Account Deletion
+
+This section documents permanent self-service account removal with password verification and full file/database cleanup.
+
+### 1. Overview & Architecture
+
+* **Password Verification Guard**: Prevents accidental or unauthorized account deletion by verifying the authenticated user's current password (`bcrypt.compare`) before any data is removed. Wrong passwords return `HTTP 400 Bad Request` so the active session remains intact.
+* **Cascade & Disk Cleanup**: Deleting the user row cascades across child database records, while local avatar files (`uploads/avatars/`) and private Knowledge Base PDFs (`documents.storage_path`) are unlinked from disk.
+
+### 2. Features Breakdown
+
+* **Endpoint**: `DELETE /api/users/profile` (Protected, `deleteAccountValidation` + `deleteAccountController` + `deleteAccountService`)
+* **Request Body**: `{ "password": "..." }`
+
+### 3. UI / UX Specifications
+
+* **Profile Modal (`ProfileModal.jsx`) & Sidebar (`Sidebar.jsx`)**:
+  * Includes a password-protected danger zone for account deletion with confirmation feedback and toast/banner error handling if verification fails.
+  * On success, clears stored credentials and redirects back to `/auth`.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
@@ -629,6 +651,7 @@ This section documents personal profile management, bio customization, password 
 | **Add-on** |  `POST`  | `/api/auth/reset-password`                |   Public   | Validate reset token and update password hash             |
 | **Add-on** |  `GET`   | `/api/users/profile`                      | Protected | Fetch authenticated user's profile, bio, avatar, and role |
 | **Add-on** |  `PUT`   | `/api/users/profile`                      | Protected | Update first name, last name, and bio                     |
+| **Add-on** |  `DELETE` | `/api/users/profile`                      | Protected | Permanently delete account after password confirmation    |
 | **Add-on** |  `PUT`   | `/api/users/password`                     | Protected | Change password after verifying current password          |
 | **Add-on** |  `PUT`   | `/api/users/avatar`                       | Protected | Upload and update user profile picture                    |
 | **M-2** |  `POST`  | `/api/questions`                          | Protected | Create question & auto-embed via Gemini                   |
