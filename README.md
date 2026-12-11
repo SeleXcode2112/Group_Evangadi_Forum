@@ -639,6 +639,30 @@ This section documents permanent self-service account removal with password veri
 
 ---
 
+## 🌟 Additional Functionality 6: Public Member Profiles & Role Badges
+
+This section documents public member activity portfolios accessible by clicking any author's avatar or name across the forum.
+
+### 1. Overview & Architecture
+
+* **Privacy-Safe Portfolios**: Exposes a member's public identity (`firstName`, `lastName`, `avatar`, `bio`, `role`, `joinedAt`), contribution stats, recurring technical topics, and recent questions/answers—never returning email or password hashes.
+* **Topic Extraction**: Automatically scans the member's authored threads and replies to surface their most frequent technical topics (`javascript`, `react`, `node`, `express`, `mysql`, etc.).
+
+### 2. Features Breakdown
+
+* **Endpoint**: `GET /api/users/:userId/public-profile` (Protected, `memberIdParamValidation` + `getPublicMemberProfileController`)
+* **Returned Metrics**:
+  * `reputation`, `questionsAsked`, `answersPosted`, `acceptedSolutions`, `commentsPosted`, and `likesReceived` (combined question & answer likes).
+  * `topTopics`, recent `questions`, and recent `answers`.
+
+### 3. UI / UX Specifications
+
+* **Member Profile Page (`/members/:userId`, `MemberProfile.jsx`)**:
+  * Displays hero identity card with role badge (`user` / `moderator` / `super_admin`), bio, reputation summary, topic pills, and clickable links back to threads.
+  * Linked directly from author avatars and names on `Dashboard.jsx`, `MyQuestions.jsx`, and `QuestionDetail.jsx`.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
@@ -652,6 +676,7 @@ This section documents permanent self-service account removal with password veri
 | **Add-on** |  `GET`   | `/api/users/profile`                      | Protected | Fetch authenticated user's profile, bio, avatar, and role |
 | **Add-on** |  `PUT`   | `/api/users/profile`                      | Protected | Update first name, last name, and bio                     |
 | **Add-on** |  `DELETE` | `/api/users/profile`                      | Protected | Permanently delete account after password confirmation    |
+| **Add-on** |  `GET`   | `/api/users/:userId/public-profile`       | Protected | View member activity portfolio, stats, and role badge     |
 | **Add-on** |  `PUT`   | `/api/users/password`                     | Protected | Change password after verifying current password          |
 | **Add-on** |  `PUT`   | `/api/users/avatar`                       | Protected | Upload and update user profile picture                    |
 | **M-2** |  `POST`  | `/api/questions`                          | Protected | Create question & auto-embed via Gemini                   |
