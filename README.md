@@ -243,7 +243,7 @@ Milestone 2 is the beating heart of the community forum. It provides full thread
   * **Guidance Card**: Instructs learners on effective bug report structure (repro steps, minimal code, error messages).
   * **Rich Markdown Editor**: Supports bold, italic, code blocks, lists, and links with live preview.
   * **AI Draft Coach**: Users click *"AI suggestions"* to receive real-time Gemini feedback on how to improve their draft before posting.
-  * **Submission**: Posts to `POST /api/questions` and redirects directly to the newly created question thread.
+  * **Submission**: Posts to `POST /api/questions` and navigates to `/questions/published` (`QuestionPublished.jsx`) with links to view the thread, return to Dashboard, or ask another question.
 
 #### 📖 Task `T-16` & `T-20`: Question Detail Page (`/questions/:questionHash`)
 
@@ -263,80 +263,6 @@ Milestone 2 is the beating heart of the community forum. It provides full thread
   * Displays a personalized collection of only the questions created by the authenticated user (`GET /api/questions?mine=true`).
   * Uses the same styled question cards as the Dashboard with a distinct "YOURS" badge.
   * Provides an empty state pointing users to `/questions/ask` if they haven't asked any questions yet.
-
----
-
-## 🌟 Additional Functionality 8: Question Likes, Edit, Update & Delete
-
-This section documents question like toggles and author-restricted edit, update, and delete lifecycle controls for both questions and answers.
-
-### 1. Overview & Architecture
-
-* **Question Like Engagement**: Authenticated members can like or unlike questions in real time with a **Heart** toggle (`question_likes` composite primary key prevents duplicate votes).
-* **Author-Restricted Edit & Update**: Authors retain full control over their contributed questions (`title` and `content`) and answers (`content`) with inline rich-text editing controls.
-* **Author-Restricted Deletion**: Authors can safely delete their questions (with MySQL cascade cleanup for answers, vector embeddings, and likes) and answers.
-* **Defense-in-Depth Security**: Ownership restrictions are strictly validated in the backend controller and service layers, returning `HTTP 403 Forbidden` to non-authors.
-* **Consistent UI Icons**: Built with `lucide-react` (`Heart` for question likes, `Pencil` for edit, and `Trash2` for delete).
-
----
-
-### 2. Features Breakdown
-
-#### ❤️ Feature A: Question Likes System (Open to All Authenticated Users)
-
-* **Endpoints**:
-  * `POST /api/questions/:questionHash/like`
-  * `GET /api/questions/:questionHash/likes`
-* **Access**: Protected (Bearer Token)
-* **What it does**:
-  1. **Atomic Toggle Logic**: Clicking `<Heart />` calls `toggleQuestionLikeService`, inserting or removing a row in `question_likes` (`PRIMARY KEY (user_id, question_id)`) and returning `liked`, `userLiked`, and `likesCount`.
-  2. **Optimistic UI & Persistence**: `QuestionDetail.jsx` applies instant optimistic updates with automatic rollback on failure and hydrates active state via `GET /api/questions/:questionHash/likes`.
-  3. **Multi-Page Integration**: Available in the bottom `.question-footer` on `/questions/:questionHash` and directly after the replies counter on `/my-questions`.
-
-#### ✏️ Feature B: Edit & Update System (Author Only)
-
-* **Endpoints**:
-  * `PUT /api/questions/:questionHash`
-  * `PUT /api/answers/:answerId`
-* **Access**: Protected (Original Author Only)
-* **What it does**:
-  1. **Input Validation**: Questions require `title` (5–255 characters) and `content` (minimum 10 characters). Answers require `content` (minimum 20 characters; frontend caps plain text at 5,000 characters).
-  2. **Ownership Guard**: Backend compares `question.user_id` / `answer.user_id` against authenticated `req.user.id`.
-  3. **Inline Editor UI**: Clicking `<Pencil /> Edit` toggles an inline rich-text editor (`.edit-question-box` / `.edit-answer-box`) with **Save Changes** and **Cancel** buttons.
-
-#### 🗑️ Feature C: Delete System (Author Only)
-
-* **Endpoints**:
-  * `DELETE /api/questions/:questionHash`
-  * `DELETE /api/answers/:answerId`
-* **Access**: Protected (Original Author Only)
-* **What it does**:
-  1. **Ownership Guard**: Non-authors are blocked with `HTTP 403 Forbidden`.
-  2. **Cascade Clean-up**: Deleting a question triggers MySQL `ON DELETE CASCADE` to clean up child answers, likes, and `question_vectors`.
-  3. **Confirmation Dialog**: Prompts confirmation before permanently deleting a question or answer on `QuestionDetail.jsx` and `MyQuestions.jsx`.
-
----
-
-### 3. Security & Authorization Matrix
-
-| Action                     | Authenticated User | Content Author |    Non-Author Attempt    | Response on Violation                   |
-| :------------------------- | :----------------: | :------------: | :-----------------------: | :-------------------------------------- |
-| **Like / Unlike Question** |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                 |
-| **Edit / Update Question** |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
-| **Delete Question**        |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
-| **Edit / Update Answer**   |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
-| **Delete Answer**          |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
-
----
-
-### 4. UI / UX Design Specifications
-
-* **Main Question Card (`QuestionDetail.jsx`)**:
-  * Like (`<Heart />`), Edit (`<Pencil />`), and Delete (`<Trash2 />`) sit in the bottom `.question-footer` / `.question-actions` alongside Share, Save, and Answer count.
-* **Community Answers List (`QuestionDetail.jsx`)**:
-  * Author-only Edit (`<Pencil />`) and Delete (`<Trash2 />`) buttons appear in the top-right `.answer-header` / `.answer-actions`.
-* **My Questions Overview (`MyQuestions.jsx`)**:
-  * Delete (`<Trash2 />`) sits in `.myQuestions__headerRow`, and the `<Heart />` like toggle sits in `.myQuestions__meta`.
 
 ---
 
@@ -457,56 +383,13 @@ Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowled
 
 * **File**: `Frontend/src/pages/RagDocuments/RagDocuments.jsx` & `RagDocuments.module.css`
 * **What it does**:
-  * **Library Sidebar**: Lists all user-uploaded PDFs, their file sizes, relative upload dates, and interactive status badges (`PROCESSING` with spinner, `READY` in green, `FAILED` in red).
-  * **Upload Dropzone**: Allows dragging and dropping or selecting `.pdf` files, providing instant progress feedback.
-  * **Active Document Workspace**: Selecting any `READY` PDF opens the reading environment featuring:
-    * **Tab 1: Ask AI**: Chat input to submit questions to Gemini grounded strictly in the document text, with source citations.
-    * **Tab 2: Semantic Search**: Search bar to query document chunks with similarity percentage match bars.
-    * **Tab 3: PDF Preview**: Embedded PDF viewer rendering the authenticated PDF stream via `fetch` Blob URL.
-  * **Deletion Handling**: One-click removal with confirmation to delete files from both UI and backend storage.
-
----
-
-## 🌟 Additional Functionality 7: Admin Console (Roles, Moderation & Audit Log)
-
-This section documents the role-based `/admin` console for platform statistics, member management, content moderation, and traceable staff audit logging.
-
-### 1. Overview & Architecture
-
-* **Three-Tier Role Hierarchy (`user < moderator < super_admin`)**: Guarded in both the UI (`AdminRoute` + conditional Sidebar link) and backend (`requireRole` middleware).
-* **Live Database Role & Suspension Checks**: `authenticateUser` reads `role` and `is_suspended` from MySQL on every request, ensuring role changes and suspensions take effect immediately even for existing JWT tokens.
-* **Transactional Audit Trail**: Every role change, suspension/reactivation, and content removal writes a record to `admin_audit_log` within the same database transaction.
-
-### 2. Roles & Permissions
-
-| Role | Who | Can do |
-| :--- | :--- | :--- |
-| `user` | Every new account (default) | Normal forum use — no admin access |
-| `moderator` | Trusted helpers | View stats, suspend/reactivate **members**, remove any question/answer |
-| `super_admin` | Project owners | Everything a moderator can, **plus** change roles and read the audit log |
-
-> 🔑 **First super admin**: nobody can promote themselves through the API. Set the first one directly in MySQL:
-> ```sql
-> UPDATE users SET role = 'super_admin' WHERE email = 'your-email@example.com';
-> ```
-
-### 3. Safety Rules (Enforced on the Backend)
-
-* Suspended accounts receive `403` at login and on every API call; the frontend clears the session and redirects to `/auth`.
-* Staff can only suspend members with a **lower** role than their own, and nobody can suspend themselves or change their own role.
-* The **last super admin** can never be demoted.
-* Admins cannot open other users' private RAG PDFs.
-
-### 4. Backend & Frontend Breakdown
-
-* **Backend (`Backend/src/api/admin/` & `middleware/require-role.js`)**:
-  * Endpoints mounted at `/api/admin` (`stats`, `users`, `users/:userId/role`, `users/:userId/status`, `questions`, `answers`, `audit-log`).
-  * Schema migrations (`002_add_admin_roles.sql` and `runSchemaMigrations`) add `users.role`, `users.is_suspended`, and `admin_audit_log`.
-* **Frontend (`Frontend/src/pages/Admin/`)**:
-  * **Overview** — six stat tiles and a 14-day questions/answers activity chart.
-  * **Users** — search by name/email, filter by role and status, change roles (super admin), suspend/reactivate with a reason.
-  * **Content** — switch between questions and answers, search, remove with confirmation + reason.
-  * **Audit log** — history of every staff action (super admin only).
+  * **Library Sidebar**: Lists all user-uploaded PDFs with interactive status badges (`PROCESSING`, `READY`, `FAILED`) and polls every 4 seconds while any document is processing.
+  * **Upload Dropzone**: Allows selecting `.pdf` files and triggering upload/processing.
+  * **Active Document Workspace**: Selecting a `READY` PDF enables three stacked sections in the reader pane:
+    * **Reader (PDF Preview)**: Embedded PDF viewer rendering the authenticated PDF stream via `fetch` Blob URL.
+    * **Semantic Search**: Search bar to query document chunks with similarity scores and chunk indices.
+    * **Ask with AI**: Question input grounded strictly in retrieved document passages (`RagAnswerBody`).
+  * **Deletion Handling**: One-click removal to delete files from both UI and backend storage.
 
 ---
 
@@ -654,6 +537,123 @@ This section documents public member activity portfolios accessible by clicking 
 * **Member Profile Page (`/members/:userId`, `MemberProfile.jsx`)**:
   * Displays hero identity card with role badge (`user` / `moderator` / `super_admin`), bio, reputation summary, topic pills, and clickable links back to threads.
   * Linked directly from author avatars and names on `Dashboard.jsx`, `MyQuestions.jsx`, and `QuestionDetail.jsx`.
+
+---
+
+## 🌟 Additional Functionality 7: Admin Console (Roles, Moderation & Audit Log)
+
+This section documents the role-based `/admin` console for platform statistics, member management, content moderation, and traceable staff audit logging.
+
+### 1. Overview & Architecture
+
+* **Three-Tier Role Hierarchy (`user < moderator < super_admin`)**: Guarded in both the UI (`AdminRoute` + conditional Sidebar link) and backend (`requireRole` middleware).
+* **Live Database Role & Suspension Checks**: `authenticateUser` reads `role` and `is_suspended` from MySQL on every request, ensuring role changes and suspensions take effect immediately even for existing JWT tokens.
+* **Transactional Audit Trail**: Every role change, suspension/reactivation, and content removal writes a record to `admin_audit_log` within the same database transaction.
+
+### 2. Roles & Permissions
+
+| Role | Who | Can do |
+| :--- | :--- | :--- |
+| `user` | Every new account (default) | Normal forum use — no admin access |
+| `moderator` | Trusted helpers | View stats, suspend/reactivate **members**, remove any question/answer |
+| `super_admin` | Project owners | Everything a moderator can, **plus** change roles and read the audit log |
+
+> 🔑 **First super admin**: nobody can promote themselves through the API. Set the first one directly in MySQL:
+> ```sql
+> UPDATE users SET role = 'super_admin' WHERE email = 'your-email@example.com';
+> ```
+
+### 3. Safety Rules (Enforced on the Backend)
+
+* Suspended accounts receive `403` at login and on every API call; the frontend clears the session and redirects to `/auth`.
+* Staff can only suspend members with a **lower** role than their own, and nobody can suspend themselves or change their own role.
+* The **last super admin** can never be demoted.
+* Admins cannot open other users' private RAG PDFs.
+
+### 4. Backend & Frontend Breakdown
+
+* **Backend (`Backend/src/api/admin/` & `middleware/require-role.js`)**:
+  * Endpoints mounted at `/api/admin` (`stats`, `users`, `users/:userId/role`, `users/:userId/status`, `questions`, `answers`, `audit-log`).
+  * Schema migrations (`002_add_admin_roles.sql` and `runSchemaMigrations`) add `users.role`, `users.is_suspended`, and `admin_audit_log`.
+* **Frontend (`Frontend/src/pages/Admin/`)**:
+  * **Overview** — six stat tiles and a 14-day questions/answers activity chart.
+  * **Users** — search by name/email, filter by role and status, change roles (super admin), suspend/reactivate with a reason.
+  * **Content** — switch between questions and answers, search, remove with confirmation + reason.
+  * **Audit log** — history of every staff action (super admin only).
+
+---
+
+## 🌟 Additional Functionality 8: Question Likes, Edit, Update & Delete
+
+This section documents question like toggles and author-restricted edit, update, and delete lifecycle controls for both questions and answers.
+
+### 1. Overview & Architecture
+
+* **Question Like Engagement**: Authenticated members can like or unlike questions in real time with a **Heart** toggle (`question_likes` composite primary key prevents duplicate votes).
+* **Author-Restricted Edit & Update**: Authors retain full control over their contributed questions (`title` and `content`) and answers (`content`) with inline rich-text editing controls.
+* **Author-Restricted Deletion**: Authors can safely delete their questions (with MySQL cascade cleanup for answers, vector embeddings, and likes) and answers.
+* **Defense-in-Depth Security**: Ownership restrictions are strictly validated in the backend controller and service layers, returning `HTTP 403 Forbidden` to non-authors.
+* **Consistent UI Icons**: Built with `lucide-react` (`Heart` for question likes, `Pencil` for edit, and `Trash2` for delete).
+
+---
+
+### 2. Features Breakdown
+
+#### ❤️ Feature A: Question Likes System (Open to All Authenticated Users)
+
+* **Endpoints**:
+  * `POST /api/questions/:questionHash/like`
+  * `GET /api/questions/:questionHash/likes`
+* **Access**: Protected (Bearer Token)
+* **What it does**:
+  1. **Atomic Toggle Logic**: Clicking `<Heart />` calls `toggleQuestionLikeService`, inserting or removing a row in `question_likes` (`PRIMARY KEY (user_id, question_id)`) and returning `liked`, `userLiked`, and `likesCount`.
+  2. **Optimistic UI & Persistence**: `QuestionDetail.jsx` applies instant optimistic updates with automatic rollback on failure and hydrates active state via `GET /api/questions/:questionHash/likes`.
+  3. **Multi-Page Integration**: Available in the bottom `.question-footer` on `/questions/:questionHash` and directly after the replies counter on `/my-questions`.
+
+#### ✏️ Feature B: Edit & Update System (Author Only)
+
+* **Endpoints**:
+  * `PUT /api/questions/:questionHash`
+  * `PUT /api/answers/:answerId`
+* **Access**: Protected (Original Author Only)
+* **What it does**:
+  1. **Input Validation**: Questions require `title` (5–255 characters) and `content` (minimum 10 characters). Answers require `content` (minimum 20 characters; frontend caps plain text at 5,000 characters).
+  2. **Ownership Guard**: Backend compares `question.user_id` / `answer.user_id` against authenticated `req.user.id`.
+  3. **Inline Editor UI**: Clicking `<Pencil /> Edit` toggles an inline rich-text editor (`.edit-question-box` / `.edit-answer-box`) with **Save Changes** and **Cancel** buttons.
+
+#### 🗑️ Feature C: Delete System (Author Only)
+
+* **Endpoints**:
+  * `DELETE /api/questions/:questionHash`
+  * `DELETE /api/answers/:answerId`
+* **Access**: Protected (Original Author Only)
+* **What it does**:
+  1. **Ownership Guard**: Non-authors are blocked with `HTTP 403 Forbidden`.
+  2. **Cascade Clean-up**: Deleting a question triggers MySQL `ON DELETE CASCADE` to clean up child answers, likes, and `question_vectors`.
+  3. **Confirmation Dialog**: Prompts confirmation before permanently deleting a question or answer on `QuestionDetail.jsx` and `MyQuestions.jsx`.
+
+---
+
+### 3. Security & Authorization Matrix
+
+| Action                     | Authenticated User | Content Author |    Non-Author Attempt    | Response on Violation                   |
+| :------------------------- | :----------------: | :------------: | :-----------------------: | :-------------------------------------- |
+| **Like / Unlike Question** |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                 |
+| **Edit / Update Question** |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
+| **Delete Question**        |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
+| **Edit / Update Answer**   |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
+| **Delete Answer**          |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
+
+---
+
+### 4. UI / UX Design Specifications
+
+* **Main Question Card (`QuestionDetail.jsx`)**:
+  * Like (`<Heart />`), Edit (`<Pencil />`), and Delete (`<Trash2 />`) sit in the bottom `.question-footer` / `.question-actions` alongside Share, Save, and Answer count.
+* **Community Answers List (`QuestionDetail.jsx`)**:
+  * Author-only Edit (`<Pencil />`) and Delete (`<Trash2 />`) buttons appear in the top-right `.answer-header` / `.answer-actions`.
+* **My Questions Overview (`MyQuestions.jsx`)**:
+  * Delete (`<Trash2 />`) sits in `.myQuestions__headerRow`, and the `<Heart />` like toggle sits in `.myQuestions__meta`.
 
 ---
 
@@ -913,9 +913,10 @@ This section documents the formatted writing/rendering pipeline, responsive navi
 
 * **Runtime**: Node.js (ES Modules)
 * **Framework**: Express 5.x
-* **Database**: MySQL with connection pooling (`mysql2/promise`)
+* **Database**: MySQL with connection pooling (`mysql2/promise`, including `question_views` view tracking)
 * **Security & Auth**: `bcryptjs` (password hashing), `jsonwebtoken` (JWT access tokens)
 * **Validation**: `express-validator`
+* **Email**: `nodemailer` (password reset email delivery)
 * **File Processing & PDF**: `multer` (multipart upload buffer), `pdf-parse` (PDF binary text extraction)
 * **AI & Embeddings**: `@google/genai` (Google Gemini 2.5/3.5 models & `gemini-embedding-001`)
 
@@ -925,9 +926,9 @@ This section documents the formatted writing/rendering pipeline, responsive navi
 * **Library**: React 19.x
 * **Routing**: React Router v7
 * **Animation & Icons**: Framer Motion, Lucide React
-* **Styling**: CSS Modules with design tokens
+* **Rich Text & Media**: `@tiptap/react` (with StarterKit & Underline), `dompurify`, `react-easy-crop`, `react-markdown`
+* **Styling**: CSS Modules with design tokens (`ThemeContext` light/dark variables)
 * **HTTP Client**: Axios with interceptors
-* **Markdown**: React Markdown
 
 ---
 
