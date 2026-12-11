@@ -592,6 +592,31 @@ This section documents real-time password validation criteria displayed during r
 
 ---
 
+## 🌟 Additional Functionality 4: User Profile, Password Update & Avatar Upload
+
+This section documents personal profile management, bio customization, password updates, and cropped profile image uploads.
+
+### 1. Overview & Architecture
+
+* **Authenticated Profile Controls**: Signed-in users can view and update their `firstName`, `lastName`, and `bio`, change their password after verifying their current password, and upload a cropped profile picture.
+* **Persistent Avatar Storage**: Uploads are processed via Multer (`user.upload.config.js`), automatically creating `uploads/avatars/` if missing, and served from the backend so avatars appear across threads, replies, and sidebars.
+
+### 2. Features Breakdown
+
+* **Endpoints** (`Backend/src/api/user/routes/user.routes.js`, Protected):
+  * `GET /api/users/profile` — Returns the authenticated user's profile (`id`, `firstName`, `lastName`, `email`, `bio`, `avatar`, `role`).
+  * `PUT /api/users/profile` — Updates `firstName`, `lastName`, and `bio`.
+  * `PUT /api/users/password` — Verifies `currentPassword` with `bcrypt.compare` before hashing and saving `newPassword`.
+  * `PUT /api/users/avatar` — Accepts `multipart/form-data` (`avatar`) and persists the updated image URL.
+
+### 3. UI / UX Specifications
+
+* **Profile Modal (`ProfileModal.jsx`) & Sidebar (`Sidebar.jsx`)**:
+  * Triggered from the user avatar/card in the Sidebar; integrates interactive image cropping via `react-easy-crop` before upload.
+  * Syncs updates immediately into `AuthContext` and `localStorage` so the new name and avatar reflect across the app without re-logging in.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
@@ -602,6 +627,10 @@ This section documents real-time password validation criteria displayed during r
 | **Add-on** |  `POST`  | `/api/auth/google`                        |   Public   | Sign in or register via Google OAuth or local Gmail mode  |
 | **Add-on** |  `POST`  | `/api/auth/forgot-password`               |   Public   | Send password reset link to verified account email        |
 | **Add-on** |  `POST`  | `/api/auth/reset-password`                |   Public   | Validate reset token and update password hash             |
+| **Add-on** |  `GET`   | `/api/users/profile`                      | Protected | Fetch authenticated user's profile, bio, avatar, and role |
+| **Add-on** |  `PUT`   | `/api/users/profile`                      | Protected | Update first name, last name, and bio                     |
+| **Add-on** |  `PUT`   | `/api/users/password`                     | Protected | Change password after verifying current password          |
+| **Add-on** |  `PUT`   | `/api/users/avatar`                       | Protected | Upload and update user profile picture                    |
 | **M-2** |  `POST`  | `/api/questions`                          | Protected | Create question & auto-embed via Gemini                   |
 | **M-2** |  `GET`  | `/api/questions`                          | Protected | List questions (supports keyword search & `mine=true`)  |
 | **M-2** |  `GET`  | `/api/questions/:questionHash`            | Protected | Get question details & community answers                  |
