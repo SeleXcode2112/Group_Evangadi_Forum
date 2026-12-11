@@ -17,7 +17,7 @@ DROP TABLE IF EXISTS notifications;
 -- ===== START by RG: notifications table =====
 CREATE TABLE IF NOT EXISTS notifications (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  user_id INT NOT NULL,
+  user_id BIGINT NOT NULL,
   type VARCHAR(20) NOT NULL DEFAULT 'reply',
   actor_id INT NULL,
   answer_id INT NULL,
