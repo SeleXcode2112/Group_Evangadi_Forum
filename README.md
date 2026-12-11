@@ -830,6 +830,18 @@ This section documents feed filtering, date-range queries, URL state synchroniza
 
 ---
 
+## 🌟 Additional Functionality 17: Rich-Text Editor, Responsive Sidebar & Custom Dialogs
+
+This section documents the formatted writing/rendering pipeline, responsive navigation layout, and custom in-app alert/confirmation UI polish.
+
+### 1. Overview & Architecture
+
+* **Tiptap Rich-Text Editing & Sanitized Rendering**: Question forms, answer forms, and inline edit modes use Tiptap (`@tiptap/react` + `@tiptap/starter-kit` + `@tiptap/extension-underline`), while `RichTextContent.jsx` and `richText.js` sanitize HTML with `dompurify` and render structured question sections and formatted code blocks safely.
+* **Responsive Collapsible Sidebar (`Sidebar.jsx` & `Layout.jsx`)**: Supports desktop rail collapse/expand (`PanelLeftClose` / `PanelLeftOpen`) as well as a mobile slide-out drawer with Escape-key and backdrop dismissal.
+* **Custom In-App Toasts & Confirm Dialogs (`QuestionDetail.jsx`)**: Replaces native browser `alert()` and `window.confirm()` dialogs with styled floating alert toasts and confirmation modals for deleting questions, answers, and comments.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
