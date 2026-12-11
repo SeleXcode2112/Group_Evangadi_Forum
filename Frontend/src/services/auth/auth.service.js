@@ -1,5 +1,7 @@
 import { apiClient } from '../core/api.client.js';
 
+const GOOGLE_ACCOUNTS_STORAGE_KEY = 'evangadi_google_accounts';
+
 /**
  * Registers a new user.
  * @param {Object} userData - User details for registration.
@@ -29,6 +31,110 @@ async function login(credentials) {
   } catch (error) {
     throw handleAuthError(error);
   }
+}
+
+/**
+ * Fetches Google OAuth configuration (checks frontend env first, then backend).
+ */
+async function getGoogleAuthConfig() {
+  const envClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || null;
+  try {
+    const response = await apiClient.get('/api/auth/google/config');
+    const backendConfig = response.data || {};
+    const clientId = envClientId || backendConfig.clientId || null;
+    return {
+      googleOAuthEnabled: Boolean(clientId),
+      clientId,
+      localFallbackEnabled:
+        backendConfig.localFallbackEnabled !== undefined
+          ? backendConfig.localFallbackEnabled
+          : !clientId,
+    };
+  } catch {
+    return {
+      googleOAuthEnabled: Boolean(envClientId),
+      clientId: envClientId,
+      localFallbackEnabled: !envClientId,
+    };
+  }
+}
+
+/**
+ * Authenticates a user using Google OAuth tokens or local Gmail picker payload.
+ * @param {Object} payload - { credential?, accessToken?, mode?, email?, firstName?, lastName?, avatar? }
+ */
+async function loginWithGoogle(payload) {
+  try {
+    const response = await apiClient.post('/api/auth/google', payload);
+    const { user, token } = response.data;
+
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(user));
+
+    if (user?.email) {
+      saveGoogleAccount({
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        avatar: user.avatar || null,
+      });
+    }
+
+    return { user, token };
+  } catch (error) {
+    throw handleAuthError(error);
+  }
+}
+
+/**
+ * Reads previously used Google/Gmail accounts stored in localStorage.
+ */
+function getSavedGoogleAccounts() {
+  try {
+    const raw = localStorage.getItem(GOOGLE_ACCOUNTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter(item => item && typeof item.email === 'string')
+      : [];
+  } catch {
+    localStorage.removeItem(GOOGLE_ACCOUNTS_STORAGE_KEY);
+    return [];
+  }
+}
+
+/**
+ * Saves or updates a Google/Gmail account in the browser's quick-account list.
+ */
+function saveGoogleAccount(account) {
+  if (!account?.email) return [];
+  const normalizedEmail = account.email.trim().toLowerCase();
+  const nextEntry = {
+    email: normalizedEmail,
+    firstName: account.firstName || '',
+    lastName: account.lastName || '',
+    avatar: account.avatar || null,
+    lastUsedAt: new Date().toISOString(),
+  };
+
+  const existing = getSavedGoogleAccounts().filter(
+    item => item.email.toLowerCase() !== normalizedEmail,
+  );
+  const updated = [nextEntry, ...existing].slice(0, 6);
+  localStorage.setItem(GOOGLE_ACCOUNTS_STORAGE_KEY, JSON.stringify(updated));
+  return updated;
+}
+
+/**
+ * Removes a saved Google/Gmail account from the quick-account list.
+ */
+function removeSavedGoogleAccount(email) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const updated = getSavedGoogleAccounts().filter(
+    item => item.email.toLowerCase() !== normalizedEmail,
+  );
+  localStorage.setItem(GOOGLE_ACCOUNTS_STORAGE_KEY, JSON.stringify(updated));
+  return updated;
 }
 
 /**
@@ -135,6 +241,11 @@ async function resetPassword({ token, newPassword }) {
 export const authService = {
   register,
   login,
+  loginWithGoogle,
+  getGoogleAuthConfig,
+  getSavedGoogleAccounts,
+  saveGoogleAccount,
+  removeSavedGoogleAccount,
   requestPasswordReset,
   resetPassword,
   logout,

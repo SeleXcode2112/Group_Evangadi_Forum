@@ -4,12 +4,15 @@ import {
   loginController,
   forgotPasswordController,
   resetPasswordController,
+  googleConfigController,
+  googleLoginController,
 } from '../controller/auth.controller.js';
 import {
   registerValidation,
   loginValidation,
   forgotPasswordValidation,
   resetPasswordValidation,
+  googleLoginValidation,
 } from '../validations/auth.validation.js';
 
 const router = express.Router();
@@ -49,5 +52,19 @@ router.post(
   resetPasswordValidation,
   resetPasswordController
 );
+
+/**
+ * @route GET /api/auth/google/config
+ * @desc Get public Google OAuth configuration
+ * @access Public
+ */
+router.get('/google/config', googleConfigController);
+
+/**
+ * @route POST /api/auth/google
+ * @desc Authenticate or register a user via Google OAuth or local Gmail picker
+ * @access Public
+ */
+router.post('/google', googleLoginValidation, googleLoginController);
 
 export default router;

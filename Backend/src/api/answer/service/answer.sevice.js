@@ -18,6 +18,60 @@ import {
     ForbiddenError,
 } from "../../../utils/errors/index.js";
 
+export const ACCEPTED_ANSWER_REPUTATION = 15;
+
+/**
+ * Recomputes authoritative reputation from accepted answers (+15 each) for the
+ * given user IDs and returns a map of { [userId]: updatedReputation }.
+ */
+export const syncUsersReputation = async (userIds, conn = null) => {
+    const uniqueIds = [
+        ...new Set(
+            (userIds || [])
+                .map((id) => Number(id))
+                .filter((id) => Number.isInteger(id) && id > 0),
+        ),
+    ];
+
+    if (uniqueIds.length === 0) {
+        return {};
+    }
+
+    const runQuery = async (sql, params) => {
+        if (conn) {
+            const [rows] = await conn.execute(sql, params);
+            return rows;
+        }
+        return safeExecute(sql, params);
+    };
+
+    const placeholders = uniqueIds.map(() => "?").join(", ");
+
+    await runQuery(
+        `UPDATE users u
+         SET u.reputation = COALESCE((
+           SELECT COUNT(*) * ${ACCEPTED_ANSWER_REPUTATION}
+           FROM answers a
+           WHERE a.user_id = u.user_id AND COALESCE(a.is_accepted, 0) = 1
+         ), 0)
+         WHERE u.user_id IN (${placeholders})`,
+        uniqueIds,
+    );
+
+    const rows = await runQuery(
+        `SELECT user_id, COALESCE(reputation, 0) AS reputation
+         FROM users
+         WHERE user_id IN (${placeholders})`,
+        uniqueIds,
+    );
+
+    const reputations = {};
+    for (const row of rows) {
+        reputations[Number(row.user_id)] = Number(row.reputation || 0);
+    }
+    return reputations;
+};
+
 const getQuestionOwner = async (questionId) => {
     const rows = await safeExecute(
         "SELECT question_id, user_id FROM questions WHERE question_id = ? LIMIT 1",
@@ -149,9 +203,10 @@ export const getSingleQuestionService = async (paramInput) => {
  * @returns {Promise<{ deleted: boolean, answerId: number }>}
  */
 export const deleteAnswerService = async ({ answerId, userId }) => {
-    // Step 1: Query answer existence and author ID
+    // Step 1: Query answer existence, author ID, and acceptance status
     const rows = await safeExecute(
-        `SELECT answer_id, user_id, question_id FROM answers WHERE answer_id = ? LIMIT 1`,
+        `SELECT answer_id, user_id, question_id, COALESCE(is_accepted, 0) AS is_accepted
+         FROM answers WHERE answer_id = ? LIMIT 1`,
         [Number(answerId)],
     );
 
@@ -174,6 +229,11 @@ export const deleteAnswerService = async ({ answerId, userId }) => {
         `DELETE FROM answers WHERE answer_id = ? AND user_id = ?`,
         [Number(answerId), userId],
     );
+
+    // Step 5: Recompute solver reputation if an accepted answer was removed
+    if (Boolean(answer.is_accepted)) {
+        await syncUsersReputation([Number(answer.user_id)]);
+    }
 
     return {
         deleted: true,
@@ -411,7 +471,7 @@ export const toggleAcceptedAnswerService = async ({ answerId, userId }) => {
     );
   }
 
-  // 3. Toggle logic
+  // 3. Toggle logic using authoritative reputation sync
   if (isCurrentlyAccepted) {
     // Unmark answer as accepted
     await safeExecute(
@@ -419,56 +479,48 @@ export const toggleAcceptedAnswerService = async ({ answerId, userId }) => {
       [Number(answerId)]
     );
 
-    // Deduct reputation (ensure reputation does not drop below 0)
-    await safeExecute(
-      `UPDATE users SET reputation = GREATEST(0, reputation - 15) WHERE user_id = ?`,
-      [solverId]
-    );
+    const updatedReputations = await syncUsersReputation([solverId]);
 
     return {
       answerId: Number(answerId),
       questionId,
       isAccepted: false,
+      solverId,
+      solverReputation: updatedReputations[solverId] ?? 0,
+      updatedReputations,
       message: "Solution unaccepted.",
     };
   } else {
-    // Check if another answer was previously accepted on this question to adjust reputation
+    // Capture any previously accepted answer authors on this question before switching
     const prevAccepted = await safeExecute(
-      `SELECT answer_id, user_id FROM answers WHERE question_id = ? AND is_accepted = TRUE`,
+      `SELECT answer_id, user_id FROM answers WHERE question_id = ? AND COALESCE(is_accepted, 0) = 1`,
       [questionId]
     );
+    const affectedUserIds = [
+      solverId,
+      ...prevAccepted.map((prev) => Number(prev.user_id)),
+    ];
 
-    for (const prev of prevAccepted) {
-      if (Number(prev.user_id) !== solverId) {
-        await safeExecute(
-          `UPDATE users SET reputation = GREATEST(0, reputation - 15) WHERE user_id = ?`,
-          [Number(prev.user_id)]
-        );
-      }
-    }
-
-    // Reset all answers for this question to not accepted
+    // Reset all answers for this question to not accepted, then mark target accepted
     await safeExecute(
       `UPDATE answers SET is_accepted = FALSE WHERE question_id = ?`,
       [questionId]
     );
 
-    // Mark target answer as accepted
     await safeExecute(
       `UPDATE answers SET is_accepted = TRUE WHERE answer_id = ?`,
       [Number(answerId)]
     );
 
-    // Award +15 reputation to solver
-    await safeExecute(
-      `UPDATE users SET reputation = reputation + 15 WHERE user_id = ?`,
-      [solverId]
-    );
+    const updatedReputations = await syncUsersReputation(affectedUserIds);
 
     return {
       answerId: Number(answerId),
       questionId,
       isAccepted: true,
+      solverId,
+      solverReputation: updatedReputations[solverId] ?? 0,
+      updatedReputations,
       message: "Marked as accepted solution! Solver awarded +15 reputation.",
     };
   }

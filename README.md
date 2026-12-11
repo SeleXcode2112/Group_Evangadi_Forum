@@ -243,7 +243,7 @@ Milestone 2 is the beating heart of the community forum. It provides full thread
   * **Guidance Card**: Instructs learners on effective bug report structure (repro steps, minimal code, error messages).
   * **Rich Markdown Editor**: Supports bold, italic, code blocks, lists, and links with live preview.
   * **AI Draft Coach**: Users click *"AI suggestions"* to receive real-time Gemini feedback on how to improve their draft before posting.
-  * **Submission**: Posts to `POST /api/questions` and redirects directly to the newly created question thread.
+  * **Submission**: Posts to `POST /api/questions` and navigates to `/questions/published` (`QuestionPublished.jsx`) with links to view the thread, return to Dashboard, or ask another question.
 
 #### 📖 Task `T-16` & `T-20`: Question Detail Page (`/questions/:questionHash`)
 
@@ -263,86 +263,6 @@ Milestone 2 is the beating heart of the community forum. It provides full thread
   * Displays a personalized collection of only the questions created by the authenticated user (`GET /api/questions?mine=true`).
   * Uses the same styled question cards as the Dashboard with a distinct "YOURS" badge.
   * Provides an empty state pointing users to `/questions/ask` if they haven't asked any questions yet.
-
----
-
-## 🌟 Additional Functionality: Like, Edit, Update & Delete
-
-This section documents the forum engagement and content lifecycle features implemented to enable community recognition and secure author management.
-
-### 1. Overview & Architecture
-
-* **Like / Dislike Engagement**: Authenticated members can react to both questions and answers in real time—using a **Heart Like / Unlike** toggle on questions and a **ThumbsUp Like / ThumbsDown Dislike** reaction toggle on community answers, preventing duplicate votes.
-* **Author-Restricted Edit & Update**: Authors retain full control over their contributed questions (title and content) and answers (content), with intuitive inline editing controls.
-* **Author-Restricted Deletion**: Authors can safely delete their questions (with automated database cascade deletion for answers, vector embeddings, and likes) and answers.
-* **Defense-in-Depth Security**: Ownership restrictions are not only reflected in the UI, but strictly validated at the backend controller and service layers. Non-authors attempting modification receive an immediate `HTTP 403 Forbidden` response.
-* **Consistent UI Icons**: Built with lightweight, accessible icons from `lucide-react` (`Heart` for question likes, `ThumbsUp` and `ThumbsDown` for answer reactions, `Pencil` for edit, and `Trash2` for delete).
-
----
-
-### 2. Features Breakdown
-
-#### ❤️ Feature A: Question Likes & Answer Like / Dislike System (Open to All Authenticated Users)
-
-* **Endpoints**:
-  * **Questions**: `POST /api/questions/:questionHash/like` & `GET /api/questions/:questionHash/likes`
-  * **Answers**: `POST /api/answers/:answerId/like`, `POST /api/answers/:answerId/dislike`, & `GET /api/answers/:answerId/likes`
-* **Access**: Protected (Bearer Token)
-* **What it does**:
-  1. **Question Atomic Toggle Logic**: Clicking `<Heart />` calls `toggleQuestionLikeService`, inserting or removing a row in `question_likes` (`PRIMARY KEY (user_id, question_id)`) and returning `liked`, `userLiked`, and `likesCount`.
-  2. **Answer Reaction Toggle & Switching**: Clicking `<ThumbsUp />` or `<ThumbsDown />` calls `toggleAnswerReactionService` backed by `answer_reactions` (`PRIMARY KEY (user_id, answer_id)` with `reaction ENUM('like', 'dislike')`). Clicking the same button removes the reaction; clicking the opposite button atomically switches between `like` and `dislike`.
-  3. **Optimistic UI & State Persistence**: `QuestionDetail.jsx` applies instant optimistic updates with automatic rollback on failure. The backend returns `liked`, `disliked`, `userLiked`, `userDisliked`, `likesCount`, and `dislikesCount` so active states persist across page navigations.
-  4. **Multi-Page Integration**:
-     * **Question Detail Page (`/questions/:questionHash`)**: Question heart like in the bottom `.question-footer`; answer `<ThumbsUp />` like and `<ThumbsDown />` dislike in the top `.answer-header` of each community answer.
-     * **My Questions Page (`/my-questions`)**: Interactive `<Heart />` like button rendered directly after the replies counter.
-
-#### ✏️ Feature B: Edit & Update System (Author Only)
-
-* **Endpoints**:
-  * `PUT /api/questions/:questionHash`
-  * `PUT /api/answers/:answerId`
-* **Access**: Protected (Original Author Only)
-* **What it does**:
-  1. **Input Validation**: Questions require `title` (5–255 characters) and `content` (minimum 10 characters, checked against extracted plain text from rich-text HTML). Answers require `content` (minimum 20 characters; frontend enforces max 5000 characters).
-  2. **Ownership Guard**: Backend compares `question.user_id` / `answer.user_id` against authenticated `req.user.id`.
-  3. **Inline Editor UI**: Clicking `<Pencil /> Edit` toggles an inline input/textarea form (`.edit-question-box` / `.edit-answer-box`) directly within the card, with **Save Changes** and **Cancel** buttons.
-
-#### 🗑️ Feature C: Delete System (Author Only)
-
-* **Endpoints**:
-  * `DELETE /api/questions/:questionHash`
-  * `DELETE /api/answers/:answerId`
-* **Access**: Protected (Original Author Only)
-* **What it does**:
-  1. **Ownership Guard**: Strictly restricted to the author who created the content. Non-authors are blocked with `HTTP 403 Forbidden`.
-  2. **Cascade Clean-up**: Deleting a question utilizes MySQL `ON DELETE CASCADE` to automatically and safely clean up all child answers and vector embeddings in `question_vectors`.
-  3. **User Confirmation**: Triggers a `window.confirm` dialog to guard against accidental deletion.
-  4. **UI Integration**: Accessible via `<Trash2 />` on Question Detail (question footer & answer header) and as a quick action on My Questions.
-
----
-
-### 3. Security & Authorization Matrix
-
-| Action                           | Authenticated User | Content Author |    Non-Author Attempt    | Response on Violation                       |
-| :------------------------------- | :----------------: | :------------: | :-----------------------: | :------------------------------------------ |
-| **Like / Unlike Question** |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                   |
-| **Like / Dislike Answer**  |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                   |
-| **Edit / Update Question** |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
-| **Delete Question**        |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
-| **Edit / Update Answer**   |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
-| **Delete Answer**          |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
-
----
-
-### 4. UI / UX Design Specifications
-
-* **Main Question Card (`QuestionDetail.jsx`)**:
-  * Author header, title, and rich-text content sit cleanly at the top.
-  * Like button (`<Heart />`), Edit button (`<Pencil />`), and Delete button (`<Trash2 />`) sit in the **bottom footer** (`.question-footer` / `.question-actions`) alongside Share, Save, and Answer count.
-* **Community Answers List (`QuestionDetail.jsx`)**:
-  * Action buttons (**Like `<ThumbsUp />`**, **Dislike `<ThumbsDown />`**, **Edit `<Pencil />`**, and **Delete `<Trash2 />`**) are positioned at the **top right header** (`.answer-header` / `.answer-actions`) of each answer card for instant access.
-* **My Questions Overview (`MyQuestions.jsx`)**:
-  * Delete button (`<Trash2 />`) sits in the card header row (`.myQuestions__headerRow`), and the Like button (`<Heart />`) with dynamic counter sits immediately **after the replies counter** in `.myQuestions__meta`.
 
 ---
 
@@ -463,21 +383,174 @@ Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowled
 
 * **File**: `Frontend/src/pages/RagDocuments/RagDocuments.jsx` & `RagDocuments.module.css`
 * **What it does**:
-  * **Library Sidebar**: Lists all user-uploaded PDFs, their file sizes, relative upload dates, and interactive status badges (`PROCESSING` with spinner, `READY` in green, `FAILED` in red).
-  * **Upload Dropzone**: Allows dragging and dropping or selecting `.pdf` files, providing instant progress feedback.
-  * **Active Document Workspace**: Selecting any `READY` PDF opens the reading environment featuring:
-    * **Tab 1: Ask AI**: Chat input to submit questions to Gemini grounded strictly in the document text, with source citations.
-    * **Tab 2: Semantic Search**: Search bar to query document chunks with similarity percentage match bars.
-    * **Tab 3: PDF Preview**: Embedded PDF viewer rendering the authenticated PDF stream via `fetch` Blob URL.
-  * **Deletion Handling**: One-click removal with confirmation to delete files from both UI and backend storage.
+  * **Library Sidebar**: Lists all user-uploaded PDFs with interactive status badges (`PROCESSING`, `READY`, `FAILED`) and polls every 4 seconds while any document is processing.
+  * **Upload Dropzone**: Allows selecting `.pdf` files and triggering upload/processing.
+  * **Active Document Workspace**: Selecting a `READY` PDF enables three stacked sections in the reader pane:
+    * **Reader (PDF Preview)**: Embedded PDF viewer rendering the authenticated PDF stream via `fetch` Blob URL.
+    * **Semantic Search**: Search bar to query document chunks with similarity scores and chunk indices.
+    * **Ask with AI**: Question input grounded strictly in retrieved document passages (`RagAnswerBody`).
+  * **Deletion Handling**: One-click removal to delete files from both UI and backend storage.
 
 ---
 
-## 🛡️ Additional Feature: Admin Console (Roles, Moderation & Audit Log)
+## 🌟 Additional Functionality 1: Google OAuth & Gmail Sign-In
 
-A role-based dashboard at **`/admin`** that keeps the forum healthy: platform statistics, member management, content moderation and a full history of staff actions.
+This section documents Google account authentication and the development-friendly local Gmail picker fallback integrated into the login flow.
 
-### 1. Roles
+### 1. Overview & Architecture
+
+* **Dual Authentication Modes**: Supports standard Google OAuth (`credential` ID token / `accessToken` verified via Google userinfo) as well as a local Gmail picker fallback when `GOOGLE_CLIENT_ID` is not configured in development.
+* **Auto-Provisioning & Avatar Sync**: Signing in with a new Google account automatically provisions a record in `users` and syncs the user's profile avatar if none is set.
+* **Suspension & Password Safety**: In local fallback mode, existing accounts require password verification before revealing account status; suspended accounts receive `HTTP 403 Forbidden`.
+
+### 2. Features Breakdown
+
+* **Endpoints**:
+  * `GET /api/auth/google/config` — Public endpoint exposing `{ googleOAuthEnabled, clientId, localFallbackEnabled }`.
+  * `POST /api/auth/google` — Public endpoint authenticating or provisioning a user from `credential`, `accessToken`, or local `mode: "local"` credentials.
+* **Validation (`auth.validation.js`)**:
+  * Validates optional `credential`, `accessToken`, `mode` (`"local"`), and enforces valid `email` and non-empty `password` when using local fallback mode.
+
+### 3. UI / UX Specifications
+
+* **Auth Page (`Auth.jsx` & `GoogleAuthModal.jsx`)**:
+  * Reveals the **Login with Google account** trigger under **Additional options** and opens `GoogleAuthModal` for selecting/signing in with a Google or local Gmail account.
+  * Stores the issued JWT and hydrated user profile in `localStorage` and `AuthContext`, then navigates to `/dashboard` or the originally requested route.
+
+---
+
+## 🌟 Additional Functionality 2: Forgot & Reset Password Flow
+
+This section documents the self-service password recovery pipeline with email verification links and strong-password validation.
+
+### 1. Overview & Architecture
+
+* **Email-Based Reset Tokens**: Users who forget their password can request a time-limited reset link sent via Nodemailer (`Backend/src/services/email/email.service.js`).
+* **Anti-Enumeration & Token Validation**: Requests handle unknown addresses safely without leaking account existence, and reset submissions validate token integrity before updating the bcrypt password hash.
+* **Strong Password Enforcement**: Both backend validation and the reset screen enforce uppercase, lowercase, numeric, special-character, and minimum 8-character rules.
+
+### 2. Features Breakdown
+
+* **Endpoints**:
+  * `POST /api/auth/forgot-password` — Public endpoint validating `email` (`forgotPasswordValidation`) and dispatching the reset link email.
+  * `POST /api/auth/reset-password` — Public endpoint validating `token` and `newPassword` (`resetPasswordValidation`), hashing the new password with `bcryptjs`, and saving it to `users`.
+
+### 3. UI / UX Specifications
+
+* **Auth & Reset Pages (`Auth.jsx` & `ResetPassword.jsx`)**:
+  * **Forgot Password View (`Auth.jsx`)**: Allows entering an email address and displays confirmation feedback without leaving `/auth`.
+  * **Reset Password Page (`/reset-password`, `ResetPassword.jsx`)**: Reads the reset token from the URL query string, displays the brand logo header and password inputs, and redirects back to `/auth` after a successful reset.
+
+---
+
+## 🌟 Additional Functionality 3: Interactive Password Strength Checklist
+
+This section documents real-time password validation criteria displayed during registration and synchronized with backend rules.
+
+### 1. Overview & Architecture
+
+* **Live Client Feedback**: Users see all password rules upfront before typing and watch each requirement transition from pending to met in real time.
+* **Client-Server Parity**: Shared validation rules (`passwordValidator.js` on the frontend and `registerValidation` / `resetPasswordValidation` in `auth.validation.js` on the backend) prevent mismatched form rejections.
+
+### 2. Validation Rules Breakdown
+
+| Requirement | Rule | Enforcement |
+| :--- | :--- | :--- |
+| **Minimum Length** | At least 8 characters | Frontend + `express-validator` |
+| **Uppercase Letter** | At least one `A-Z` | Frontend + `express-validator` |
+| **Lowercase Letter** | At least one `a-z` | Frontend + `express-validator` |
+| **Number** | At least one `0-9` | Frontend + `express-validator` |
+| **Special Character** | At least one symbol (`!@#$%^&*...`) | Frontend + `express-validator` |
+
+### 3. UI / UX Specifications
+
+* **Component (`PasswordRequirements.jsx`)**:
+  * Renders an `aria-live="polite"` checklist showing `<Circle />` for unmet criteria and green `<Check />` icons as each rule passes during input in `Auth.jsx`.
+
+---
+
+## 🌟 Additional Functionality 4: User Profile, Password Update & Avatar Upload
+
+This section documents personal profile management, bio customization, password updates, and cropped profile image uploads.
+
+### 1. Overview & Architecture
+
+* **Authenticated Profile Controls**: Signed-in users can view and update their `firstName`, `lastName`, and `bio`, change their password after verifying their current password, and upload a cropped profile picture.
+* **Persistent Avatar Storage**: Uploads are processed via Multer (`user.upload.config.js`), automatically creating `uploads/avatars/` if missing, and served from the backend so avatars appear across threads, replies, and sidebars.
+
+### 2. Features Breakdown
+
+* **Endpoints** (`Backend/src/api/user/routes/user.routes.js`, Protected):
+  * `GET /api/users/profile` — Returns the authenticated user's profile (`id`, `firstName`, `lastName`, `email`, `bio`, `avatar`, `role`).
+  * `PUT /api/users/profile` — Updates `firstName`, `lastName`, and `bio`.
+  * `PUT /api/users/password` — Verifies `currentPassword` with `bcrypt.compare` before hashing and saving `newPassword`.
+  * `PUT /api/users/avatar` — Accepts `multipart/form-data` (`avatar`) and persists the updated image URL.
+
+### 3. UI / UX Specifications
+
+* **Profile Modal (`ProfileModal.jsx`) & Sidebar (`Sidebar.jsx`)**:
+  * Triggered from the user avatar/card in the Sidebar; integrates interactive image cropping via `react-easy-crop` before upload.
+  * Syncs updates immediately into `AuthContext` and `localStorage` so the new name and avatar reflect across the app without re-logging in.
+
+---
+
+## 🌟 Additional Functionality 5: Password-Confirmed Account Deletion
+
+This section documents permanent self-service account removal with password verification and full file/database cleanup.
+
+### 1. Overview & Architecture
+
+* **Password Verification Guard**: Prevents accidental or unauthorized account deletion by verifying the authenticated user's current password (`bcrypt.compare`) before any data is removed. Wrong passwords return `HTTP 400 Bad Request` so the active session remains intact.
+* **Cascade & Disk Cleanup**: Deleting the user row cascades across child database records, while local avatar files (`uploads/avatars/`) and private Knowledge Base PDFs (`documents.storage_path`) are unlinked from disk.
+
+### 2. Features Breakdown
+
+* **Endpoint**: `DELETE /api/users/profile` (Protected, `deleteAccountValidation` + `deleteAccountController` + `deleteAccountService`)
+* **Request Body**: `{ "password": "..." }`
+
+### 3. UI / UX Specifications
+
+* **Profile Modal (`ProfileModal.jsx`) & Sidebar (`Sidebar.jsx`)**:
+  * Includes a password-protected danger zone for account deletion with confirmation feedback and toast/banner error handling if verification fails.
+  * On success, clears stored credentials and redirects back to `/auth`.
+
+---
+
+## 🌟 Additional Functionality 6: Public Member Profiles & Role Badges
+
+This section documents public member activity portfolios accessible by clicking any author's avatar or name across the forum.
+
+### 1. Overview & Architecture
+
+* **Privacy-Safe Portfolios**: Exposes a member's public identity (`firstName`, `lastName`, `avatar`, `bio`, `role`, `joinedAt`), contribution stats, recurring technical topics, and recent questions/answers—never returning email or password hashes.
+* **Topic Extraction**: Automatically scans the member's authored threads and replies to surface their most frequent technical topics (`javascript`, `react`, `node`, `express`, `mysql`, etc.).
+
+### 2. Features Breakdown
+
+* **Endpoint**: `GET /api/users/:userId/public-profile` (Protected, `memberIdParamValidation` + `getPublicMemberProfileController`)
+* **Returned Metrics**:
+  * `reputation`, `questionsAsked`, `answersPosted`, `acceptedSolutions`, `commentsPosted`, and `likesReceived` (combined question & answer likes).
+  * `topTopics`, recent `questions`, and recent `answers`.
+
+### 3. UI / UX Specifications
+
+* **Member Profile Page (`/members/:userId`, `MemberProfile.jsx`)**:
+  * Displays hero identity card with role badge (`user` / `moderator` / `super_admin`), bio, reputation summary, topic pills, and clickable links back to threads.
+  * Linked directly from author avatars and names on `Dashboard.jsx`, `MyQuestions.jsx`, and `QuestionDetail.jsx`.
+
+---
+
+## 🌟 Additional Functionality 7: Admin Console (Roles, Moderation & Audit Log)
+
+This section documents the role-based `/admin` console for platform statistics, member management, content moderation, and traceable staff audit logging.
+
+### 1. Overview & Architecture
+
+* **Three-Tier Role Hierarchy (`user < moderator < super_admin`)**: Guarded in both the UI (`AdminRoute` + conditional Sidebar link) and backend (`requireRole` middleware).
+* **Live Database Role & Suspension Checks**: `authenticateUser` reads `role` and `is_suspended` from MySQL on every request, ensuring role changes and suspensions take effect immediately even for existing JWT tokens.
+* **Transactional Audit Trail**: Every role change, suspension/reactivation, and content removal writes a record to `admin_audit_log` within the same database transaction.
+
+### 2. Roles & Permissions
 
 | Role | Who | Can do |
 | :--- | :--- | :--- |
@@ -490,29 +563,282 @@ A role-based dashboard at **`/admin`** that keeps the forum healthy: platform st
 > UPDATE users SET role = 'super_admin' WHERE email = 'your-email@example.com';
 > ```
 
-### 2. Safety Rules (enforced in the backend, never trusted from the UI)
+### 3. Safety Rules (Enforced on the Backend)
 
-* The role and suspension status are read **from the database on every request** (`authenticateUser`), so a role change or suspension takes effect immediately — even for tokens issued earlier.
-* Suspended accounts get `403` at login and on every API call; the frontend signs them out.
+* Suspended accounts receive `403` at login and on every API call; the frontend clears the session and redirects to `/auth`.
 * Staff can only suspend members with a **lower** role than their own, and nobody can suspend themselves or change their own role.
 * The **last super admin** can never be demoted.
-* Every write (role change, suspension, removal) is saved to `admin_audit_log` **in the same transaction** — optionally with a reason.
 * Admins cannot open other users' private RAG PDFs.
 
-### 3. Backend (`Backend/src/api/admin/`)
+### 4. Backend & Frontend Breakdown
 
-* `middleware/require-role.js` — `requireRole("moderator")` / `requireRole("super_admin")` guard (`user < moderator < super_admin`).
-* `service/admin.service.js` — stats, paginated lists with search/filters, permission checks, transactional writes + audit logging.
-* Database: `role` and `is_suspended` columns on `users` + new `admin_audit_log` table (`schema.sql`, `db/migrations/002_add_admin_roles.sql`, and applied automatically on server start by `runSchemaMigrations`).
-* Tests: `src/api/admin/__tests__/admin.test.js` (permission rules, helpers, route access control).
+* **Backend (`Backend/src/api/admin/` & `middleware/require-role.js`)**:
+  * Endpoints mounted at `/api/admin` (`stats`, `users`, `users/:userId/role`, `users/:userId/status`, `questions`, `answers`, `audit-log`).
+  * Schema migrations (`002_add_admin_roles.sql` and `runSchemaMigrations`) add `users.role`, `users.is_suspended`, and `admin_audit_log`.
+* **Frontend (`Frontend/src/pages/Admin/`)**:
+  * **Overview** — six stat tiles and a 14-day questions/answers activity chart.
+  * **Users** — search by name/email, filter by role and status, change roles (super admin), suspend/reactivate with a reason.
+  * **Content** — switch between questions and answers, search, remove with confirmation + reason.
+  * **Audit log** — history of every staff action (super admin only).
 
-### 4. Frontend (`Frontend/src/pages/Admin/`)
+---
 
-* **Overview** — six stat tiles and a 14-day questions/answers activity chart (hover for daily values).
-* **Users** — search by name/email, filter by role and status, change roles (super admin), suspend/reactivate with a reason.
-* **Content** — switch between questions and answers, search, remove with confirmation + reason.
-* **Audit log** — readable history of every staff action (super admin only).
-* The **Admin** sidebar link and the `/admin` route (`AdminRoute`) are only available to moderators and super admins.
+## 🌟 Additional Functionality 8: Question Likes, Edit, Update & Delete
+
+This section documents question like toggles and author-restricted edit, update, and delete lifecycle controls for both questions and answers.
+
+### 1. Overview & Architecture
+
+* **Question Like Engagement**: Authenticated members can like or unlike questions in real time with a **Heart** toggle (`question_likes` composite primary key prevents duplicate votes).
+* **Author-Restricted Edit & Update**: Authors retain full control over their contributed questions (`title` and `content`) and answers (`content`) with inline rich-text editing controls.
+* **Author-Restricted Deletion**: Authors can safely delete their questions (with MySQL cascade cleanup for answers, vector embeddings, and likes) and answers.
+* **Defense-in-Depth Security**: Ownership restrictions are strictly validated in the backend controller and service layers, returning `HTTP 403 Forbidden` to non-authors.
+* **Consistent UI Icons**: Built with `lucide-react` (`Heart` for question likes, `Pencil` for edit, and `Trash2` for delete).
+
+---
+
+### 2. Features Breakdown
+
+#### ❤️ Feature A: Question Likes System (Open to All Authenticated Users)
+
+* **Endpoints**:
+  * `POST /api/questions/:questionHash/like`
+  * `GET /api/questions/:questionHash/likes`
+* **Access**: Protected (Bearer Token)
+* **What it does**:
+  1. **Atomic Toggle Logic**: Clicking `<Heart />` calls `toggleQuestionLikeService`, inserting or removing a row in `question_likes` (`PRIMARY KEY (user_id, question_id)`) and returning `liked`, `userLiked`, and `likesCount`.
+  2. **Optimistic UI & Persistence**: `QuestionDetail.jsx` applies instant optimistic updates with automatic rollback on failure and hydrates active state via `GET /api/questions/:questionHash/likes`.
+  3. **Multi-Page Integration**: Available in the bottom `.question-footer` on `/questions/:questionHash` and directly after the replies counter on `/my-questions`.
+
+#### ✏️ Feature B: Edit & Update System (Author Only)
+
+* **Endpoints**:
+  * `PUT /api/questions/:questionHash`
+  * `PUT /api/answers/:answerId`
+* **Access**: Protected (Original Author Only)
+* **What it does**:
+  1. **Input Validation**: Questions require `title` (5–255 characters) and `content` (minimum 10 characters). Answers require `content` (minimum 20 characters; frontend caps plain text at 5,000 characters).
+  2. **Ownership Guard**: Backend compares `question.user_id` / `answer.user_id` against authenticated `req.user.id`.
+  3. **Inline Editor UI**: Clicking `<Pencil /> Edit` toggles an inline rich-text editor (`.edit-question-box` / `.edit-answer-box`) with **Save Changes** and **Cancel** buttons.
+
+#### 🗑️ Feature C: Delete System (Author Only)
+
+* **Endpoints**:
+  * `DELETE /api/questions/:questionHash`
+  * `DELETE /api/answers/:answerId`
+* **Access**: Protected (Original Author Only)
+* **What it does**:
+  1. **Ownership Guard**: Non-authors are blocked with `HTTP 403 Forbidden`.
+  2. **Cascade Clean-up**: Deleting a question triggers MySQL `ON DELETE CASCADE` to clean up child answers, likes, and `question_vectors`.
+  3. **Confirmation Dialog**: Prompts confirmation before permanently deleting a question or answer on `QuestionDetail.jsx` and `MyQuestions.jsx`.
+
+---
+
+### 3. Security & Authorization Matrix
+
+| Action                     | Authenticated User | Content Author |    Non-Author Attempt    | Response on Violation                   |
+| :------------------------- | :----------------: | :------------: | :-----------------------: | :-------------------------------------- |
+| **Like / Unlike Question** |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                 |
+| **Edit / Update Question** |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
+| **Delete Question**        |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
+| **Edit / Update Answer**   |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
+| **Delete Answer**          |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
+
+---
+
+### 4. UI / UX Design Specifications
+
+* **Main Question Card (`QuestionDetail.jsx`)**:
+  * Like (`<Heart />`), Edit (`<Pencil />`), and Delete (`<Trash2 />`) sit in the bottom `.question-footer` / `.question-actions` alongside Share, Save, and Answer count.
+* **Community Answers List (`QuestionDetail.jsx`)**:
+  * Author-only Edit (`<Pencil />`) and Delete (`<Trash2 />`) buttons appear in the top-right `.answer-header` / `.answer-actions`.
+* **My Questions Overview (`MyQuestions.jsx`)**:
+  * Delete (`<Trash2 />`) sits in `.myQuestions__headerRow`, and the `<Heart />` like toggle sits in `.myQuestions__meta`.
+
+---
+
+## 🌟 Additional Functionality 9: Answer Like & Dislike Reactions
+
+This section documents the thumbs-up like and thumbs-down dislike reaction system on community answers.
+
+### 1. Overview & Architecture
+
+* **Single Reaction Per Answer**: Uses `answer_reactions` (`PRIMARY KEY (user_id, answer_id)`, `reaction ENUM('like', 'dislike')`) so each authenticated user holds at most one active vote per answer.
+* **Atomic Toggle & Switching**: Clicking the currently active reaction deletes it; clicking the opposite reaction atomically switches between `like` and `dislike` and returns updated counts.
+
+### 2. Features Breakdown
+
+* **Endpoints** (`Backend/src/api/answer/routes/answer.routes.js`, Protected):
+  * `POST /api/answers/:answerId/like` — Toggles `like` or switches from `dislike` to `like`.
+  * `POST /api/answers/:answerId/dislike` — Toggles `dislike` or switches from `like` to `dislike`.
+  * `GET /api/answers/:answerId/likes` — Returns `likesCount`, `dislikesCount`, `liked` / `userLiked`, and `disliked` / `userDisliked`.
+
+### 3. UI / UX Specifications
+
+* **Community Answers (`QuestionDetail.jsx`)**:
+  * `<ThumbsUp />` and `<ThumbsDown />` buttons sit in the top-right `.answer-header` / `.answer-actions` of each answer card with optimistic updates and automatic rollback on API failure.
+
+---
+
+## 🌟 Additional Functionality 10: Accepted Answer & User Reputation Tracking
+
+This section documents solution acceptance controls restricted to question authors and automatic member reputation synchronization.
+
+### 1. Overview & Architecture
+
+* **Question-Author-Only Control**: Only the author of the parent question can mark or unmark an answer as the accepted solution (`403 Forbidden` for all other users).
+* **Single Accepted Solution Per Thread**: Accepting a new answer automatically clears any previously accepted answer on the same question so only one solution is active at a time.
+* **Authoritative Reputation Sync**: `syncUsersReputation` recalculates solver reputation (`+15` per accepted solution) across affected authors without double-counting when switching accepted answers.
+
+### 2. Features Breakdown
+
+* **Endpoint**: `POST /api/answers/:answerId/accept` (Protected — Question Author Only)
+* **Response Data**: `{ answerId, questionId, isAccepted, solverId, solverReputation, updatedReputations }`
+
+### 3. UI / UX Specifications
+
+* **Question Detail Page (`QuestionDetail.jsx`)**:
+  * Displays an accept/unaccept solution toggle on each answer when viewed by the question author, highlights accepted answers with an **Accepted Solution** badge, and updates solver reputation badges in real time.
+
+---
+
+## 🌟 Additional Functionality 11: Follow-Up Comments on Answers
+
+This section documents nested follow-up comment threads under individual answers for clarifications and discussion.
+
+### 1. Overview & Architecture
+
+* **Nested Answer Discussions**: Any authenticated member (including the question author) can post follow-up comments under an answer without violating the top-level self-answering rule.
+* **Author-Restricted Edit & Delete**: Only the comment creator can edit or delete their follow-up comment (`403 Forbidden` for other users).
+* **Automatic Answer-Author Notification**: Posting a reply under another user's answer inserts a notification into `notifications` for the answer author.
+
+### 2. Features Breakdown
+
+* **Endpoints** (`Backend/src/api/answer/routes/answer.routes.js`, Protected):
+  * `POST /api/answers/:answerId/comments` — Creates a follow-up comment (`2–1000` characters) in `answer_comments`.
+  * `PUT /api/answers/comments/:commentId` — Updates comment content (comment author only).
+  * `DELETE /api/answers/comments/:commentId` — Deletes comment (comment author only).
+
+### 3. UI / UX Specifications
+
+* **Question Detail Page (`QuestionDetail.jsx`)**:
+  * Renders `.comments-section` beneath each answer with inline reply input, question-author highlight indicator, and author-only edit/delete controls.
+
+---
+
+## 🌟 Additional Functionality 12: Question Bookmarks & Saved Threads Library
+
+This section documents personal bookmarking so members can save helpful threads for quick study review.
+
+### 1. Overview & Architecture
+
+* **Atomic Bookmark Toggle**: Uses `question_bookmarks` (`PRIMARY KEY (user_id, question_id)`) to toggle saved status cleanly without duplicate rows.
+* **Cross-Page Synchronization**: Bookmark state is loaded both on the Dashboard feed and on individual thread pages with optimistic UI updates.
+
+### 2. Features Breakdown
+
+* **Endpoints** (`Backend/src/api/question/routes/question.routes.js`, Protected):
+  * `POST /api/questions/:questionHash/bookmark` — Toggles bookmark status and returns `{ bookmarked, isBookmarked }`.
+  * `GET /api/questions/saved` — Returns all threads bookmarked by the authenticated user along with view, reply, and like metadata.
+
+### 3. UI / UX Specifications
+
+* **Saved Threads Page (`/saved-questions`, `SavedQuestions.jsx`)**:
+  * Linked from the Sidebar (**Saved Threads**) and Dashboard quick-action cards; lists saved threads with quick removal and empty-state guidance.
+* **Feed & Thread Cards (`Dashboard.jsx` & `QuestionDetail.jsx`)**:
+  * `<Bookmark />` pill toggles saved status immediately with optimistic rollback on error.
+
+---
+
+## 🌟 Additional Functionality 13: AI Thread Summarizer (TL;DR)
+
+This section documents AI-powered summarization for long question and answer threads using Google Gemini.
+
+### 1. Overview & Architecture
+
+* **Thread Context Aggregation**: Loads the original question alongside all community answers ordered chronologically, strips formatting noise, and builds a structured Gemini prompt (`summarizeThreadService` in `geminiTextCoach.service.js`).
+* **Empty-Thread Short-Circuit**: Threads with zero answers return an immediate structured notice without spending Gemini API quota.
+
+### 2. Features Breakdown
+
+* **Endpoint**: `POST /api/questions/:questionHash/summarize` (Protected)
+* **Response Data**: `{ questionTitle, answerCount, summary, keyTakeaways, consensusSolution }`
+
+### 3. UI / UX Specifications
+
+* **Question Detail Page (`QuestionDetail.jsx`)**:
+  * Renders an AI **Summarize Thread** action button and summary card displaying the overall TL;DR, bulleted key takeaways, and consensus solution.
+
+---
+
+## 🌟 Additional Functionality 14: Notification System
+
+This section documents in-app user notifications triggered by thread replies and follow-up comments.
+
+### 1. Overview & Architecture
+
+* **Database-Backed Alerts**: Stores `type`, `message`, `question_hash`, `is_read`, and `created_at` per recipient in the `notifications` table (up to 50 newest notifications per user alongside an unread count).
+* **Ownership Isolation**: Every read, mark-read, and delete query filters strictly by authenticated `user_id` (`404 Not Found` if missing or owned by another account).
+
+### 2. Features Breakdown
+
+* **Endpoints** (`Backend/src/api/notification/routes/notification.routes.js`, Protected):
+  * `GET /api/notifications` — Lists notifications (newest first) and `unreadCount`.
+  * `PATCH /api/notifications/read-all` — Marks all unread notifications as read.
+  * `PATCH /api/notifications/:id/read` — Marks a single notification as read.
+  * `DELETE /api/notifications/:id` — Deletes one notification.
+  * `DELETE /api/notifications` — Clears all notifications for the current user.
+
+### 3. UI / UX Specifications
+
+* **Navbar Notification Bell (`NotificationBell.jsx` in `Navbar.jsx`)**:
+  * Displays an unread badge counter and dropdown popover to inspect notifications, jump to the linked `/questions/:questionHash`, mark items read, or clear all alerts.
+
+---
+
+## 🌟 Additional Functionality 15: Light & Dark Theme Mode
+
+This section documents global light and dark (night) mode switching across public and authenticated pages.
+
+### 1. Overview & Architecture
+
+* **Global Theme Context (`ThemeContext.jsx`)**: Initializes theme preference from `localStorage` (`"theme"`) with automatic `prefers-color-scheme: dark` OS fallback.
+* **DOM Token Synchronization**: Applies `data-theme="light" | "dark"` and `colorScheme` on `document.documentElement` so CSS custom properties switch without page reloads.
+
+### 2. UI / UX Specifications
+
+* **Theme Toggle (`ThemeToggle.jsx`)**:
+  * Integrated in `Navbar.jsx`, `Landing.jsx`, and `Auth.jsx`, persisting preference across sessions and styling `Dashboard`, `QuestionDetail`, `SavedQuestions`, `MemberProfile`, `ProfileModal`, `ResetPassword`, and `RagDocuments`.
+
+---
+
+## 🌟 Additional Functionality 16: Dashboard Advanced Filters, Date Range & Pagination
+
+This section documents feed filtering, date-range queries, URL state synchronization, and client/server pagination across the forum feed.
+
+### 1. Overview & Architecture
+
+* **Server-Side Filtering & Date Validation (`question.validation.js` & `question.service.js`)**: Validates `page`, `limit` (1–100), `q`/`search`, `mine`, and inclusive `startDate` / `endDate` (`YYYY-MM-DD` or ISO-8601) ensuring `startDate <= endDate`.
+* **URL-Synced Feed State (`Dashboard.jsx`)**: Synchronizes keyword/semantic search, feed type filters (`?type=`), and date ranges in query parameters so filtered views survive refreshes and shared links.
+
+### 2. UI / UX Specifications
+
+* **Interactive Stat Filter Cards (`Dashboard.jsx`)**:
+  * Clicking **Questions**, **Replies**, **Unanswered**, or **Yours** filters the feed dynamically.
+* **Date Range Panel & Pagination (`Pagination.jsx`)**:
+  * Expandable **Filter** panel (`#home-date-filter-panel`) applies inclusive start/end date filters with reset support, paired with numbered pagination controls across `Dashboard.jsx` and `MyQuestions.jsx`.
+
+---
+
+## 🌟 Additional Functionality 17: Rich-Text Editor, Responsive Sidebar & Custom Dialogs
+
+This section documents the formatted writing/rendering pipeline, responsive navigation layout, and custom in-app alert/confirmation UI polish.
+
+### 1. Overview & Architecture
+
+* **Tiptap Rich-Text Editing & Sanitized Rendering**: Question forms, answer forms, and inline edit modes use Tiptap (`@tiptap/react` + `@tiptap/starter-kit` + `@tiptap/extension-underline`), while `RichTextContent.jsx` and `richText.js` sanitize HTML with `dompurify` and render structured question sections and formatted code blocks safely.
+* **Responsive Collapsible Sidebar (`Sidebar.jsx` & `Layout.jsx`)**: Supports desktop rail collapse/expand (`PanelLeftClose` / `PanelLeftOpen`) as well as a mobile slide-out drawer with Escape-key and backdrop dismissal.
+* **Custom In-App Toasts & Confirm Dialogs (`QuestionDetail.jsx`)**: Replaces native browser `alert()` and `window.confirm()` dialogs with styled floating alert toasts and confirmation modals for deleting questions, answers, and comments.
 
 ---
 
@@ -522,6 +848,16 @@ A role-based dashboard at **`/admin`** that keeps the forum healthy: platform st
 | :-----------: | :--------: | :------------------------------------------ | :--------: | :-------------------------------------------------------- |
 | **M-1** |  `POST`  | `/api/auth/register`                      |   Public   | Register new user with bcrypt password hash               |
 | **M-1** |  `POST`  | `/api/auth/login`                         |   Public   | Verify credentials and issue signed JWT                   |
+| **Add-on** |  `GET`   | `/api/auth/google/config`                 |   Public   | Expose Google OAuth and local fallback configuration      |
+| **Add-on** |  `POST`  | `/api/auth/google`                        |   Public   | Sign in or register via Google OAuth or local Gmail mode  |
+| **Add-on** |  `POST`  | `/api/auth/forgot-password`               |   Public   | Send password reset link to verified account email        |
+| **Add-on** |  `POST`  | `/api/auth/reset-password`                |   Public   | Validate reset token and update password hash             |
+| **Add-on** |  `GET`   | `/api/users/profile`                      | Protected | Fetch authenticated user's profile, bio, avatar, and role |
+| **Add-on** |  `PUT`   | `/api/users/profile`                      | Protected | Update first name, last name, and bio                     |
+| **Add-on** |  `DELETE` | `/api/users/profile`                      | Protected | Permanently delete account after password confirmation    |
+| **Add-on** |  `GET`   | `/api/users/:userId/public-profile`       | Protected | View member activity portfolio, stats, and role badge     |
+| **Add-on** |  `PUT`   | `/api/users/password`                     | Protected | Change password after verifying current password          |
+| **Add-on** |  `PUT`   | `/api/users/avatar`                       | Protected | Upload and update user profile picture                    |
 | **M-2** |  `POST`  | `/api/questions`                          | Protected | Create question & auto-embed via Gemini                   |
 | **M-2** |  `GET`  | `/api/questions`                          | Protected | List questions (supports keyword search & `mine=true`)  |
 | **M-2** |  `GET`  | `/api/questions/:questionHash`            | Protected | Get question details & community answers                  |
@@ -534,11 +870,18 @@ A role-based dashboard at **`/admin`** that keeps the forum healthy: platform st
 | **Add-on** |  `GET`   | `/api/questions/:questionHash/likes`        | Protected | Fetch question like count and user like status            |
 | **Add-on** |  `PUT`   | `/api/questions/:questionHash`              | Protected | Update question title & content (author only)             |
 | **Add-on** | `DELETE` | `/api/questions/:questionHash`              | Protected | Delete question & cascade answers/vectors (author only)   |
+| **Add-on** |  `POST`  | `/api/questions/:questionHash/bookmark`     | Protected | Toggle bookmark on a question for saved study library     |
+| **Add-on** |  `GET`   | `/api/questions/saved`                      | Protected | List all questions bookmarked by the authenticated user   |
+| **Add-on** |  `POST`  | `/api/questions/:questionHash/summarize`    | Protected | Summarize question and answer thread with Gemini AI       |
 | **Add-on** |  `POST`  | `/api/answers/:answerId/like`               | Protected | Toggle like on answer (switches from dislike if active)   |
 | **Add-on** |  `POST`  | `/api/answers/:answerId/dislike`            | Protected | Toggle dislike on answer (switches from like if active)   |
 | **Add-on** |  `GET`   | `/api/answers/:answerId/likes`              | Protected | Fetch answer like/dislike counts and reaction status      |
 | **Add-on** |  `PUT`   | `/api/answers/:answerId`                    | Protected | Update answer content (author only)                       |
 | **Add-on** | `DELETE` | `/api/answers/:answerId`                    | Protected | Delete answer (author only)                               |
+| **Add-on** |  `POST`  | `/api/answers/:answerId/accept`             | Protected | Mark/unmark accepted solution & sync reputation (Q author)|
+| **Add-on** |  `POST`  | `/api/answers/:answerId/comments`           | Protected | Post a follow-up comment under an answer                  |
+| **Add-on** |  `PUT`   | `/api/answers/comments/:commentId`          | Protected | Update a follow-up comment (comment author only)          |
+| **Add-on** | `DELETE` | `/api/answers/comments/:commentId`          | Protected | Delete a follow-up comment (comment author only)          |
 | **M-3** |  `GET`  | `/api/rag/documents`                      | Protected | List all uploaded PDF documents for current user          |
 | **M-3** |  `POST`  | `/api/rag/documents/upload`               | Protected | Upload PDF file via Multer into memory buffer             |
 | **M-3** |  `POST`  | `/api/rag/documents/:documentId/process`  | Protected | Extract text, chunk with overlap, generate Gemini vectors |
@@ -556,6 +899,11 @@ A role-based dashboard at **`/admin`** that keeps the forum healthy: platform st
 | **Admin** |  `GET`   | `/api/admin/answers`                      | Moderator+ | List all answers for moderation                           |
 | **Admin** | `DELETE` | `/api/admin/answers/:answerId`            | Moderator+ | Remove any answer (`{ reason? }`)                         |
 | **Admin** |  `GET`   | `/api/admin/audit-log`                    | Super Admin | History of every staff action                            |
+| **Add-on** |  `GET`   | `/api/notifications`                      | Protected | List user notifications and unread count                  |
+| **Add-on** | `PATCH`  | `/api/notifications/read-all`             | Protected | Mark all user notifications as read                       |
+| **Add-on** | `PATCH`  | `/api/notifications/:id/read`             | Protected | Mark a single notification as read                        |
+| **Add-on** | `DELETE` | `/api/notifications/:id`                  | Protected | Delete a single notification                              |
+| **Add-on** | `DELETE` | `/api/notifications`                      | Protected | Clear all notifications for current user                  |
 
 ---
 
@@ -565,9 +913,10 @@ A role-based dashboard at **`/admin`** that keeps the forum healthy: platform st
 
 * **Runtime**: Node.js (ES Modules)
 * **Framework**: Express 5.x
-* **Database**: MySQL with connection pooling (`mysql2/promise`)
+* **Database**: MySQL with connection pooling (`mysql2/promise`, including `question_views` view tracking)
 * **Security & Auth**: `bcryptjs` (password hashing), `jsonwebtoken` (JWT access tokens)
 * **Validation**: `express-validator`
+* **Email**: `nodemailer` (password reset email delivery)
 * **File Processing & PDF**: `multer` (multipart upload buffer), `pdf-parse` (PDF binary text extraction)
 * **AI & Embeddings**: `@google/genai` (Google Gemini 2.5/3.5 models & `gemini-embedding-001`)
 
@@ -577,9 +926,9 @@ A role-based dashboard at **`/admin`** that keeps the forum healthy: platform st
 * **Library**: React 19.x
 * **Routing**: React Router v7
 * **Animation & Icons**: Framer Motion, Lucide React
-* **Styling**: CSS Modules with design tokens
+* **Rich Text & Media**: `@tiptap/react` (with StarterKit & Underline), `dompurify`, `react-easy-crop`, `react-markdown`
+* **Styling**: CSS Modules with design tokens (`ThemeContext` light/dark variables)
 * **HTTP Client**: Axios with interceptors
-* **Markdown**: React Markdown
 
 ---
 

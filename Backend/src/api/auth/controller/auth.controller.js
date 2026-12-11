@@ -4,6 +4,8 @@ import {
   loginService,
   forgotPasswordService,
   resetPasswordService,
+  googleLoginService,
+  getGoogleAuthConfigService,
 } from '../service/auth.service.js';
 
 /**
@@ -97,6 +99,55 @@ export const resetPasswordController = async (req, res, next) => {
     res.status(StatusCodes.OK).json({
       success: true,
       message: result.message,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Returns public Google OAuth configuration for the login page.
+ */
+export const googleConfigController = (req, res) => {
+  const config = getGoogleAuthConfigService();
+  res.status(StatusCodes.OK).json({
+    success: true,
+    ...config,
+  });
+};
+
+/**
+ * Handles Google OAuth / Gmail sign-in requests.
+ */
+export const googleLoginController = async (req, res, next) => {
+  try {
+    const {
+      credential,
+      accessToken,
+      mode,
+      email,
+      password,
+      firstName,
+      lastName,
+      avatar,
+    } = req.body;
+
+    const authResult = await googleLoginService({
+      credential,
+      accessToken,
+      mode,
+      email,
+      password,
+      firstName,
+      lastName,
+      avatar,
+    });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: 'Google sign-in successful.',
+      user: authResult.user,
+      token: authResult.token,
     });
   } catch (error) {
     next(error);

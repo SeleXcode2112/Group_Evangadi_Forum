@@ -888,37 +888,68 @@ export default function QuestionDetail() {
   const [togglingAcceptId, setTogglingAcceptId] = useState(null);
 
   const handleToggleAcceptSolution = async (answerId) => {
+    if (togglingAcceptId !== null) return;
+
     try {
       setTogglingAcceptId(answerId);
       const res = await questionService.toggleAcceptedAnswer(answerId);
-      const isAcceptedNow = res?.data?.isAccepted;
+      const payload = res?.data || res || {};
+      const isAcceptedNow = Boolean(payload.isAccepted);
+      const updatedReputations = payload.updatedReputations;
 
       setAnswers((prev) => {
+        // Fallback per-author delta if a mocked response omits updatedReputations
+        const authorDelta = {};
+        if (!updatedReputations) {
+          const targetAnswer = prev.find((a) => getAnswerId(a) === answerId);
+          const prevAccepted = isAcceptedNow
+            ? prev.find((a) => a.isAccepted && getAnswerId(a) !== answerId)
+            : null;
+          const targetAuthorId = targetAnswer?.author?.id;
+          const prevAuthorId = prevAccepted?.author?.id;
+
+          if (targetAuthorId != null) {
+            authorDelta[targetAuthorId] =
+              (authorDelta[targetAuthorId] || 0) + (isAcceptedNow ? 15 : -15);
+          }
+          if (prevAuthorId != null) {
+            authorDelta[prevAuthorId] = (authorDelta[prevAuthorId] || 0) - 15;
+          }
+        }
+
         const updated = prev.map((a) => {
           const aId = getAnswerId(a);
-          if (aId === answerId) {
-            return {
-              ...a,
-              isAccepted: isAcceptedNow,
-              author: {
-                ...a.author,
-                reputation:
-                  (a.author?.reputation || 0) + (isAcceptedNow ? 15 : -15),
-              },
-            };
+          const authorId = a.author?.id;
+          const nextIsAccepted =
+            aId === answerId
+              ? isAcceptedNow
+              : isAcceptedNow && a.isAccepted
+                ? false
+                : a.isAccepted;
+
+          let nextReputation = a.author?.reputation || 0;
+          if (
+            updatedReputations &&
+            authorId != null &&
+            updatedReputations[authorId] !== undefined
+          ) {
+            nextReputation = Number(updatedReputations[authorId]);
+          } else if (authorId != null && authorDelta[authorId]) {
+            nextReputation = Math.max(0, nextReputation + authorDelta[authorId]);
           }
-          // If another answer was accepted and we just accepted a new one, unmark it
-          if (isAcceptedNow && a.isAccepted) {
-            return {
-              ...a,
-              isAccepted: false,
-              author: {
-                ...a.author,
-                reputation: Math.max(0, (a.author?.reputation || 0) - 15),
-              },
-            };
+
+          if (nextIsAccepted === a.isAccepted && nextReputation === a.author?.reputation) {
+            return a;
           }
-          return a;
+
+          return {
+            ...a,
+            isAccepted: nextIsAccepted,
+            author: {
+              ...a.author,
+              reputation: nextReputation,
+            },
+          };
         });
 
         // Keep accepted solution pinned to the very top
@@ -1883,7 +1914,7 @@ export default function QuestionDetail() {
                       <button
                         type="button"
                         onClick={() => handleToggleAcceptSolution(answerId)}
-                        disabled={isTogglingThis}
+                        disabled={togglingAcceptId !== null}
                         className={`${styles["btn-accept-solution"]} ${
                           isAccepted ? styles["btn-accepted-active"] : ""
                         }`}

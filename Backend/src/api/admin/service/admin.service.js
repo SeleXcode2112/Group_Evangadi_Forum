@@ -19,6 +19,7 @@
  */
 
 import { db, safeExecute } from "../../../../db/config.js";
+import { syncUsersReputation } from "../../answer/service/answer.sevice.js";
 import {
   BadRequestError,
   ForbiddenError,
@@ -415,9 +416,21 @@ export const deleteAdminQuestionService = async ({ actor, questionId, reason }) 
     }
     const question = rows[0];
 
+    const [acceptedAuthors] = await conn.execute(
+      `SELECT DISTINCT user_id FROM answers WHERE question_id = ? AND COALESCE(is_accepted, 0) = 1`,
+      [question.question_id],
+    );
+
     await conn.execute("DELETE FROM questions WHERE question_id = ?", [
       question.question_id,
     ]);
+
+    if (acceptedAuthors.length > 0) {
+      await syncUsersReputation(
+        acceptedAuthors.map((r) => r.user_id),
+        conn,
+      );
+    }
 
     await writeAuditLog(conn, {
       actorId: actor.id,
@@ -539,7 +552,8 @@ export const listAdminAnswersService = async ({ search, page, limit }) => {
 export const deleteAdminAnswerService = async ({ actor, answerId, reason }) =>
   withTransaction(async conn => {
     const [rows] = await conn.execute(
-      `SELECT a.answer_id, a.content, u.first_name, u.last_name, q.title AS question_title
+      `SELECT a.answer_id, a.user_id, COALESCE(a.is_accepted, 0) AS is_accepted,
+              a.content, u.first_name, u.last_name, q.title AS question_title
        FROM answers a
        JOIN users u ON u.user_id = a.user_id
        JOIN questions q ON q.question_id = a.question_id
@@ -552,6 +566,10 @@ export const deleteAdminAnswerService = async ({ actor, answerId, reason }) =>
     const answer = rows[0];
 
     await conn.execute("DELETE FROM answers WHERE answer_id = ?", [answer.answer_id]);
+
+    if (Boolean(answer.is_accepted)) {
+      await syncUsersReputation([answer.user_id], conn);
+    }
 
     await writeAuditLog(conn, {
       actorId: actor.id,

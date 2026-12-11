@@ -67,32 +67,47 @@ export function AuthProvider({ children }) {
         }
     };
 
+    const completeSessionLogin = async (loggedInUser) => {
+        let freshUser = null;
+
+        try {
+            freshUser = await userService.getProfile();
+        } catch (error) {
+            console.error(
+                "Could not fetch updated profile after login:",
+                error,
+            );
+        }
+
+        const completeUser = {
+            ...loggedInUser,
+            ...(freshUser || {}),
+        };
+
+        setUser(completeUser);
+        localStorage.setItem("user", JSON.stringify(completeUser));
+
+        return { success: true, user: completeUser };
+    };
+
     const login = async (credentials) => {
         setLoading(true);
 
         try {
             const { user: loggedInUser } = await authService.login(credentials);
+            return await completeSessionLogin(loggedInUser);
+        } finally {
+            setLoading(false);
+        }
+    };
 
-            let freshUser = null;
+    const loginWithGoogle = async (googlePayload) => {
+        setLoading(true);
 
-            try {
-                freshUser = await userService.getProfile();
-            } catch (error) {
-                console.error(
-                    "Could not fetch updated profile after login:",
-                    error,
-                );
-            }
-
-            const completeUser = {
-                ...loggedInUser,
-                ...(freshUser || {}),
-            };
-
-            setUser(completeUser);
-            localStorage.setItem("user", JSON.stringify(completeUser));
-
-            return { success: true };
+        try {
+            const { user: loggedInUser } =
+                await authService.loginWithGoogle(googlePayload);
+            return await completeSessionLogin(loggedInUser);
         } finally {
             setLoading(false);
         }
@@ -134,6 +149,7 @@ export function AuthProvider({ children }) {
         loading,
         register,
         login,
+        loginWithGoogle,
         logout,
         requestPasswordReset,
         updateUser,
