@@ -74,20 +74,22 @@ export const runSchemaMigrations = async () => {
     }
 
     // 3. Ensure `answer_comments` table exists for follow-up replies
-    await db.execute(
-      `CREATE TABLE IF NOT EXISTS answer_comments (
-        comment_id INT AUTO_INCREMENT PRIMARY KEY,
-        answer_id INT NOT NULL,
-        user_id INT NOT NULL,
-        content TEXT NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        FOREIGN KEY (answer_id) REFERENCES answers(answer_id) ON DELETE CASCADE,
-        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
-        INDEX idx_answer_comments_answer_id (answer_id),
-        INDEX idx_answer_comments_user_id (user_id)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
-    );
+   
+await db.execute(
+  `CREATE TABLE IF NOT EXISTS answer_comments (
+    comment_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    answer_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (answer_id) REFERENCES answers(answer_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    INDEX idx_answer_comments_answer_id (answer_id),
+    INDEX idx_answer_comments_user_id (user_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+);
+
 
     // 4. Ensure `question_bookmarks` table exists for saved threads
     await db.execute(
