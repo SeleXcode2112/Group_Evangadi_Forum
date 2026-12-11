@@ -657,6 +657,29 @@ This section documents public member activity portfolios accessible by clicking 
 
 ---
 
+## 🌟 Additional Functionality 9: Answer Like & Dislike Reactions
+
+This section documents the thumbs-up like and thumbs-down dislike reaction system on community answers.
+
+### 1. Overview & Architecture
+
+* **Single Reaction Per Answer**: Uses `answer_reactions` (`PRIMARY KEY (user_id, answer_id)`, `reaction ENUM('like', 'dislike')`) so each authenticated user holds at most one active vote per answer.
+* **Atomic Toggle & Switching**: Clicking the currently active reaction deletes it; clicking the opposite reaction atomically switches between `like` and `dislike` and returns updated counts.
+
+### 2. Features Breakdown
+
+* **Endpoints** (`Backend/src/api/answer/routes/answer.routes.js`, Protected):
+  * `POST /api/answers/:answerId/like` — Toggles `like` or switches from `dislike` to `like`.
+  * `POST /api/answers/:answerId/dislike` — Toggles `dislike` or switches from `like` to `dislike`.
+  * `GET /api/answers/:answerId/likes` — Returns `likesCount`, `dislikesCount`, `liked` / `userLiked`, and `disliked` / `userDisliked`.
+
+### 3. UI / UX Specifications
+
+* **Community Answers (`QuestionDetail.jsx`)**:
+  * `<ThumbsUp />` and `<ThumbsDown />` buttons sit in the top-right `.answer-header` / `.answer-actions` of each answer card with optimistic updates and automatic rollback on API failure.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
