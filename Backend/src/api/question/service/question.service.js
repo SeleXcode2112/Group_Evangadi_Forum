@@ -50,31 +50,77 @@ const generateQuestionHash = () => {
 export const createQuestionWithVectorService = async (payload) => {
     const { userId, title, content } = payload;
 
-    const insertQuestionSql = `
-        INSERT INTO questions (question_hash, user_id, title, content)
-        VALUES (?, ?, ?, ?);
-    `;
+    // const insertQuestionSql = `
+    //     INSERT INTO questions (question_hash, user_id, title, content)
+    //     VALUES (?, ?, ?, ?);
+    // `;
+
+    // const questionHash = generateQuestionHash();
+
+    // let questionResult;
+
+    // try {
+    //     questionResult = await safeExecute(insertQuestionSql, [
+    //         questionHash,
+    //         userId,
+    //         title,
+    //         content,
+    //     ]);
+    // } catch (error) {
+    //     if (error?.code === "ER_NO_REFERENCED_ENTRY") {
+    //         throw new BadRequestError("User does not exist.");
+    //     }
+
+    //     throw error;
+    // }
+
+    // const questionId = questionResult.insertId;
 
     const questionHash = generateQuestionHash();
 
-    let questionResult;
+    //const questionId = Number(crypto.randomBytes(7).readUIntBE(0, 6)) + 1;
+    await safeExecute(
+      `
+  CREATE TABLE IF NOT EXISTS question_id_sequence (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY
+  )
+`,
+      [],
+    );
+
+    await safeExecute(
+      `INSERT IGNORE INTO question_id_sequence (id)
+   SELECT MAX(question_id) FROM questions`,
+      [],
+    );
+
+    const idResult = await safeExecute(
+      `INSERT INTO question_id_sequence () VALUES ()`,
+      [],
+    );
+
+    const questionId = Number(idResult.insertId);
+
+    const insertQuestionSql = `
+    INSERT INTO questions (question_id, question_hash, user_id, title, content)
+    VALUES (?, ?, ?, ?, ?);
+`;
 
     try {
-        questionResult = await safeExecute(insertQuestionSql, [
-            questionHash,
-            userId,
-            title,
-            content,
-        ]);
+      await safeExecute(insertQuestionSql, [
+        questionId,
+        questionHash,
+        userId,
+        title,
+        content,
+      ]);
     } catch (error) {
-        if (error?.code === "ER_NO_REFERENCED_ENTRY") {
-            throw new BadRequestError("User does not exist.");
-        }
+      if (error?.code === "ER_NO_REFERENCED_ENTRY") {
+        throw new BadRequestError("User does not exist.");
+      }
 
-        throw error;
+      throw error;
     }
-
-    const questionId = questionResult.insertId;
 
     const creationResult = {
         id: questionId,
