@@ -290,16 +290,16 @@ export const updateAnswerService = async ({ answerId, userId, content }) => {
 export const ensureAnswerReactionsTable = async () => {
   await safeExecute(
     `CREATE TABLE IF NOT EXISTS answer_reactions (
-      user_id INT NOT NULL,
-      answer_id INT NOT NULL,
+      user_id BIGINT NOT NULL,
+      answer_id BIGINT NOT NULL,
       reaction ENUM('like', 'dislike') NOT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (user_id, answer_id),
       INDEX idx_answer_reactions_answer_id (answer_id)
     )`,
-        [],
-    );
+    [],
+  );
 };
 
 /**
@@ -531,8 +531,8 @@ export const ensureAnswerCommentsTable = async () => {
   await safeExecute(
     `CREATE TABLE IF NOT EXISTS answer_comments (
       comment_id INT AUTO_INCREMENT PRIMARY KEY,
-      answer_id INT NOT NULL,
-      user_id INT NOT NULL,
+      answer_id BIGINT NOT NULL,
+      user_id BIGINT NOT NULL,
       content TEXT NOT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -541,7 +541,7 @@ export const ensureAnswerCommentsTable = async () => {
       INDEX idx_answer_comments_answer_id (answer_id),
       INDEX idx_answer_comments_user_id (user_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
-    []
+    [],
   );
 };
 
