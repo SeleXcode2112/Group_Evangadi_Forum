@@ -750,6 +750,27 @@ This section documents personal bookmarking so members can save helpful threads 
 
 ---
 
+## 🌟 Additional Functionality 13: AI Thread Summarizer (TL;DR)
+
+This section documents AI-powered summarization for long question and answer threads using Google Gemini.
+
+### 1. Overview & Architecture
+
+* **Thread Context Aggregation**: Loads the original question alongside all community answers ordered chronologically, strips formatting noise, and builds a structured Gemini prompt (`summarizeThreadService` in `geminiTextCoach.service.js`).
+* **Empty-Thread Short-Circuit**: Threads with zero answers return an immediate structured notice without spending Gemini API quota.
+
+### 2. Features Breakdown
+
+* **Endpoint**: `POST /api/questions/:questionHash/summarize` (Protected)
+* **Response Data**: `{ questionTitle, answerCount, summary, keyTakeaways, consensusSolution }`
+
+### 3. UI / UX Specifications
+
+* **Question Detail Page (`QuestionDetail.jsx`)**:
+  * Renders an AI **Summarize Thread** action button and summary card displaying the overall TL;DR, bulleted key takeaways, and consensus solution.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
@@ -780,6 +801,7 @@ This section documents personal bookmarking so members can save helpful threads 
 | **Add-on** | `DELETE` | `/api/questions/:questionHash`              | Protected | Delete question & cascade answers/vectors (author only)   |
 | **Add-on** |  `POST`  | `/api/questions/:questionHash/bookmark`     | Protected | Toggle bookmark on a question for saved study library     |
 | **Add-on** |  `GET`   | `/api/questions/saved`                      | Protected | List all questions bookmarked by the authenticated user   |
+| **Add-on** |  `POST`  | `/api/questions/:questionHash/summarize`    | Protected | Summarize question and answer thread with Gemini AI       |
 | **Add-on** |  `POST`  | `/api/answers/:answerId/like`               | Protected | Toggle like on answer (switches from dislike if active)   |
 | **Add-on** |  `POST`  | `/api/answers/:answerId/dislike`            | Protected | Toggle dislike on answer (switches from like if active)   |
 | **Add-on** |  `GET`   | `/api/answers/:answerId/likes`              | Protected | Fetch answer like/dislike counts and reaction status      |
