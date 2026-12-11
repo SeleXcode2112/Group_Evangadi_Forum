@@ -566,6 +566,32 @@ This section documents the self-service password recovery pipeline with email ve
 
 ---
 
+## 🌟 Additional Functionality 3: Interactive Password Strength Checklist
+
+This section documents real-time password validation criteria displayed during registration and synchronized with backend rules.
+
+### 1. Overview & Architecture
+
+* **Live Client Feedback**: Users see all password rules upfront before typing and watch each requirement transition from pending to met in real time.
+* **Client-Server Parity**: Shared validation rules (`passwordValidator.js` on the frontend and `registerValidation` / `resetPasswordValidation` in `auth.validation.js` on the backend) prevent mismatched form rejections.
+
+### 2. Validation Rules Breakdown
+
+| Requirement | Rule | Enforcement |
+| :--- | :--- | :--- |
+| **Minimum Length** | At least 8 characters | Frontend + `express-validator` |
+| **Uppercase Letter** | At least one `A-Z` | Frontend + `express-validator` |
+| **Lowercase Letter** | At least one `a-z` | Frontend + `express-validator` |
+| **Number** | At least one `0-9` | Frontend + `express-validator` |
+| **Special Character** | At least one symbol (`!@#$%^&*...`) | Frontend + `express-validator` |
+
+### 3. UI / UX Specifications
+
+* **Component (`PasswordRequirements.jsx`)**:
+  * Renders an `aria-live="polite"` checklist showing `<Circle />` for unmet criteria and green `<Check />` icons as each rule passes during input in `Auth.jsx`.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
