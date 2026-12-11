@@ -771,6 +771,31 @@ This section documents AI-powered summarization for long question and answer thr
 
 ---
 
+## 🌟 Additional Functionality 14: Notification System
+
+This section documents in-app user notifications triggered by thread replies and follow-up comments.
+
+### 1. Overview & Architecture
+
+* **Database-Backed Alerts**: Stores `type`, `message`, `question_hash`, `is_read`, and `created_at` per recipient in the `notifications` table (up to 50 newest notifications per user alongside an unread count).
+* **Ownership Isolation**: Every read, mark-read, and delete query filters strictly by authenticated `user_id` (`404 Not Found` if missing or owned by another account).
+
+### 2. Features Breakdown
+
+* **Endpoints** (`Backend/src/api/notification/routes/notification.routes.js`, Protected):
+  * `GET /api/notifications` — Lists notifications (newest first) and `unreadCount`.
+  * `PATCH /api/notifications/read-all` — Marks all unread notifications as read.
+  * `PATCH /api/notifications/:id/read` — Marks a single notification as read.
+  * `DELETE /api/notifications/:id` — Deletes one notification.
+  * `DELETE /api/notifications` — Clears all notifications for the current user.
+
+### 3. UI / UX Specifications
+
+* **Navbar Notification Bell (`NotificationBell.jsx` in `Navbar.jsx`)**:
+  * Displays an unread badge counter and dropdown popover to inspect notifications, jump to the linked `/questions/:questionHash`, mark items read, or clear all alerts.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
@@ -828,6 +853,11 @@ This section documents AI-powered summarization for long question and answer thr
 | **Admin** |  `GET`   | `/api/admin/answers`                      | Moderator+ | List all answers for moderation                           |
 | **Admin** | `DELETE` | `/api/admin/answers/:answerId`            | Moderator+ | Remove any answer (`{ reason? }`)                         |
 | **Admin** |  `GET`   | `/api/admin/audit-log`                    | Super Admin | History of every staff action                            |
+| **Add-on** |  `GET`   | `/api/notifications`                      | Protected | List user notifications and unread count                  |
+| **Add-on** | `PATCH`  | `/api/notifications/read-all`             | Protected | Mark all user notifications as read                       |
+| **Add-on** | `PATCH`  | `/api/notifications/:id/read`             | Protected | Mark a single notification as read                        |
+| **Add-on** | `DELETE` | `/api/notifications/:id`                  | Protected | Delete a single notification                              |
+| **Add-on** | `DELETE` | `/api/notifications`                      | Protected | Clear all notifications for current user                  |
 
 ---
 
