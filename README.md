@@ -266,35 +266,32 @@ Milestone 2 is the beating heart of the community forum. It provides full thread
 
 ---
 
-## 🌟 Additional Functionality: Like, Edit, Update & Delete
+## 🌟 Additional Functionality 8: Question Likes, Edit, Update & Delete
 
-This section documents the forum engagement and content lifecycle features implemented to enable community recognition and secure author management.
+This section documents question like toggles and author-restricted edit, update, and delete lifecycle controls for both questions and answers.
 
 ### 1. Overview & Architecture
 
-* **Like / Dislike Engagement**: Authenticated members can react to both questions and answers in real time—using a **Heart Like / Unlike** toggle on questions and a **ThumbsUp Like / ThumbsDown Dislike** reaction toggle on community answers, preventing duplicate votes.
-* **Author-Restricted Edit & Update**: Authors retain full control over their contributed questions (title and content) and answers (content), with intuitive inline editing controls.
-* **Author-Restricted Deletion**: Authors can safely delete their questions (with automated database cascade deletion for answers, vector embeddings, and likes) and answers.
-* **Defense-in-Depth Security**: Ownership restrictions are not only reflected in the UI, but strictly validated at the backend controller and service layers. Non-authors attempting modification receive an immediate `HTTP 403 Forbidden` response.
-* **Consistent UI Icons**: Built with lightweight, accessible icons from `lucide-react` (`Heart` for question likes, `ThumbsUp` and `ThumbsDown` for answer reactions, `Pencil` for edit, and `Trash2` for delete).
+* **Question Like Engagement**: Authenticated members can like or unlike questions in real time with a **Heart** toggle (`question_likes` composite primary key prevents duplicate votes).
+* **Author-Restricted Edit & Update**: Authors retain full control over their contributed questions (`title` and `content`) and answers (`content`) with inline rich-text editing controls.
+* **Author-Restricted Deletion**: Authors can safely delete their questions (with MySQL cascade cleanup for answers, vector embeddings, and likes) and answers.
+* **Defense-in-Depth Security**: Ownership restrictions are strictly validated in the backend controller and service layers, returning `HTTP 403 Forbidden` to non-authors.
+* **Consistent UI Icons**: Built with `lucide-react` (`Heart` for question likes, `Pencil` for edit, and `Trash2` for delete).
 
 ---
 
 ### 2. Features Breakdown
 
-#### ❤️ Feature A: Question Likes & Answer Like / Dislike System (Open to All Authenticated Users)
+#### ❤️ Feature A: Question Likes System (Open to All Authenticated Users)
 
 * **Endpoints**:
-  * **Questions**: `POST /api/questions/:questionHash/like` & `GET /api/questions/:questionHash/likes`
-  * **Answers**: `POST /api/answers/:answerId/like`, `POST /api/answers/:answerId/dislike`, & `GET /api/answers/:answerId/likes`
+  * `POST /api/questions/:questionHash/like`
+  * `GET /api/questions/:questionHash/likes`
 * **Access**: Protected (Bearer Token)
 * **What it does**:
-  1. **Question Atomic Toggle Logic**: Clicking `<Heart />` calls `toggleQuestionLikeService`, inserting or removing a row in `question_likes` (`PRIMARY KEY (user_id, question_id)`) and returning `liked`, `userLiked`, and `likesCount`.
-  2. **Answer Reaction Toggle & Switching**: Clicking `<ThumbsUp />` or `<ThumbsDown />` calls `toggleAnswerReactionService` backed by `answer_reactions` (`PRIMARY KEY (user_id, answer_id)` with `reaction ENUM('like', 'dislike')`). Clicking the same button removes the reaction; clicking the opposite button atomically switches between `like` and `dislike`.
-  3. **Optimistic UI & State Persistence**: `QuestionDetail.jsx` applies instant optimistic updates with automatic rollback on failure. The backend returns `liked`, `disliked`, `userLiked`, `userDisliked`, `likesCount`, and `dislikesCount` so active states persist across page navigations.
-  4. **Multi-Page Integration**:
-     * **Question Detail Page (`/questions/:questionHash`)**: Question heart like in the bottom `.question-footer`; answer `<ThumbsUp />` like and `<ThumbsDown />` dislike in the top `.answer-header` of each community answer.
-     * **My Questions Page (`/my-questions`)**: Interactive `<Heart />` like button rendered directly after the replies counter.
+  1. **Atomic Toggle Logic**: Clicking `<Heart />` calls `toggleQuestionLikeService`, inserting or removing a row in `question_likes` (`PRIMARY KEY (user_id, question_id)`) and returning `liked`, `userLiked`, and `likesCount`.
+  2. **Optimistic UI & Persistence**: `QuestionDetail.jsx` applies instant optimistic updates with automatic rollback on failure and hydrates active state via `GET /api/questions/:questionHash/likes`.
+  3. **Multi-Page Integration**: Available in the bottom `.question-footer` on `/questions/:questionHash` and directly after the replies counter on `/my-questions`.
 
 #### ✏️ Feature B: Edit & Update System (Author Only)
 
@@ -303,9 +300,9 @@ This section documents the forum engagement and content lifecycle features imple
   * `PUT /api/answers/:answerId`
 * **Access**: Protected (Original Author Only)
 * **What it does**:
-  1. **Input Validation**: Questions require `title` (5–255 characters) and `content` (minimum 10 characters, checked against extracted plain text from rich-text HTML). Answers require `content` (minimum 20 characters; frontend enforces max 5000 characters).
+  1. **Input Validation**: Questions require `title` (5–255 characters) and `content` (minimum 10 characters). Answers require `content` (minimum 20 characters; frontend caps plain text at 5,000 characters).
   2. **Ownership Guard**: Backend compares `question.user_id` / `answer.user_id` against authenticated `req.user.id`.
-  3. **Inline Editor UI**: Clicking `<Pencil /> Edit` toggles an inline input/textarea form (`.edit-question-box` / `.edit-answer-box`) directly within the card, with **Save Changes** and **Cancel** buttons.
+  3. **Inline Editor UI**: Clicking `<Pencil /> Edit` toggles an inline rich-text editor (`.edit-question-box` / `.edit-answer-box`) with **Save Changes** and **Cancel** buttons.
 
 #### 🗑️ Feature C: Delete System (Author Only)
 
@@ -314,19 +311,17 @@ This section documents the forum engagement and content lifecycle features imple
   * `DELETE /api/answers/:answerId`
 * **Access**: Protected (Original Author Only)
 * **What it does**:
-  1. **Ownership Guard**: Strictly restricted to the author who created the content. Non-authors are blocked with `HTTP 403 Forbidden`.
-  2. **Cascade Clean-up**: Deleting a question utilizes MySQL `ON DELETE CASCADE` to automatically and safely clean up all child answers and vector embeddings in `question_vectors`.
-  3. **User Confirmation**: Triggers a `window.confirm` dialog to guard against accidental deletion.
-  4. **UI Integration**: Accessible via `<Trash2 />` on Question Detail (question footer & answer header) and as a quick action on My Questions.
+  1. **Ownership Guard**: Non-authors are blocked with `HTTP 403 Forbidden`.
+  2. **Cascade Clean-up**: Deleting a question triggers MySQL `ON DELETE CASCADE` to clean up child answers, likes, and `question_vectors`.
+  3. **Confirmation Dialog**: Prompts confirmation before permanently deleting a question or answer on `QuestionDetail.jsx` and `MyQuestions.jsx`.
 
 ---
 
 ### 3. Security & Authorization Matrix
 
-| Action                           | Authenticated User | Content Author |    Non-Author Attempt    | Response on Violation                       |
-| :------------------------------- | :----------------: | :------------: | :-----------------------: | :------------------------------------------ |
-| **Like / Unlike Question** |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                   |
-| **Like / Dislike Answer**  |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                   |
+| Action                     | Authenticated User | Content Author |    Non-Author Attempt    | Response on Violation                   |
+| :------------------------- | :----------------: | :------------: | :-----------------------: | :-------------------------------------- |
+| **Like / Unlike Question** |     ✅ Allowed     |   ✅ Allowed   | ❌ 401 if unauthenticated | `HTTP 401 Unauthorized`                 |
 | **Edit / Update Question** |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
 | **Delete Question**        |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
 | **Edit / Update Answer**   |     ❌ Blocked     |   ✅ Allowed   |        ❌ Blocked        | `HTTP 403 Forbidden` (`ForbiddenError`) |
@@ -337,12 +332,11 @@ This section documents the forum engagement and content lifecycle features imple
 ### 4. UI / UX Design Specifications
 
 * **Main Question Card (`QuestionDetail.jsx`)**:
-  * Author header, title, and rich-text content sit cleanly at the top.
-  * Like button (`<Heart />`), Edit button (`<Pencil />`), and Delete button (`<Trash2 />`) sit in the **bottom footer** (`.question-footer` / `.question-actions`) alongside Share, Save, and Answer count.
+  * Like (`<Heart />`), Edit (`<Pencil />`), and Delete (`<Trash2 />`) sit in the bottom `.question-footer` / `.question-actions` alongside Share, Save, and Answer count.
 * **Community Answers List (`QuestionDetail.jsx`)**:
-  * Action buttons (**Like `<ThumbsUp />`**, **Dislike `<ThumbsDown />`**, **Edit `<Pencil />`**, and **Delete `<Trash2 />`**) are positioned at the **top right header** (`.answer-header` / `.answer-actions`) of each answer card for instant access.
+  * Author-only Edit (`<Pencil />`) and Delete (`<Trash2 />`) buttons appear in the top-right `.answer-header` / `.answer-actions`.
 * **My Questions Overview (`MyQuestions.jsx`)**:
-  * Delete button (`<Trash2 />`) sits in the card header row (`.myQuestions__headerRow`), and the Like button (`<Heart />`) with dynamic counter sits immediately **after the replies counter** in `.myQuestions__meta`.
+  * Delete (`<Trash2 />`) sits in `.myQuestions__headerRow`, and the `<Heart />` like toggle sits in `.myQuestions__meta`.
 
 ---
 
