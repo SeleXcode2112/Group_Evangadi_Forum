@@ -702,6 +702,30 @@ This section documents solution acceptance controls restricted to question autho
 
 ---
 
+## 🌟 Additional Functionality 11: Follow-Up Comments on Answers
+
+This section documents nested follow-up comment threads under individual answers for clarifications and discussion.
+
+### 1. Overview & Architecture
+
+* **Nested Answer Discussions**: Any authenticated member (including the question author) can post follow-up comments under an answer without violating the top-level self-answering rule.
+* **Author-Restricted Edit & Delete**: Only the comment creator can edit or delete their follow-up comment (`403 Forbidden` for other users).
+* **Automatic Answer-Author Notification**: Posting a reply under another user's answer inserts a notification into `notifications` for the answer author.
+
+### 2. Features Breakdown
+
+* **Endpoints** (`Backend/src/api/answer/routes/answer.routes.js`, Protected):
+  * `POST /api/answers/:answerId/comments` — Creates a follow-up comment (`2–1000` characters) in `answer_comments`.
+  * `PUT /api/answers/comments/:commentId` — Updates comment content (comment author only).
+  * `DELETE /api/answers/comments/:commentId` — Deletes comment (comment author only).
+
+### 3. UI / UX Specifications
+
+* **Question Detail Page (`QuestionDetail.jsx`)**:
+  * Renders `.comments-section` beneath each answer with inline reply input, question-author highlight indicator, and author-only edit/delete controls.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
@@ -736,6 +760,9 @@ This section documents solution acceptance controls restricted to question autho
 | **Add-on** |  `PUT`   | `/api/answers/:answerId`                    | Protected | Update answer content (author only)                       |
 | **Add-on** | `DELETE` | `/api/answers/:answerId`                    | Protected | Delete answer (author only)                               |
 | **Add-on** |  `POST`  | `/api/answers/:answerId/accept`             | Protected | Mark/unmark accepted solution & sync reputation (Q author)|
+| **Add-on** |  `POST`  | `/api/answers/:answerId/comments`           | Protected | Post a follow-up comment under an answer                  |
+| **Add-on** |  `PUT`   | `/api/answers/comments/:commentId`          | Protected | Update a follow-up comment (comment author only)          |
+| **Add-on** | `DELETE` | `/api/answers/comments/:commentId`          | Protected | Delete a follow-up comment (comment author only)          |
 | **M-3** |  `GET`  | `/api/rag/documents`                      | Protected | List all uploaded PDF documents for current user          |
 | **M-3** |  `POST`  | `/api/rag/documents/upload`               | Protected | Upload PDF file via Multer into memory buffer             |
 | **M-3** |  `POST`  | `/api/rag/documents/:documentId/process`  | Protected | Extract text, chunk with overlap, generate Gemini vectors |
