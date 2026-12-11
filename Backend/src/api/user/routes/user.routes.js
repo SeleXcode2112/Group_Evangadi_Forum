@@ -3,14 +3,12 @@ import { authenticateUser } from "../../../middleware/authentication.js";
 import {
     getProfileController,
     updateProfileController,
-    updatePasswordController,
     updateAvatarController,
     getPublicMemberProfileController,
     deleteAccountController,
 } from "../controller/user.controller.js";
 import {
     updateProfileValidation,
-    updatePasswordValidation,
     memberIdParamValidation,
     deleteAccountValidation,
 } from "../validations/user.validation.js";
@@ -41,13 +39,6 @@ router.put("/profile", updateProfileValidation, updateProfileController);
  * @access Private
  */
 router.delete("/profile", deleteAccountValidation, deleteAccountController);
-
-/**
- * @route  PUT /api/users/password
- * @desc   Change the user's password
- * @access Private
- */
-router.put("/password", updatePasswordValidation, updatePasswordController);
 
 /**
  * @route  PUT /api/users/avatar

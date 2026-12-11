@@ -28,20 +28,6 @@ export const updateProfileValidation = [
     validationErrorHandler,
 ];
 
-export const updatePasswordValidation = [
-    body("currentPassword")
-        .notEmpty()
-        .withMessage("Current password is required"),
-
-    body("newPassword")
-        .notEmpty()
-        .withMessage("New password is required")
-        .isLength({ min: 6 })
-        .withMessage("New password must be at least 6 characters"),
-
-    validationErrorHandler,
-];
-
 export const memberIdParamValidation = [
     param("userId")
         .isInt({ min: 1 })

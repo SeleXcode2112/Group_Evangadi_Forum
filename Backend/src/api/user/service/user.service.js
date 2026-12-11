@@ -1,11 +1,9 @@
 /**
  * User profile service: get profile info, update name and bio,
- * update password, and update avatar.
- 
- 
+ * update avatar, public portfolio, and account deletion.
+ *
  * Security notes:
  * - All queries use parameterized placeholders (no SQL injection risk).
- * - Password changes require the current password to be verified first.
  * - Avatar is stored as a URL string; actual file upload is handled by multer in the controller.
  */
 
@@ -20,7 +18,6 @@ const __dirname = path.dirname(__filename);
 const AVATARS_DIR = path.resolve(__dirname, "../../../../uploads/avatars");
 import {
   BadRequestError,
-  UnauthenticatedError,
   NotFoundError,
 } from "../../../utils/errors/index.js";
 
@@ -83,38 +80,6 @@ export const updateProfileService = async (
   );
 
   return getProfileService(userId);
-};
-
-/**
- * Updates a user's password after verifying the current one.
- * @param {number} userId
- * @param {{ currentPassword, newPassword }} data
- */
-export const updatePasswordService = async (
-  userId,
-  { currentPassword, newPassword },
-) => {
-  const rows = await safeExecute(
-    "SELECT password_hash FROM users WHERE user_id = ? LIMIT 1",
-    [userId],
-  );
-  if (rows.length === 0) throw new NotFoundError("User not found.");
-
-  const isMatch = await bcrypt.compare(currentPassword, rows[0].password_hash);
-  if (!isMatch)
-    throw new UnauthenticatedError("Current password is incorrect.");
-
-  if (newPassword.length < 6) {
-    throw new BadRequestError("New password must be at least 6 characters.");
-  }
-
-  const salt = await bcrypt.genSalt(10);
-  const hashed = await bcrypt.hash(newPassword, salt);
-
-  await safeExecute("UPDATE users SET password_hash = ? WHERE user_id = ?", [
-    hashed,
-    userId,
-  ]);
 };
 
 /**

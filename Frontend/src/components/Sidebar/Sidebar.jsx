@@ -64,6 +64,16 @@ export default function Sidebar({
         return () => clearTimeout(timerId);
     }, [deleteAccountError]);
 
+    const handleProfileClick = () => {
+        setDeleteAccountError("");
+        if (user?.id) {
+            navigate(`/members/${user.id}`);
+        } else {
+            setProfileOpen(true);
+        }
+        onCloseMobile?.();
+    };
+
     return (
         <>
             {isMobileOpen && (
@@ -238,21 +248,14 @@ export default function Sidebar({
                     </button>
 
                     <div className={styles.sidebar__user}>
-                        <div className={styles.sidebar__profile}>
-                            <button
-                                type="button"
-                                className={styles.sidebar__avatar}
-                                onClick={() => {
-                                    if (user?.id) {
-                                        navigate(`/members/${user.id}`);
-                                    } else {
-                                        setProfileOpen(true);
-                                    }
-                                    onCloseMobile?.();
-                                }}
-                                title="View your profile"
-                                aria-label="View your profile"
-                            >
+                        <button
+                            type="button"
+                            className={styles.sidebar__profile}
+                            onClick={handleProfileClick}
+                            title="View your profile"
+                            aria-label="View your profile"
+                        >
+                            <span className={styles.sidebar__avatar}>
                                 <img
                                     src={
                                         user?.avatar ||
@@ -264,34 +267,27 @@ export default function Sidebar({
                                     className={styles["sidebar__avatar-image"]}
                                     referrerPolicy="no-referrer"
                                 />
-                            </button>
+                            </span>
 
-                            <button
-                                type="button"
+                            <span
                                 className={`${styles.sidebar__info} ${
                                     isSidebarCollapsed
                                         ? styles["sidebar__label--hideDesktop"]
                                         : ""
                                 }`}
-                                onClick={() => {
-                                    setDeleteAccountError("");
-                                    setProfileOpen(true);
-                                }}
-                                title="Edit your profile"
-                                aria-label="Open profile settings"
                             >
-                                <p className={styles.sidebar__name}>
+                                <span className={styles.sidebar__name}>
                                     {user?.firstName} {user?.lastName}
-                                </p>
+                                </span>
 
-                                <p className={styles.sidebar__role}>
+                                <span className={styles.sidebar__role}>
                                     {user?.bio
                                         ? user.bio.slice(0, 28) +
                                           (user.bio.length > 28 ? "…" : "")
-                                        : "Edit your profile"}
-                                </p>
-                            </button>
-                        </div>
+                                        : "View your profile"}
+                                </span>
+                            </span>
+                        </button>
 
                         <button
                             type="button"
