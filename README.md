@@ -796,6 +796,22 @@ This section documents in-app user notifications triggered by thread replies and
 
 ---
 
+## 🌟 Additional Functionality 15: Light & Dark Theme Mode
+
+This section documents global light and dark (night) mode switching across public and authenticated pages.
+
+### 1. Overview & Architecture
+
+* **Global Theme Context (`ThemeContext.jsx`)**: Initializes theme preference from `localStorage` (`"theme"`) with automatic `prefers-color-scheme: dark` OS fallback.
+* **DOM Token Synchronization**: Applies `data-theme="light" | "dark"` and `colorScheme` on `document.documentElement` so CSS custom properties switch without page reloads.
+
+### 2. UI / UX Specifications
+
+* **Theme Toggle (`ThemeToggle.jsx`)**:
+  * Integrated in `Navbar.jsx`, `Landing.jsx`, and `Auth.jsx`, persisting preference across sessions and styling `Dashboard`, `QuestionDetail`, `SavedQuestions`, `MemberProfile`, `ProfileModal`, `ResetPassword`, and `RagDocuments`.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
