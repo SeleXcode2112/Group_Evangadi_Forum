@@ -542,6 +542,30 @@ This section documents Google account authentication and the development-friendl
 
 ---
 
+## 🌟 Additional Functionality 2: Forgot & Reset Password Flow
+
+This section documents the self-service password recovery pipeline with email verification links and strong-password validation.
+
+### 1. Overview & Architecture
+
+* **Email-Based Reset Tokens**: Users who forget their password can request a time-limited reset link sent via Nodemailer (`Backend/src/services/email/email.service.js`).
+* **Anti-Enumeration & Token Validation**: Requests handle unknown addresses safely without leaking account existence, and reset submissions validate token integrity before updating the bcrypt password hash.
+* **Strong Password Enforcement**: Both backend validation and the reset screen enforce uppercase, lowercase, numeric, special-character, and minimum 8-character rules.
+
+### 2. Features Breakdown
+
+* **Endpoints**:
+  * `POST /api/auth/forgot-password` — Public endpoint validating `email` (`forgotPasswordValidation`) and dispatching the reset link email.
+  * `POST /api/auth/reset-password` — Public endpoint validating `token` and `newPassword` (`resetPasswordValidation`), hashing the new password with `bcryptjs`, and saving it to `users`.
+
+### 3. UI / UX Specifications
+
+* **Auth & Reset Pages (`Auth.jsx` & `ResetPassword.jsx`)**:
+  * **Forgot Password View (`Auth.jsx`)**: Allows entering an email address and displays confirmation feedback without leaving `/auth`.
+  * **Reset Password Page (`/reset-password`, `ResetPassword.jsx`)**: Reads the reset token from the URL query string, displays the brand logo header and password inputs, and redirects back to `/auth` after a successful reset.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
@@ -550,6 +574,8 @@ This section documents Google account authentication and the development-friendl
 | **M-1** |  `POST`  | `/api/auth/login`                         |   Public   | Verify credentials and issue signed JWT                   |
 | **Add-on** |  `GET`   | `/api/auth/google/config`                 |   Public   | Expose Google OAuth and local fallback configuration      |
 | **Add-on** |  `POST`  | `/api/auth/google`                        |   Public   | Sign in or register via Google OAuth or local Gmail mode  |
+| **Add-on** |  `POST`  | `/api/auth/forgot-password`               |   Public   | Send password reset link to verified account email        |
+| **Add-on** |  `POST`  | `/api/auth/reset-password`                |   Public   | Validate reset token and update password hash             |
 | **M-2** |  `POST`  | `/api/questions`                          | Protected | Create question & auto-embed via Gemini                   |
 | **M-2** |  `GET`  | `/api/questions`                          | Protected | List questions (supports keyword search & `mine=true`)  |
 | **M-2** |  `GET`  | `/api/questions/:questionHash`            | Protected | Get question details & community answers                  |
