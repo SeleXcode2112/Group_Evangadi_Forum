@@ -726,6 +726,30 @@ This section documents nested follow-up comment threads under individual answers
 
 ---
 
+## 🌟 Additional Functionality 12: Question Bookmarks & Saved Threads Library
+
+This section documents personal bookmarking so members can save helpful threads for quick study review.
+
+### 1. Overview & Architecture
+
+* **Atomic Bookmark Toggle**: Uses `question_bookmarks` (`PRIMARY KEY (user_id, question_id)`) to toggle saved status cleanly without duplicate rows.
+* **Cross-Page Synchronization**: Bookmark state is loaded both on the Dashboard feed and on individual thread pages with optimistic UI updates.
+
+### 2. Features Breakdown
+
+* **Endpoints** (`Backend/src/api/question/routes/question.routes.js`, Protected):
+  * `POST /api/questions/:questionHash/bookmark` — Toggles bookmark status and returns `{ bookmarked, isBookmarked }`.
+  * `GET /api/questions/saved` — Returns all threads bookmarked by the authenticated user along with view, reply, and like metadata.
+
+### 3. UI / UX Specifications
+
+* **Saved Threads Page (`/saved-questions`, `SavedQuestions.jsx`)**:
+  * Linked from the Sidebar (**Saved Threads**) and Dashboard quick-action cards; lists saved threads with quick removal and empty-state guidance.
+* **Feed & Thread Cards (`Dashboard.jsx` & `QuestionDetail.jsx`)**:
+  * `<Bookmark />` pill toggles saved status immediately with optimistic rollback on error.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
@@ -754,6 +778,8 @@ This section documents nested follow-up comment threads under individual answers
 | **Add-on** |  `GET`   | `/api/questions/:questionHash/likes`        | Protected | Fetch question like count and user like status            |
 | **Add-on** |  `PUT`   | `/api/questions/:questionHash`              | Protected | Update question title & content (author only)             |
 | **Add-on** | `DELETE` | `/api/questions/:questionHash`              | Protected | Delete question & cascade answers/vectors (author only)   |
+| **Add-on** |  `POST`  | `/api/questions/:questionHash/bookmark`     | Protected | Toggle bookmark on a question for saved study library     |
+| **Add-on** |  `GET`   | `/api/questions/saved`                      | Protected | List all questions bookmarked by the authenticated user   |
 | **Add-on** |  `POST`  | `/api/answers/:answerId/like`               | Protected | Toggle like on answer (switches from dislike if active)   |
 | **Add-on** |  `POST`  | `/api/answers/:answerId/dislike`            | Protected | Toggle dislike on answer (switches from like if active)   |
 | **Add-on** |  `GET`   | `/api/answers/:answerId/likes`              | Protected | Fetch answer like/dislike counts and reaction status      |
