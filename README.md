@@ -473,11 +473,17 @@ Milestone 3 equips the Evangadi Forum with an enterprise-grade **Private Knowled
 
 ---
 
-## 🛡️ Additional Feature: Admin Console (Roles, Moderation & Audit Log)
+## 🌟 Additional Functionality 7: Admin Console (Roles, Moderation & Audit Log)
 
-A role-based dashboard at **`/admin`** that keeps the forum healthy: platform statistics, member management, content moderation and a full history of staff actions.
+This section documents the role-based `/admin` console for platform statistics, member management, content moderation, and traceable staff audit logging.
 
-### 1. Roles
+### 1. Overview & Architecture
+
+* **Three-Tier Role Hierarchy (`user < moderator < super_admin`)**: Guarded in both the UI (`AdminRoute` + conditional Sidebar link) and backend (`requireRole` middleware).
+* **Live Database Role & Suspension Checks**: `authenticateUser` reads `role` and `is_suspended` from MySQL on every request, ensuring role changes and suspensions take effect immediately even for existing JWT tokens.
+* **Transactional Audit Trail**: Every role change, suspension/reactivation, and content removal writes a record to `admin_audit_log` within the same database transaction.
+
+### 2. Roles & Permissions
 
 | Role | Who | Can do |
 | :--- | :--- | :--- |
@@ -490,29 +496,23 @@ A role-based dashboard at **`/admin`** that keeps the forum healthy: platform st
 > UPDATE users SET role = 'super_admin' WHERE email = 'your-email@example.com';
 > ```
 
-### 2. Safety Rules (enforced in the backend, never trusted from the UI)
+### 3. Safety Rules (Enforced on the Backend)
 
-* The role and suspension status are read **from the database on every request** (`authenticateUser`), so a role change or suspension takes effect immediately — even for tokens issued earlier.
-* Suspended accounts get `403` at login and on every API call; the frontend signs them out.
+* Suspended accounts receive `403` at login and on every API call; the frontend clears the session and redirects to `/auth`.
 * Staff can only suspend members with a **lower** role than their own, and nobody can suspend themselves or change their own role.
 * The **last super admin** can never be demoted.
-* Every write (role change, suspension, removal) is saved to `admin_audit_log` **in the same transaction** — optionally with a reason.
 * Admins cannot open other users' private RAG PDFs.
 
-### 3. Backend (`Backend/src/api/admin/`)
+### 4. Backend & Frontend Breakdown
 
-* `middleware/require-role.js` — `requireRole("moderator")` / `requireRole("super_admin")` guard (`user < moderator < super_admin`).
-* `service/admin.service.js` — stats, paginated lists with search/filters, permission checks, transactional writes + audit logging.
-* Database: `role` and `is_suspended` columns on `users` + new `admin_audit_log` table (`schema.sql`, `db/migrations/002_add_admin_roles.sql`, and applied automatically on server start by `runSchemaMigrations`).
-* Tests: `src/api/admin/__tests__/admin.test.js` (permission rules, helpers, route access control).
-
-### 4. Frontend (`Frontend/src/pages/Admin/`)
-
-* **Overview** — six stat tiles and a 14-day questions/answers activity chart (hover for daily values).
-* **Users** — search by name/email, filter by role and status, change roles (super admin), suspend/reactivate with a reason.
-* **Content** — switch between questions and answers, search, remove with confirmation + reason.
-* **Audit log** — readable history of every staff action (super admin only).
-* The **Admin** sidebar link and the `/admin` route (`AdminRoute`) are only available to moderators and super admins.
+* **Backend (`Backend/src/api/admin/` & `middleware/require-role.js`)**:
+  * Endpoints mounted at `/api/admin` (`stats`, `users`, `users/:userId/role`, `users/:userId/status`, `questions`, `answers`, `audit-log`).
+  * Schema migrations (`002_add_admin_roles.sql` and `runSchemaMigrations`) add `users.role`, `users.is_suspended`, and `admin_audit_log`.
+* **Frontend (`Frontend/src/pages/Admin/`)**:
+  * **Overview** — six stat tiles and a 14-day questions/answers activity chart.
+  * **Users** — search by name/email, filter by role and status, change roles (super admin), suspend/reactivate with a reason.
+  * **Content** — switch between questions and answers, search, remove with confirmation + reason.
+  * **Audit log** — history of every staff action (super admin only).
 
 ---
 
