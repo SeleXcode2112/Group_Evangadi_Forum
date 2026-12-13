@@ -5,8 +5,45 @@
  */
 
 
-const FRONTEND_URL = process.env.FRONTEND_URL || "https://forums.abdusebur.com";
-const EMAIL_LOGO = process.env.EMAIL_LOGO_URL || "../assets/Logo.png";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const EMAIL_LOGO_CID = "forum-logo";
+
+const getFrontendUrl = () =>
+  (process.env.FRONTEND_URL || "https://forum.abdusebur.com").replace(/\/+$/, "");
+
+const resolveEmailLogo = () => {
+  const configuredUrl = String(process.env.EMAIL_LOGO_URL || "").trim();
+  if (/^https?:\/\//i.test(configuredUrl)) {
+    return { logoSrc: configuredUrl, attachments: [] };
+  }
+
+  const assetsDir = path.join(__dirname, "assets");
+  const candidates = ["Logo.png", "logo.png", "Logo.jpg", "logo.jpg", "logo.jpeg"];
+  for (const filename of candidates) {
+    const filePath = path.join(assetsDir, filename);
+    if (fs.existsSync(filePath)) {
+      return {
+        logoSrc: `cid:${EMAIL_LOGO_CID}`,
+        attachments: [
+          {
+            filename,
+            path: filePath,
+            cid: EMAIL_LOGO_CID,
+            contentDisposition: "inline",
+          },
+        ],
+      };
+    }
+  }
+
+  return { logoSrc: "", attachments: [] };
+};
 
 /**
  *
@@ -14,7 +51,10 @@ const EMAIL_LOGO = process.env.EMAIL_LOGO_URL || "../assets/Logo.png";
  * @param {string} resetLink - The full reset password URL.
  * @returns {string} HTML string
  */
-export const buildResetEmailTemplate = (resetLink) => {
+export const buildResetEmailTemplate = (
+  resetLink,
+  logoSrc = resolveEmailLogo().logoSrc,
+) => {
   return `
 <!DOCTYPE html>
 <html>
@@ -34,8 +74,8 @@ export const buildResetEmailTemplate = (resetLink) => {
           <tr>
             <td align="center" style="padding: 30px 20px; background-color: #ffffff; border-bottom: 1px solid #f1f5f9;">
               ${
-                EMAIL_LOGO
-                  ? `<img src="${EMAIL_LOGO}" alt="Evangadi" style="display: block; max-height: 44px; width: auto; margin: 0 auto; border: 0;" />`
+                logoSrc
+                  ? `<img src="${logoSrc}" alt="Evangadi Forum" style="display: block; max-height: 44px; width: auto; margin: 0 auto; border: 0;" />`
                   : `<h1 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: 2px; color: #1e293b;">
                       EVANGADI<span style="color: #f97316;">FORUM</span>
                     </h1>`
@@ -104,8 +144,10 @@ export const buildResetEmailTemplate = (resetLink) => {
  * @param {string} options.resetToken - Short-lived JWT reset token
  */
 export const sendResetPasswordEmail = async ({ to, resetToken }) => {
-  const resetLink = `${FRONTEND_URL}/reset-password?token=${encodeURIComponent(resetToken)}`;
-  const html = buildResetEmailTemplate(resetLink);
+  const frontendUrl = getFrontendUrl();
+  const resetLink = `${frontendUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
+  const { logoSrc, attachments } = resolveEmailLogo();
+  const html = buildResetEmailTemplate(resetLink, logoSrc);
 
   // SMTP delivery
   try {
@@ -137,6 +179,7 @@ export const sendResetPasswordEmail = async ({ to, resetToken }) => {
         to,
         subject: "Reset your password - EvangadiForum",
         html,
+        ...(attachments.length > 0 ? { attachments } : {}),
       });
       console.log(`✅ Reset email successfully delivered to ${to}\n`);
     } else {
