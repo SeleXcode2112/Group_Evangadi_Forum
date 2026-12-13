@@ -2,7 +2,6 @@ import { StatusCodes } from "http-status-codes";
 import {
     getProfileService,
     updateProfileService,
-    updatePasswordService,
     updateAvatarService,
     getPublicMemberProfileService,
     deleteAccountService,
@@ -42,26 +41,6 @@ export const updateProfileController = async (req, res, next) => {
         res.status(StatusCodes.OK).json({
             success: true,
             user: updatedUser,
-        });
-    } catch (error) {
-        next(error);
-    }
-};
-
-/**
- * PUT /api/users/password
- * Changes the user's password (requires current password).
- */
-export const updatePasswordController = async (req, res, next) => {
-    try {
-        const { currentPassword, newPassword } = req.body;
-        await updatePasswordService(req.user.id, {
-            currentPassword,
-            newPassword,
-        });
-        res.status(StatusCodes.OK).json({
-            success: true,
-            message: "Password updated successfully.",
         });
     } catch (error) {
         next(error);

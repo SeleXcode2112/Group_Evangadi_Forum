@@ -3,7 +3,6 @@ import {
     X,
     Camera,
     User,
-    Lock,
     Check,
     AlertCircle,
     Eye,
@@ -87,13 +86,6 @@ export default function ProfileModal({
     const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
     const [isCropOpen, setIsCropOpen] = useState(false);
     const [cropFileType, setCropFileType] = useState("image/jpeg");
-
-    // Password fields
-    const [currentPassword, setCurrentPassword] = useState("");
-    const [newPassword, setNewPassword] = useState("");
-    const [confirmPassword, setConfirmPassword] = useState("");
-    const [showCurrent, setShowCurrent] = useState(false);
-    const [showNew, setShowNew] = useState(false);
 
     // Delete account confirmation fields
     const [deletePassword, setDeletePassword] = useState("");
@@ -309,49 +301,6 @@ export default function ProfileModal({
         }
     };
 
-    // Change password
-    const handlePasswordSave = async (e) => {
-        e.preventDefault();
-        clearStatus();
-
-        if (!currentPassword || !newPassword || !confirmPassword) {
-            setError("All password fields are required.");
-            return;
-        }
-
-        if (newPassword !== confirmPassword) {
-            setError("New passwords do not match.");
-            return;
-        }
-
-        if (newPassword.length < 6) {
-            setError("New password must be at least 6 characters.");
-            return;
-        }
-
-        setLoading(true);
-
-        try {
-            await userService.updatePassword({
-                currentPassword,
-                newPassword,
-            });
-
-            setCurrentPassword("");
-            setNewPassword("");
-            setConfirmPassword("");
-            setSuccess("Password changed successfully!");
-        } catch (err) {
-            setError(
-                err.response?.data?.message ||
-                    err.message ||
-                    "Failed to change password.",
-            );
-        } finally {
-            setLoading(false);
-        }
-    };
-
     // Validate current password and permanently delete account
     const handleDeleteAccount = async (submitEvent) => {
         submitEvent.preventDefault();
@@ -504,24 +453,6 @@ export default function ProfileModal({
                         <button
                             type="button"
                             role="tab"
-                            aria-selected={activeTab === "password"}
-                            className={`${styles.modal__tab} ${
-                                activeTab === "password"
-                                    ? styles["modal__tab--active"]
-                                    : ""
-                            }`}
-                            onClick={() => {
-                                setActiveTab("password");
-                                clearStatus();
-                            }}
-                        >
-                            <Lock size={14} />
-                            Password
-                        </button>
-
-                        <button
-                            type="button"
-                            role="tab"
                             aria-selected={activeTab === "delete"}
                             className={`${styles.modal__tab} ${
                                 activeTab === "delete"
@@ -664,126 +595,6 @@ export default function ProfileModal({
                                     disabled={loading}
                                 >
                                     {loading ? "Saving…" : "Save changes"}
-                                </button>
-                            </div>
-                        </form>
-                    )}
-
-                    {/* Password tab */}
-                    {activeTab === "password" && (
-                        <form
-                            className={styles.modal__form}
-                            onSubmit={handlePasswordSave}
-                        >
-                            <div className={styles.modal__row}>
-                                <label
-                                    className={styles.modal__label}
-                                    htmlFor="pf-currentPw"
-                                >
-                                    Current password
-                                </label>
-
-                                <div className={styles["modal__input-wrap"]}>
-                                    <input
-                                        id="pf-currentPw"
-                                        type={showCurrent ? "text" : "password"}
-                                        className={styles.modal__input}
-                                        value={currentPassword}
-                                        onChange={(e) =>
-                                            setCurrentPassword(e.target.value)
-                                        }
-                                        autoComplete="current-password"
-                                    />
-
-                                    <button
-                                        type="button"
-                                        className={styles["modal__pw-toggle"]}
-                                        onClick={() =>
-                                            setShowCurrent((v) => !v)
-                                        }
-                                        aria-label={
-                                            showCurrent ? "Hide" : "Show"
-                                        }
-                                    >
-                                        {showCurrent ? (
-                                            <EyeOff size={15} />
-                                        ) : (
-                                            <Eye size={15} />
-                                        )}
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className={styles.modal__row}>
-                                <label
-                                    className={styles.modal__label}
-                                    htmlFor="pf-newPw"
-                                >
-                                    New password
-                                </label>
-
-                                <div className={styles["modal__input-wrap"]}>
-                                    <input
-                                        id="pf-newPw"
-                                        type={showNew ? "text" : "password"}
-                                        className={styles.modal__input}
-                                        value={newPassword}
-                                        onChange={(e) =>
-                                            setNewPassword(e.target.value)
-                                        }
-                                        autoComplete="new-password"
-                                    />
-
-                                    <button
-                                        type="button"
-                                        className={styles["modal__pw-toggle"]}
-                                        onClick={() => setShowNew((v) => !v)}
-                                        aria-label={showNew ? "Hide" : "Show"}
-                                    >
-                                        {showNew ? (
-                                            <EyeOff size={15} />
-                                        ) : (
-                                            <Eye size={15} />
-                                        )}
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className={styles.modal__row}>
-                                <label
-                                    className={styles.modal__label}
-                                    htmlFor="pf-confirmPw"
-                                >
-                                    Confirm new password
-                                </label>
-
-                                <input
-                                    id="pf-confirmPw"
-                                    type="password"
-                                    className={styles.modal__input}
-                                    value={confirmPassword}
-                                    onChange={(e) =>
-                                        setConfirmPassword(e.target.value)
-                                    }
-                                    autoComplete="new-password"
-                                />
-                            </div>
-
-                            <div className={styles.modal__actions}>
-                                <button
-                                    type="button"
-                                    className={styles.modal__cancel}
-                                    onClick={onClose}
-                                >
-                                    Cancel
-                                </button>
-
-                                <button
-                                    type="submit"
-                                    className={styles.modal__submit}
-                                    disabled={loading}
-                                >
-                                    {loading ? "Updating…" : "Update password"}
                                 </button>
                             </div>
                         </form>
