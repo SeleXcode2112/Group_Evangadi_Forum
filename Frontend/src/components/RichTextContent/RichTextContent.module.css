@@ -156,6 +156,58 @@
 }
 
 /* Code blocks */
+.codeBlockWrapper {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 1em 0;
+}
+
+.codeBlockWrapper pre {
+  margin: 0;
+  padding-top: 2.35rem;
+  padding-right: 4.75rem;
+}
+
+.codeCopyBtn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background-color: rgba(30, 41, 59, 0.94);
+  color: #f1f5f9;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.codeCopyBtn:hover {
+  background-color: rgba(51, 65, 85, 0.95);
+  color: #ffffff;
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.codeCopyBtn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.codeCopyBtnCopied {
+  background-color: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.5);
+  color: #6ee7b7;
+}
+
 .richTextContent pre {
   margin: 1em 0;
   padding: 14px 16px;
@@ -316,6 +368,10 @@
   .richTextContent pre {
     padding: 12px;
     border-radius: 8px;
+  }
+
+  .codeBlockWrapper pre {
+    padding: 2.35rem 12px 12px;
   }
 
   .richTextContent pre code {

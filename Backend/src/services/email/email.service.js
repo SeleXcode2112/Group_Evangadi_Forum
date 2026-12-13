@@ -76,7 +76,7 @@ export const buildResetEmailTemplate = (resetLink) => {
           <tr>
             <td align="center" style="padding: 30px 20px; background-color: #ffffff; border-top: 1px solid #f1f5f9;">
               <p style="margin: 0 0 8px 0; font-size: 13px; color: #64748b; line-height: 1.5;">
-                If you have any questions, feel free to reach out to us at <strong style="color: #f97316;">+251987653580</strong> or email us at <a href="mailto:solomontareke41@gmail.com" style="color: #f97316; text-decoration: none; font-weight: 600;">solomontareke41@gmail.com</a>.
+                If you have any questions, feel free to reach out to us at <strong style="color: #f97316;">+251977769520</strong> or email us at <a href="mailto:solomontareke41@gmail.com" style="color: #f97316; text-decoration: none; font-weight: 600;">solomontareke41@gmail.com</a>.
               </p>
               <p style="margin: 0 0 12px 0; font-size: 12px; color: #94a3b8;">
                 If you wish to unsubscribe from these emails, <a href="#" style="color: #94a3b8; text-decoration: underline;">click here</a>.

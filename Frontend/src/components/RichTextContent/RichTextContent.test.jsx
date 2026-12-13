@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import RichTextContent from "./RichTextContent.jsx";
 
 describe("RichTextContent", () => {
@@ -51,5 +51,24 @@ describe("RichTextContent", () => {
     expect(container.querySelector("script")).toBeNull();
     expect(screen.getByText("First paragraph")).toBeInTheDocument();
     expect(screen.getByText(/Second paragraph/)).toBeInTheDocument();
+  });
+
+  it("renders a copy button on code blocks for answers and copies code", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const answerHtml = "<pre><code>const x = 42;\nconsole.log(x);</code></pre>";
+    render(<RichTextContent content={answerHtml} variant="answer" />);
+
+    const copyButton = screen.getByRole("button", { name: "Copy code" });
+    fireEvent.click(copyButton);
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("const x = 42;\nconsole.log(x);");
+    });
+    expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
   });
 });
