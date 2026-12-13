@@ -43,14 +43,12 @@ const startServer = async () => {
     // Run safe schema migrations
     await runSchemaMigrations();
 
-    // app.listen(port, err => {
-      app.listen(port, '0.0.0.0', err => {
+    app.listen(port, err => {
       if (err) {
         console.error('Failed to start the server:', err.message);
         process.exit(1);
       }
-      // console.log(`Server running on port http://localhost:${port}`);
-      console.log(`Server running on port ${port}`);
+      console.log(`Server running on port http://localhost:${port}`);
     });
   } catch (error) {
     console.error(
