@@ -31,31 +31,6 @@ if (!JWT_SECRET) {
 }
 
 const normalizeEmail = email => email.trim().toLowerCase();
-// changed start
-const generateUserId = async () => {
-  await safeExecute(
-    `
-    CREATE TABLE IF NOT EXISTS user_id_sequence (
-      id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY
-    )
-  `,
-    [],
-  );
-
-  await safeExecute(
-    `INSERT IGNORE INTO user_id_sequence (id)
-     SELECT MAX(user_id) FROM users`,
-    [],
-  );
-
-  const result = await safeExecute(
-    `INSERT INTO user_id_sequence () VALUES ()`,
-    [],
-  );
-
-  return Number(result.insertId);
-};
-// changed end
 
 const buildAuthSessionResponse = user => {
   const payload = {
@@ -193,52 +168,25 @@ export const registerService = async ({
   const salt = await bcrypt.genSalt(10);
   const hashedPassword = await bcrypt.hash(password, salt);
 
-  // const sql =
-  //   'INSERT INTO users (first_name, last_name, email, password_hash) VALUES (?, ?, ?, ?)';
-  // let result;
-  // try {
-  //   result = await safeExecute(sql, [
-  //     firstName,
-  //     lastName,
-  //     normalizedEmail,
-  //     hashedPassword,
-  //   ]);
-  // } catch (error) {
-  //   if (error?.code === 'ER_DUP_ENTRY') {
-  //     throw new BadRequestError('User already exists with this email.');
-  //   }
-  //   throw error;
-  // }
-
-  // return {
-  //   id: result.insertId,
-  //   firstName,
-  //   lastName,
-  //   email: normalizedEmail,
-  // };
-
-  const userId = await generateUserId();
-
   const sql =
-    "INSERT INTO users (user_id, first_name, last_name, email, password_hash) VALUES (?, ?, ?, ?, ?)";
-
+    'INSERT INTO users (first_name, last_name, email, password_hash) VALUES (?, ?, ?, ?)';
+  let result;
   try {
-    await safeExecute(sql, [
-      userId,
+    result = await safeExecute(sql, [
       firstName,
       lastName,
       normalizedEmail,
       hashedPassword,
     ]);
   } catch (error) {
-    if (error?.code === "ER_DUP_ENTRY") {
-      throw new BadRequestError("User already exists with this email.");
+    if (error?.code === 'ER_DUP_ENTRY') {
+      throw new BadRequestError('User already exists with this email.');
     }
     throw error;
   }
 
   return {
-    id: userId,
+    id: result.insertId,
     firstName,
     lastName,
     email: normalizedEmail,
@@ -402,47 +350,24 @@ export const googleLoginService = async ({
   const hashedPassword = await bcrypt.hash(passwordPlain, salt);
 
   try {
-    // const insertResult = await safeExecute(
-    //   'INSERT INTO users (first_name, last_name, email, avatar, password_hash) VALUES (?, ?, ?, ?, ?)',
-    //   [
-    //     resolvedFirstName,
-    //     resolvedLastName,
-    //     normalizedEmail,
-    //     resolvedAvatar,
-    //     hashedPassword,
-    //   ]
-    // );
-
-    // return buildAuthSessionResponse({
-    //   user_id: insertResult.insertId,
-    //   first_name: resolvedFirstName,
-    //   last_name: resolvedLastName,
-    //   email: normalizedEmail,
-    //   avatar: resolvedAvatar,
-    //   role: 'user',
-    // });
-
-    const userId = await generateUserId();
-
-    await safeExecute(
-      "INSERT INTO users (user_id, first_name, last_name, email, avatar, password_hash) VALUES (?, ?, ?, ?, ?, ?)",
+    const insertResult = await safeExecute(
+      'INSERT INTO users (first_name, last_name, email, avatar, password_hash) VALUES (?, ?, ?, ?, ?)',
       [
-        userId,
         resolvedFirstName,
         resolvedLastName,
         normalizedEmail,
         resolvedAvatar,
         hashedPassword,
-      ],
+      ]
     );
 
     return buildAuthSessionResponse({
-      user_id: userId,
+      user_id: insertResult.insertId,
       first_name: resolvedFirstName,
       last_name: resolvedLastName,
       email: normalizedEmail,
       avatar: resolvedAvatar,
-      role: "user",
+      role: 'user',
     });
   } catch (error) {
     if (error?.code === 'ER_DUP_ENTRY') {
