@@ -56,23 +56,27 @@
 }
 
 .landing__brandWrap {
+  width: 11.75rem;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.35rem;
 }
 
 .landing__logoImg {
-  height: 1.6rem;
-  width: auto;
-  max-width: 100%;
+  width: 100%;
+  height: auto;
+  box-sizing: border-box;
   object-fit: contain;
-  align-self: flex-start;
+  align-self: stretch;
   display: block;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
 }
 
 :global([data-theme="dark"]) .landing__logoImg {
   background-color: rgba(255, 255, 255, 0.94);
-  padding: 0.2rem 0.5rem;
+  padding: 0.3rem 0.5rem;
   border-radius: var(--radius-md);
 }
 
