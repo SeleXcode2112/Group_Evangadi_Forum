@@ -1,8 +1,7 @@
 /**
  * User profile service: get profile info, update name and bio,
- * and update avatar.
- 
- 
+ * update avatar, public portfolio, and account deletion.
+ *
  * Security notes:
  * - All queries use parameterized placeholders (no SQL injection risk).
  * - Avatar is stored as a URL string; actual file upload is handled by multer in the controller.

@@ -63,12 +63,16 @@ describe("RichTextContent", () => {
     const answerHtml = "<pre><code>const x = 42;\nconsole.log(x);</code></pre>";
     render(<RichTextContent content={answerHtml} variant="answer" />);
 
-    const copyButton = screen.getByRole("button", { name: "Copy code" });
+    const copyButton = screen.getByRole("button", {
+      name: "Copy code to clipboard",
+    });
     fireEvent.click(copyButton);
 
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith("const x = 42;\nconsole.log(x);");
     });
-    expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Copied to clipboard" }),
+    ).toBeInTheDocument();
   });
 });

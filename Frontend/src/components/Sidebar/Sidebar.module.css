@@ -369,11 +369,10 @@
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.sidebar__avatar:hover,
-.sidebar__avatar:focus-visible {
+.sidebar__profile:hover .sidebar__avatar,
+.sidebar__profile:focus-visible .sidebar__avatar {
   border-color: var(--primary);
   box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.25);
-  outline: none;
 }
 
 .sidebar__avatar-image {
@@ -383,17 +382,15 @@
 }
 
 .sidebar__info {
+  display: block;
   overflow: hidden;
   min-width: 0;
   flex: 1;
-  background: none;
-  border: none;
-  padding: 0;
   text-align: left;
-  cursor: pointer;
 }
 
 .sidebar__name {
+  display: block;
   margin: 0;
   font-size: 0.75rem;
   font-weight: var(--font-semibold, 600);
@@ -404,6 +401,7 @@
 }
 
 .sidebar__role {
+  display: block;
   margin: 0;
   font-size: 0.625rem;
   color: var(--secondary);

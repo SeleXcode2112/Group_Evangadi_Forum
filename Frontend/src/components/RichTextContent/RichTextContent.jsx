@@ -1,112 +1,154 @@
-import { useEffect, useRef } from "react";
+import { createElement, useMemo } from "react";
 import {
   formatContentToHtml,
   parseQuestionSections,
 } from "../../utils/richText.js";
+import CodeBlock from "../CodeBlock/CodeBlock.jsx";
 import styles from "./RichTextContent.module.css";
 
-const COPY_ICON_SVG =
-  '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
+const VOID_HTML_TAGS = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr",
+]);
 
-const CHECK_ICON_SVG =
-  '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+const HTML_TO_REACT_ATTR = {
+  class: "className",
+  for: "htmlFor",
+  tabindex: "tabIndex",
+  colspan: "colSpan",
+  rowspan: "rowSpan",
+  readonly: "readOnly",
+  maxlength: "maxLength",
+  minlength: "minLength",
+  autocomplete: "autoComplete",
+};
 
-async function copyCodeText(text) {
-  if (navigator?.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
+function extractPreText(node) {
+  if (!node) return "";
+  if (node.nodeType === Node.TEXT_NODE) {
+    return node.textContent || "";
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return "";
+  const tag = node.tagName.toLowerCase();
+  if (tag === "br") return "\n";
+  return Array.from(node.childNodes).map(extractPreText).join("");
+}
+
+function extractLanguage(preNode) {
+  const codeNode = preNode.querySelector("code");
+  const classStr =
+    codeNode?.getAttribute("class") || preNode.getAttribute("class") || "";
+  const match = classStr.match(/language-([\w+#.-]+)/i);
+  return match ? match[1] : undefined;
+}
+
+function mapElementProps(element, key) {
+  const props = { key };
+  for (const attr of Array.from(element.attributes)) {
+    const name = attr.name.toLowerCase();
+    if (name === "style" || name.startsWith("on")) continue;
+    const reactName = HTML_TO_REACT_ATTR[name] || name;
+    props[reactName] = attr.value;
+  }
+  return props;
+}
+
+function domNodeToReact(node, key) {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return node.textContent;
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) {
+    return null;
   }
 
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.setAttribute("readonly", "");
-  textarea.style.position = "fixed";
-  textarea.style.opacity = "0";
-  document.body.appendChild(textarea);
-  textarea.select();
-  document.execCommand("copy");
-  document.body.removeChild(textarea);
+  const tag = node.tagName.toLowerCase();
+  if (tag === "pre") {
+    const codeText = extractPreText(node);
+    const language = extractLanguage(node);
+    const children =
+      node.childNodes.length > 0
+        ? Array.from(node.childNodes).map((child, idx) =>
+            domNodeToReact(child, `${key}-${idx}`),
+          )
+        : codeText;
+
+    return (
+      <CodeBlock key={key} language={language} codeText={codeText}>
+        {children}
+      </CodeBlock>
+    );
+  }
+
+  const props = mapElementProps(node, key);
+  if (VOID_HTML_TAGS.has(tag)) {
+    return createElement(tag, props);
+  }
+
+  const children = Array.from(node.childNodes).map((child, idx) =>
+    domNodeToReact(child, `${key}-${idx}`),
+  );
+  return createElement(tag, props, ...children);
+}
+
+function HtmlBlock({ html, className, enableCodeCopy }) {
+  const hasCodeBlock = enableCodeCopy && /<pre[\s>]/i.test(html);
+
+  const renderedNodes = useMemo(() => {
+    if (!hasCodeBlock || typeof DOMParser === "undefined") return null;
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return Array.from(doc.body.childNodes).map((node, idx) =>
+      domNodeToReact(node, `node-${idx}`),
+    );
+  }, [hasCodeBlock, html]);
+
+  if (renderedNodes) {
+    return <div className={className}>{renderedNodes}</div>;
+  }
+
+  return (
+    <div
+      className={className}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
 }
 
 export default function RichTextContent({
   content = "",
   variant = "default",
+  enableCodeCopy = variant === "answer" || variant === "question",
 }) {
-  const rootRef = useRef(null);
-  const enableCopy = variant === "question" || variant === "answer";
-
-  const hasContent = typeof content === "string" && Boolean(content.trim());
-  const isQuestion = variant === "question";
-  const safeHTML = hasContent
-    ? formatContentToHtml(content, { detectSections: isQuestion })
-    : "";
-
-  useEffect(() => {
-    const containerEl = rootRef.current;
-    if (!enableCopy || !containerEl || !safeHTML.trim()) return undefined;
-
-    const timers = [];
-    const preNodes = Array.from(containerEl.querySelectorAll("pre"));
-
-    preNodes.forEach((preEl) => {
-      if (preEl.parentElement?.dataset?.codeBlockWrapper === "true") return;
-
-      const wrapper = document.createElement("div");
-      wrapper.className = styles.codeBlockWrapper;
-      wrapper.dataset.codeBlockWrapper = "true";
-
-      const copyBtn = document.createElement("button");
-      copyBtn.type = "button";
-      copyBtn.className = styles.codeCopyBtn;
-      copyBtn.setAttribute("aria-label", "Copy code");
-      copyBtn.title = "Copy code";
-      copyBtn.innerHTML = `${COPY_ICON_SVG}<span>Copy</span>`;
-
-      copyBtn.addEventListener("click", async (event) => {
-        event.stopPropagation();
-        const codeText =
-          preEl.querySelector("code")?.textContent ?? preEl.textContent ?? "";
-
-        try {
-          await copyCodeText(codeText);
-          copyBtn.classList.add(styles.codeCopyBtnCopied);
-          copyBtn.setAttribute("aria-label", "Copied");
-          copyBtn.innerHTML = `${CHECK_ICON_SVG}<span>Copied</span>`;
-
-          const timer = window.setTimeout(() => {
-            copyBtn.classList.remove(styles.codeCopyBtnCopied);
-            copyBtn.setAttribute("aria-label", "Copy code");
-            copyBtn.innerHTML = `${COPY_ICON_SVG}<span>Copy</span>`;
-          }, 1800);
-          timers.push(timer);
-        } catch {
-          // Ignore clipboard permission errors silently
-        }
-      });
-
-      preEl.parentNode?.insertBefore(wrapper, preEl);
-      wrapper.appendChild(preEl);
-      wrapper.appendChild(copyBtn);
-    });
-
-    return () => {
-      timers.forEach((id) => window.clearTimeout(id));
-    };
-  }, [enableCopy, safeHTML]);
-
   // Return nothing when there is no valid content.
-  if (!hasContent || !safeHTML.trim()) return null;
+  if (typeof content !== "string" || !content.trim()) return null;
+
+  const isQuestion = variant === "question";
+  const safeHTML = formatContentToHtml(content, { detectSections: isQuestion });
+
+  if (!safeHTML.trim()) return null;
 
   if (isQuestion) {
     const structured = parseQuestionSections(safeHTML);
 
     if (structured) {
       return (
-        <div ref={rootRef} className={styles.richTextRoot}>
+        <div className={styles.richTextRoot}>
           {structured.introHtml && (
-            <div
+            <HtmlBlock
+              html={structured.introHtml}
               className={`richTextContent ${styles.richTextContent} ${styles.questionIntro}`}
-              dangerouslySetInnerHTML={{ __html: structured.introHtml }}
+              enableCodeCopy={enableCodeCopy}
             />
           )}
 
@@ -122,9 +164,10 @@ export default function RichTextContent({
                   {section.title}
                 </h2>
                 <div className={styles.questionSectionBody}>
-                  <div
+                  <HtmlBlock
+                    html={section.bodyHtml}
                     className={`richTextContent ${styles.richTextContent}`}
-                    dangerouslySetInnerHTML={{ __html: section.bodyHtml }}
+                    enableCodeCopy={enableCodeCopy}
                   />
                 </div>
               </section>
@@ -136,10 +179,10 @@ export default function RichTextContent({
   }
 
   return (
-    <div
-      ref={rootRef}
+    <HtmlBlock
+      html={safeHTML}
       className={`richTextContent ${styles.richTextContent}`}
-      dangerouslySetInnerHTML={{ __html: safeHTML }}
+      enableCodeCopy={enableCodeCopy}
     />
   );
 }

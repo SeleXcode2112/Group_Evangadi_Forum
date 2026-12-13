@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import {
     X,
     Camera,
@@ -12,11 +12,14 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext.jsx";
 import { userService } from "../../services/user/user.service.js";
+import { getUserInitials, resolveAvatarUrl } from "../../utils/avatarHelper.js";
 import Cropper from "react-easy-crop";
 import styles from "./ProfileModal.module.css";
 
+const MAX_AVATAR_DIMENSION = 512;
+
 /**
- * Creates a cropped image using canvas.
+ * Creates a cropped (and safely downscaled <= 512px) image blob using canvas.
  */
 const createCroppedImage = (imageSrc, pixelCrop, fileType) => {
     return new Promise((resolve, reject) => {
@@ -31,8 +34,14 @@ const createCroppedImage = (imageSrc, pixelCrop, fileType) => {
                 return;
             }
 
-            canvas.width = pixelCrop.width;
-            canvas.height = pixelCrop.height;
+            const maxSide = Math.max(pixelCrop.width, pixelCrop.height, 1);
+            const scale =
+                maxSide > MAX_AVATAR_DIMENSION
+                    ? MAX_AVATAR_DIMENSION / maxSide
+                    : 1;
+
+            canvas.width = Math.max(1, Math.round(pixelCrop.width * scale));
+            canvas.height = Math.max(1, Math.round(pixelCrop.height * scale));
 
             context.drawImage(
                 image,
@@ -42,9 +51,14 @@ const createCroppedImage = (imageSrc, pixelCrop, fileType) => {
                 pixelCrop.height,
                 0,
                 0,
-                pixelCrop.width,
-                pixelCrop.height,
+                canvas.width,
+                canvas.height,
             );
+
+            const outputType =
+                fileType === "image/webp" || fileType === "image/png"
+                    ? fileType
+                    : "image/jpeg";
 
             canvas.toBlob(
                 (blob) => {
@@ -54,8 +68,8 @@ const createCroppedImage = (imageSrc, pixelCrop, fileType) => {
                         reject(new Error("Could not crop image."));
                     }
                 },
-                fileType,
-                0.92,
+                outputType,
+                0.9,
             );
         };
 
@@ -72,7 +86,9 @@ export default function ProfileModal({
     initialTab = "profile",
 }) {
     const { logout } = useAuth();
-    const [activeTab, setActiveTab] = useState(initialTab);
+    const [activeTab, setActiveTab] = useState(
+        initialTab === "delete" ? "delete" : "profile",
+    );
 
     // Profile fields
     const [firstName, setFirstName] = useState(user?.firstName || "");
@@ -95,6 +111,7 @@ export default function ProfileModal({
     const [avatarPreview, setAvatarPreview] = useState(user?.avatar || null);
     const [avatarFile, setAvatarFile] = useState(null);
     const [avatarError, setAvatarError] = useState("");
+    const [failedAvatarUrl, setFailedAvatarUrl] = useState(null);
     const fileInputRef = useRef(null);
 
     // Status
@@ -103,6 +120,18 @@ export default function ProfileModal({
     const [error, setError] = useState("");
 
     const MAX_MB = 5;
+
+    // Cancel cropping
+    const handleCropCancel = useCallback(() => {
+        if (cropImage) {
+            URL.revokeObjectURL(cropImage);
+        }
+
+        setCropImage(null);
+        setCroppedAreaPixels(null);
+        setIsCropOpen(false);
+        setAvatarError("");
+    }, [cropImage]);
 
     // Close on Escape
     useEffect(() => {
@@ -118,7 +147,7 @@ export default function ProfileModal({
 
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [onClose, isCropOpen, cropImage]);
+    }, [onClose, isCropOpen, handleCropCancel]);
 
     // Prevent body scrolling while modal is open
     useEffect(() => {
@@ -140,10 +169,15 @@ export default function ProfileModal({
 
         if (!file) return;
 
-        const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/gif",
+        ];
 
         if (!allowedTypes.includes(file.type)) {
-            setAvatarError("Please select a JPG, PNG, or WebP image.");
+            setAvatarError("Please select a JPG, PNG, WebP, or GIF image.");
             e.target.value = "";
             return;
         }
@@ -162,7 +196,7 @@ export default function ProfileModal({
         setCropFileType(file.type);
         setCropImage(imageUrl);
         setCrop({ x: 0, y: 0 });
-        setCrop({ x: 0, y: 0 });
+        setZoom(1);
         setCroppedAreaPixels(null);
         setIsCropOpen(true);
 
@@ -188,17 +222,22 @@ export default function ProfileModal({
                 cropFileType,
             );
 
+            const outputType =
+                croppedBlob.type ||
+                (cropFileType === "image/webp" || cropFileType === "image/png"
+                    ? cropFileType
+                    : "image/jpeg");
             const extension =
-                cropFileType === "image/png"
+                outputType === "image/png"
                     ? "png"
-                    : cropFileType === "image/webp"
+                    : outputType === "image/webp"
                       ? "webp"
                       : "jpg";
 
             const croppedFile = new File(
                 [croppedBlob],
                 `avatar-${Date.now()}.${extension}`,
-                { type: cropFileType },
+                { type: outputType },
             );
 
             if (croppedFile.size > MAX_MB * 1024 * 1024) {
@@ -206,6 +245,9 @@ export default function ProfileModal({
                 return;
             }
 
+            if (avatarPreview?.startsWith("blob:")) {
+                URL.revokeObjectURL(avatarPreview);
+            }
             setAvatarFile(croppedFile);
 
             setAvatarPreview(URL.createObjectURL(croppedFile));
@@ -222,18 +264,6 @@ export default function ProfileModal({
         }
     };
 
-    // Cancel cropping
-    const handleCropCancel = () => {
-        if (cropImage) {
-            URL.revokeObjectURL(cropImage);
-        }
-
-        setCropImage(null);
-        setCroppedAreaPixels(null);
-        setIsCropOpen(false);
-        setAvatarError("");
-    };
-
     // Upload avatar
     const handleAvatarUpload = async () => {
         if (!avatarFile) return;
@@ -244,6 +274,14 @@ export default function ProfileModal({
         try {
             const updatedUser = await userService.updateAvatar(avatarFile);
 
+            if (updatedUser?.avatar) {
+                if (avatarPreview?.startsWith("blob:")) {
+                    URL.revokeObjectURL(avatarPreview);
+                }
+                setAvatarPreview(updatedUser.avatar);
+                setFailedAvatarUrl(null);
+            }
+
             onUpdate(updatedUser);
 
             setAvatarFile(null);
@@ -252,7 +290,8 @@ export default function ProfileModal({
             setSuccess("Profile picture updated!");
         } catch (err) {
             setError(
-                err.response?.data?.message ||
+                err.response?.data?.msg ||
+                    err.response?.data?.message ||
                     err.message ||
                     "Failed to upload avatar.",
             );
@@ -284,6 +323,13 @@ export default function ProfileModal({
             // Upload the selected photo if one is waiting.
             if (avatarFile) {
                 updatedUser = await userService.updateAvatar(avatarFile);
+                if (updatedUser?.avatar) {
+                    if (avatarPreview?.startsWith("blob:")) {
+                        URL.revokeObjectURL(avatarPreview);
+                    }
+                    setAvatarPreview(updatedUser.avatar);
+                    setFailedAvatarUrl(null);
+                }
                 setAvatarFile(null);
                 setAvatarError("");
             }
@@ -292,7 +338,8 @@ export default function ProfileModal({
             setSuccess("Profile updated successfully!");
         } catch (err) {
             setError(
-                err.response?.data?.message ||
+                err.response?.data?.msg ||
+                    err.response?.data?.message ||
                     err.message ||
                     "Failed to update profile.",
             );
@@ -336,9 +383,8 @@ export default function ProfileModal({
         }
     };
 
-    const avatarSrc =
-        avatarPreview ||
-        `https://ui-avatars.com/api/?name=${user?.firstName || "U"}+${user?.lastName || ""}&background=random`;
+    const avatarSrc = resolveAvatarUrl(avatarPreview);
+    const showAvatarImage = Boolean(avatarSrc) && failedAvatarUrl !== avatarSrc;
 
     return (
         <div
@@ -350,7 +396,6 @@ export default function ProfileModal({
                     onClose();
                 }
             }}
-            aria-hidden="true"
         >
             <div
                 className={styles.modal}
@@ -379,11 +424,18 @@ export default function ProfileModal({
                     {activeTab !== "delete" && (
                         <div className={styles.modal__avatar}>
                         <div className={styles["modal__avatar-wrap"]}>
-                            <img
-                                src={avatarSrc}
-                                alt="Profile picture"
-                                referrerPolicy="no-referrer"
-                            />
+                            {showAvatarImage ? (
+                                <img
+                                    src={avatarSrc}
+                                    alt="Profile picture"
+                                    referrerPolicy="no-referrer"
+                                    onError={() => setFailedAvatarUrl(avatarSrc)}
+                                />
+                            ) : (
+                                <div className={styles["modal__avatar-initials"]}>
+                                    {getUserInitials(user)}
+                                </div>
+                            )}
 
                             <button
                                 type="button"
@@ -397,7 +449,7 @@ export default function ProfileModal({
                             <input
                                 ref={fileInputRef}
                                 type="file"
-                                accept="image/jpeg,image/png,image/webp"
+                                accept="image/jpeg,image/png,image/webp,image/gif"
                                 className={styles.hidden}
                                 onChange={handleAvatarChange}
                             />
@@ -729,6 +781,13 @@ export default function ProfileModal({
                                     onCropComplete={handleCropComplete}
                                 />
                             </div>
+
+                            {avatarError && (
+                                <p className={styles["modal__avatar-error"]}>
+                                    <AlertCircle size={13} />
+                                    {avatarError}
+                                </p>
+                            )}
 
                             <div className={styles.cropActions}>
                                 <button
