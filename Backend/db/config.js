@@ -93,27 +93,29 @@ await db.execute(
 
     // 4. Ensure `question_bookmarks` table exists for saved threads
     await db.execute(
-    `CREATE TABLE IF NOT EXISTS question_bookmarks (
-  user_id BIGINT NOT NULL,
-  question_id BIGINT NOT NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (user_id, question_id),
-  FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
-  FOREIGN KEY (question_id) REFERENCES questions(question_id) ON DELETE CASCADE,
-  INDEX idx_question_bookmarks_user_id (user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+      `CREATE TABLE IF NOT EXISTS question_bookmarks (
+        user_id INT NOT NULL,
+        question_id INT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, question_id),
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+        FOREIGN KEY (question_id) REFERENCES questions(question_id) ON DELETE CASCADE,
+        INDEX idx_question_bookmarks_user_id (user_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+    );
 
     // 5. Ensure `question_views` table exists for unique authenticated user view tracking
     await db.execute(
-    `CREATE TABLE IF NOT EXISTS question_views (
-  user_id BIGINT NOT NULL,
-  question_id BIGINT NOT NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (user_id, question_id),
-  FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
-  FOREIGN KEY (question_id) REFERENCES questions(question_id) ON DELETE CASCADE,
-  INDEX idx_question_views_question_id (question_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+      `CREATE TABLE IF NOT EXISTS question_views (
+        user_id INT NOT NULL,
+        question_id INT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, question_id),
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+        FOREIGN KEY (question_id) REFERENCES questions(question_id) ON DELETE CASCADE,
+        INDEX idx_question_views_question_id (question_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+    );
 
     // 6. Ensure admin role + suspension columns exist on users table
     const [roleCols] = await db.execute(`SHOW COLUMNS FROM users LIKE 'role'`);
@@ -138,10 +140,10 @@ await db.execute(
     await db.execute(
       `CREATE TABLE IF NOT EXISTS admin_audit_log (
         log_id BIGINT AUTO_INCREMENT PRIMARY KEY,
-        actor_id BIGINT NULL,
+        actor_id INT NULL,
         action VARCHAR(50) NOT NULL,
         target_type VARCHAR(20) NOT NULL,
-        target_id BIGINT NOT NULL,
+        target_id INT NOT NULL,
         details JSON NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (actor_id) REFERENCES users(user_id) ON DELETE SET NULL,
