@@ -19,8 +19,8 @@ CREATE TABLE IF NOT EXISTS notifications (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id BIGINT NOT NULL,
   type VARCHAR(20) NOT NULL DEFAULT 'reply',
-  actor_id BIGINT  NULL,
-  answer_id BIGINT NULL,
+  actor_id INT NULL,
+  answer_id INT NULL,
   message VARCHAR(255) NOT NULL,
   question_hash VARCHAR(16) NOT NULL,
   is_read TINYINT(1) NOT NULL DEFAULT 0,
@@ -32,8 +32,8 @@ CREATE TABLE IF NOT EXISTS notifications (
 
 -- ===== START : answer_reactions safety =====
 CREATE TABLE IF NOT EXISTS answer_reactions (
-  user_id BIGINT NOT NULL,
-  answer_id BIGINT NOT NULL,
+  user_id INT NOT NULL,
+  answer_id INT NOT NULL,
   reaction ENUM('like', 'dislike') NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -45,8 +45,8 @@ CREATE TABLE IF NOT EXISTS answer_reactions (
 
 -- ===== START : question_likes safety =====
 CREATE TABLE IF NOT EXISTS question_likes (
-  user_id BIGINT NOT NULL,
-  question_id BIGINT NOT NULL,
+  user_id INT NOT NULL,
+  question_id INT NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (user_id, question_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

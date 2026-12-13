@@ -160,8 +160,8 @@ const extractTopTopics = (postItems = [], maximumTopics = 6) => {
 const ensureEngagementTables = async () => {
   await safeExecute(
     `CREATE TABLE IF NOT EXISTS question_likes (
-            user_id BIGINT NOT NULL,
-            question_id BIGINT NOT NULL,
+            user_id INT NOT NULL,
+            question_id INT NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (user_id, question_id),
             FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
@@ -171,8 +171,8 @@ const ensureEngagementTables = async () => {
   );
   await safeExecute(
     `CREATE TABLE IF NOT EXISTS answer_reactions (
-            user_id BIGINT NOT NULL,
-            answer_id BIGINT NOT NULL,
+            user_id INT NOT NULL,
+            answer_id INT NOT NULL,
             reaction ENUM('like', 'dislike') NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
