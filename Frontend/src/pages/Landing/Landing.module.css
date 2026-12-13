@@ -56,19 +56,19 @@
 }
 
 .landing__brandWrap {
-  width: 11.75rem;
+  width: fit-content;
   max-width: 100%;
-  display: flex;
+  display: inline-flex;
   flex-direction: column;
   gap: 0.35rem;
 }
 
 .landing__logoImg {
-  width: 100%;
+  width: 0;
+  min-width: 100%;
   height: auto;
   box-sizing: border-box;
   object-fit: contain;
-  align-self: stretch;
   display: block;
   flex-shrink: 0;
   border-radius: var(--radius-sm);
@@ -116,6 +116,7 @@
   font-size: 0.6875rem;
   color: var(--text-tertiary);
   line-height: 1.35;
+  white-space: nowrap;
 }
 
 .landing__nav {
