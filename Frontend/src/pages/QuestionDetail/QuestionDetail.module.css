@@ -4,7 +4,10 @@
    ========================================================================== */
 
 .container {
+    width: 100%;
+    min-width: 0;
     max-width: 1240px;
+    box-sizing: border-box;
     margin: 20px auto 40px;
     padding: 0 20px;
     color: var(--text-primary);
@@ -58,20 +61,28 @@
 .question {
     padding: 28px;
     margin-bottom: 28px;
+    width: 100%;
     min-width: 0;
     max-width: 100%;
+    box-sizing: border-box;
 }
 
 .answer {
     padding: 22px 24px;
     margin: 0;
+    width: 100%;
     min-width: 0;
     max-width: 100%;
+    box-sizing: border-box;
 }
 
 .answer-form {
     margin-top: 30px;
     padding: 24px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 /* ==========================================================================
@@ -602,6 +613,7 @@
 .accepted-solution-banner {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     background: #dcfce7;
     color: #15803d;
@@ -612,6 +624,8 @@
     font-weight: 600;
     border: 1px solid #bbf7d0;
     width: fit-content;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 :global([data-theme="dark"]) .accepted-solution-banner {
@@ -964,6 +978,10 @@
     border-radius: 10px;
     padding: 20px;
     margin-bottom: 24px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
     box-shadow: var(--shadow-sm);
 }
 
@@ -971,6 +989,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-bottom: 14px;
 }
 
@@ -1200,15 +1220,28 @@
     }
 }
 
+@media (max-width: 640px) {
+    .answer-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .answer-actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+}
+
 @media (max-width: 480px) {
     .container {
-        padding: 0 12px;
-        margin-top: 12px;
+        padding: 0 4px;
+        margin-top: 8px;
     }
 
     .question,
     .answer-form {
-        padding: 15px;
+        padding: 14px;
     }
 
     .answer {
@@ -1240,7 +1273,32 @@
     }
 
     .summary-card {
-        padding: 15px;
+        padding: 14px;
+    }
+
+    .empty-state {
+        padding: 24px 16px;
+    }
+
+    .comment-form,
+    .comment-edit-box {
+        flex-wrap: wrap;
+    }
+
+    .comment-input {
+        flex: 1 1 180px;
+    }
+
+    .comment-edit-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+
+    .toast-alert {
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        max-width: none;
     }
 }
 

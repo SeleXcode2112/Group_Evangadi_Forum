@@ -8,6 +8,8 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
+  min-width: 0;
+  max-width: 100%;
   color: var(--ink);
 }
 
@@ -16,6 +18,9 @@
   border: 1px solid var(--line);
   border-radius: 16px;
   padding: 24px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   box-shadow: var(--shadow-sm);
 }
 
@@ -57,9 +62,13 @@
 
 .grid {
   display: grid;
-  grid-template-columns: 350px 1fr;
+  grid-template-columns: minmax(0, 350px) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
+}
+
+.grid > * {
+  min-width: 0;
 }
 
 .dropzone {
@@ -79,6 +88,7 @@
 
 .dropzoneActions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 14px 0;
 }
@@ -309,15 +319,43 @@
   padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 8px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
   background: var(--surface-hover);
 }
 
 @media (max-width: 960px) {
   .grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .preview {
     height: 420px;
+  }
+}
+
+@media (max-width: 600px) {
+  .page {
+    gap: 16px;
+  }
+
+  .card {
+    padding: 16px;
+    border-radius: 12px;
+  }
+
+  .page h1 {
+    font-size: 24px;
+  }
+
+  .preview {
+    height: 320px;
+  }
+
+  .dropzoneActions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
   }
 }

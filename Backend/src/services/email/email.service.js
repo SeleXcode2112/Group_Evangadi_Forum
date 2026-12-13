@@ -5,8 +5,8 @@
  */
 
 
-const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
-const EMAIL_LOGO = process.env.EMAIL_LOGO_URL || "";
+const FRONTEND_URL = process.env.FRONTEND_URL || "https://forums.abdusebur.com";
+const EMAIL_LOGO = process.env.EMAIL_LOGO_URL || "../assets/Logo.png";
 
 /**
  *

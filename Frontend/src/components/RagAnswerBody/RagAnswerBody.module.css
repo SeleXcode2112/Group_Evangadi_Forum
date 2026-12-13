@@ -6,6 +6,9 @@
   font-size: var(--text-sm);
   line-height: 1.65;
   color: var(--text-primary);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .root > *:first-child {
@@ -85,6 +88,9 @@
   border-radius: var(--radius-lg);
   border: 1px solid var(--border);
   overflow: hidden;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   background-color: var(--tertiary);
   box-shadow: var(--shadow-md);
 }
@@ -139,6 +145,8 @@
 .pre {
   margin: 0;
   padding: var(--spacing-md);
+  max-width: 100%;
+  box-sizing: border-box;
   overflow-x: auto;
   max-height: min(24rem, 55vh);
   overflow-y: auto;

@@ -10,6 +10,8 @@
   max-width: var(--app-content-max, 1200px);
   margin: 0 auto;
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   font-family: var(--font-sans);
   color: var(--text-primary);
 }
@@ -161,6 +163,9 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .cardHeader {
@@ -877,6 +882,37 @@ a.cellTitle:hover {
 @media (max-width: 720px) {
   .header {
     padding: var(--spacing-md);
+  }
+
+  .cardHeader,
+  .cardBody {
+    padding: var(--spacing-md);
+  }
+
+  .search {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .select {
+    flex: 1 1 140px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .dialog {
+    padding: var(--spacing-lg) var(--spacing-md);
+  }
+
+  .dialogActions {
+    flex-wrap: wrap;
+  }
+
+  .toast {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    max-width: none;
   }
 
   .table th,

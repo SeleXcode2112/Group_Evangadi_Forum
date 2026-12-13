@@ -163,6 +163,8 @@
   background-color: #0f172a;
   color: #e2e8f0;
   border: 1px solid #1e293b;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
   overflow-x: auto;
   box-sizing: border-box;
@@ -219,6 +221,11 @@
 }
 
 /* Tables */
+.richTextContent img {
+  max-width: 100%;
+  height: auto;
+}
+
 .richTextContent table {
   display: block;
   width: 100%;

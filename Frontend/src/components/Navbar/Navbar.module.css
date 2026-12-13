@@ -315,8 +315,9 @@
   }
 
   .navbar__left {
-    flex: 1 1 auto;
-    max-width: calc(100% - 9rem);
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
   }
 
   .navbar__titleBlock {
@@ -351,7 +352,9 @@
 
   .navbar__left {
     gap: 0.5rem;
-    max-width: calc(100% - 7.75rem);
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
   }
 
   .navbar__actions {
