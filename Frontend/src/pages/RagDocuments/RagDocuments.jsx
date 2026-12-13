@@ -23,8 +23,6 @@ import {
 
 import styles from "./RagDocuments.module.css";
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3777";
-
 function normalizeDoc(doc) {
   const rawName =
     doc.title || doc.name || doc.fileName || doc.file_name || "document";

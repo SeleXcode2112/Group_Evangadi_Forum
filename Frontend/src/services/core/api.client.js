@@ -5,8 +5,16 @@ import axios from "axios";
  * Defines the base URL, standard request timeout, and default headers
  * so individual services do not need to configure them repeatedly.
  */
+const runtimeApiBaseUrl =
+  typeof window !== "undefined"
+    ? window.__APP_CONFIG__?.API_BASE_URL?.trim()
+    : "";
+
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:3777",
+  baseURL:
+    runtimeApiBaseUrl ||
+    import.meta.env.VITE_API_BASE_URL ||
+    "https://api.abdusebur.com",
   timeout: 10000,
   headers: {
     "Content-Type": "application/json",

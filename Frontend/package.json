@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:cpanel": "vite build && rm -f cpanel-frontend-deploy.zip && (cd dist && zip -r ../cpanel-frontend-deploy.zip .)",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest --run",

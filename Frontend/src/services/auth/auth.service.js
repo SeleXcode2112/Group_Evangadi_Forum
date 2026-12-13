@@ -37,7 +37,12 @@ async function login(credentials) {
  * Fetches Google OAuth configuration (checks frontend env first, then backend).
  */
 async function getGoogleAuthConfig() {
-  const envClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || null;
+  const runtimeClientId =
+    typeof window !== "undefined"
+      ? window.__APP_CONFIG__?.GOOGLE_CLIENT_ID?.trim()
+      : "";
+  const envClientId =
+    runtimeClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID || null;
   try {
     const response = await apiClient.get('/api/auth/google/config');
     const backendConfig = response.data || {};
