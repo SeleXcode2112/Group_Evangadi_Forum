@@ -10,6 +10,7 @@ import pageStates from "../../styles/pageStates.module.css";
 import "./MyQuestions.modul.css";
 
 import Pagination from "../../components/Pagination/Pagination";
+import ForumLoader from "../../components/ForumLoader/ForumLoader.jsx";
 
 // -----------------------------------------------------------------------------
 // CONSTANTS
@@ -266,11 +267,7 @@ export default function MyQuestions() {
         {/* LOADING STATE */}
 
         {isLoading && (
-          <div
-            className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--loading"]}`}
-          >
-            Loading your questions...
-          </div>
+          <ForumLoader variant="inline" label="Loading your questions..." />
         )}
 
         {/* ERROR STATE */}

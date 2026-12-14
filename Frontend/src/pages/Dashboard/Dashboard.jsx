@@ -27,6 +27,7 @@ import styles from "./Dashboard.module.css";
 
 import Pagination from "../../components/Pagination/Pagination";
 import RichTextContent from "../../components/RichTextContent/RichTextContent.jsx";
+import ForumLoader from "../../components/ForumLoader/ForumLoader.jsx";
 
 /**
  * Extracts author initials for the avatar fallback.
@@ -512,11 +513,7 @@ export default function Dashboard() {
         </div>
 
         {/* Snapshot Statistics */}
-        {isLoading ? (
-          <p className={styles.statsCaption}>
-            Loading snapshot for the list below...
-          </p>
-        ) : !error ? (
+        {!isLoading && !error ? (
           <div className={styles.statsSection}>
             <p className={styles.statsCaption}>
               Figures below describe the newest threads in this feed (up to 100
@@ -681,11 +678,10 @@ export default function Dashboard() {
 
         {/* Loading, Error, Empty and Question List States */}
         {isLoading ? (
-          <div
-            className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--loading"]}`}
-          >
-            Loading recent questions...
-          </div>
+          <ForumLoader
+            variant="inline"
+            label="Loading recent questions..."
+          />
         ) : error ? (
           <div
             className={`${pageStates.pageStates__message} ${pageStates["pageStates__message--error"]}`}

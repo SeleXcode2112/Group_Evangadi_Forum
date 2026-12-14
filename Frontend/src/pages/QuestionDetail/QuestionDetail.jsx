@@ -27,6 +27,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { questionService } from "../../services/questions/question.service";
 import { timeAgo, isAuthoredByUser } from "../../lib/utils";
 import { ensureEditableHtml } from "../../utils/richText.js";
+import ForumLoader from "../../components/ForumLoader/ForumLoader.jsx";
 
 import RichTextContent from "../../components/RichTextContent/RichTextContent.jsx";
 import RichTextEditor from "../../components/RichTextEditor/RichTextEditor.jsx";
@@ -1359,9 +1360,10 @@ export default function QuestionDetail() {
     return (
       <div className={styles.container}>
         <div className={styles["main-content"]}>
-          <div className={styles["loading-box"]}>
-            <p>Loading question details and community answers...</p>
-          </div>
+          <ForumLoader
+            variant="inline"
+            label="Loading question details and community answers..."
+          />
         </div>
       </div>
     );

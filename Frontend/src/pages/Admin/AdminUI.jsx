@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import styles from "./Admin.module.css";
+import ForumLoader from "../../components/ForumLoader/ForumLoader.jsx";
 
 export function RoleBadge({ role }) {
   const variant =
@@ -43,12 +44,7 @@ export function StatusBadge({ suspended }) {
 }
 
 export function LoadingState({ label = "Loading…" }) {
-  return (
-    <div className={styles.state} role="status">
-      <div className={styles.spinner} aria-hidden />
-      <span>{label}</span>
-    </div>
-  );
+  return <ForumLoader variant="inline" label={label} />;
 }
 
 export function EmptyState({ title, message }) {

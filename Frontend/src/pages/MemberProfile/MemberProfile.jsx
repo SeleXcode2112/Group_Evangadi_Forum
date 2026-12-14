@@ -19,6 +19,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { userService } from "../../services/user/user.service";
 import ProfileModal from "../../components/ProfileModal/ProfileModal.jsx";
 import { RoleBadge } from "../Admin/AdminUI.jsx";
+import ForumLoader from "../../components/ForumLoader/ForumLoader.jsx";
 import { timeAgo } from "../../lib/utils";
 import styles from "./MemberProfile.module.css";
 
@@ -102,7 +103,7 @@ export default function MemberProfile() {
   if (isLoading) {
     return (
       <div className={styles.page}>
-        <div className={styles.stateCard}>Loading member portfolio...</div>
+        <ForumLoader variant="inline" label="Loading member portfolio..." />
       </div>
     );
   }

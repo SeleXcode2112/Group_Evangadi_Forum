@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileUp, Upload, Trash2, Sparkles } from "lucide-react";
 import RagAnswerBody from "../../components/RagAnswerBody/RagAnswerBody";
+import ForumLoader from "../../components/ForumLoader/ForumLoader.jsx";
 
 import {
     listDocuments,
@@ -295,7 +296,10 @@ export default function RagDocuments() {
                     {libError && <div className={styles.error}>{libError}</div>}
 
                     {loading ? (
-                        <p className={styles.note}>Loading your library...</p>
+                        <ForumLoader
+                            variant="inline"
+                            label="Loading your library..."
+                        />
                     ) : docs.length === 0 ? (
                         <p className={styles.note}>
                             Your library is empty. Upload a PDF to index it for

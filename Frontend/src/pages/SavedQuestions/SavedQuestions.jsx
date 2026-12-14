@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Bookmark, CheckCircle2, MessageSquare, Search, Trash2 } from "lucide-react";
 import { questionService } from "../../services/questions/question.service";
 import { timeAgo } from "../../lib/utils";
+import ForumLoader from "../../components/ForumLoader/ForumLoader.jsx";
 import styles from "./SavedQuestions.module.css";
 
 // Convert rich-text HTML into a plain text snippet for previewing
@@ -111,7 +112,10 @@ export default function SavedQuestions() {
       {/* Main Content Card */}
       <section className={styles.listCard}>
         {isLoading ? (
-          <p className={styles.statusText}>Loading your saved threads...</p>
+          <ForumLoader
+            variant="inline"
+            label="Loading your saved threads..."
+          />
         ) : error ? (
           <p className={styles.errorText}>{error}</p>
         ) : savedQuestions.length === 0 ? (
