@@ -1,7 +1,5 @@
 import { apiClient } from '../core/api.client.js';
 
-const GOOGLE_ACCOUNTS_STORAGE_KEY = 'evangadi_google_accounts';
-
 /**
  * Registers a new user.
  * @param {Object} userData - User details for registration.
@@ -34,15 +32,16 @@ async function login(credentials) {
 }
 
 /**
- * Fetches Google OAuth configuration (checks frontend env first, then backend).
+ * Fetches Google OAuth configuration (checks frontend runtime/env config and backend).
  */
 async function getGoogleAuthConfig() {
   const runtimeClientId =
-    typeof window !== "undefined"
+    typeof window !== 'undefined'
       ? window.__APP_CONFIG__?.GOOGLE_CLIENT_ID?.trim()
-      : "";
+      : '';
   const envClientId =
-    runtimeClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID || null;
+    runtimeClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() || null;
+
   try {
     const response = await apiClient.get('/api/auth/google/config');
     const backendConfig = response.data || {};
@@ -50,23 +49,21 @@ async function getGoogleAuthConfig() {
     return {
       googleOAuthEnabled: Boolean(clientId),
       clientId,
-      localFallbackEnabled:
-        backendConfig.localFallbackEnabled !== undefined
-          ? backendConfig.localFallbackEnabled
-          : !clientId,
+      oauthRedirectEnabled: Boolean(backendConfig.oauthRedirectEnabled),
     };
   } catch {
     return {
       googleOAuthEnabled: Boolean(envClientId),
       clientId: envClientId,
-      localFallbackEnabled: !envClientId,
+      oauthRedirectEnabled: false,
     };
   }
 }
 
 /**
- * Authenticates a user using Google OAuth tokens or local Gmail picker payload.
- * @param {Object} payload - { credential?, accessToken?, mode?, email?, firstName?, lastName?, avatar? }
+ * Authenticates a user using a real Google OAuth credential (ID token),
+ * OAuth2 access token, or authorization code.
+ * @param {Object} payload - { credential?, accessToken?, code?, redirectUri? }
  */
 async function loginWithGoogle(payload) {
   try {
@@ -76,15 +73,6 @@ async function loginWithGoogle(payload) {
     localStorage.setItem('token', token);
     localStorage.setItem('user', JSON.stringify(user));
 
-    if (user?.email) {
-      saveGoogleAccount({
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        avatar: user.avatar || null,
-      });
-    }
-
     return { user, token };
   } catch (error) {
     throw handleAuthError(error);
@@ -92,54 +80,23 @@ async function loginWithGoogle(payload) {
 }
 
 /**
- * Reads previously used Google/Gmail accounts stored in localStorage.
+ * Builds the backend URL that starts the full-page Google OAuth 2.0 redirect flow.
+ * @param {string} [from='/dashboard'] - Post-login destination path.
  */
-function getSavedGoogleAccounts() {
-  try {
-    const raw = localStorage.getItem(GOOGLE_ACCOUNTS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter(item => item && typeof item.email === 'string')
-      : [];
-  } catch {
-    localStorage.removeItem(GOOGLE_ACCOUNTS_STORAGE_KEY);
-    return [];
+function getGoogleRedirectUrl(from = '/dashboard') {
+  const baseUrl = String(apiClient.defaults.baseURL || '').replace(/\/+$/, '');
+  const query = new URLSearchParams({ from: from || '/dashboard' });
+  return `${baseUrl}/api/auth/google/redirect?${query.toString()}`;
+}
+
+/**
+ * Persists a JWT token obtained from an OAuth redirect callback.
+ * @param {string} token
+ */
+function setStoredToken(token) {
+  if (token) {
+    localStorage.setItem('token', token);
   }
-}
-
-/**
- * Saves or updates a Google/Gmail account in the browser's quick-account list.
- */
-function saveGoogleAccount(account) {
-  if (!account?.email) return [];
-  const normalizedEmail = account.email.trim().toLowerCase();
-  const nextEntry = {
-    email: normalizedEmail,
-    firstName: account.firstName || '',
-    lastName: account.lastName || '',
-    avatar: account.avatar || null,
-    lastUsedAt: new Date().toISOString(),
-  };
-
-  const existing = getSavedGoogleAccounts().filter(
-    item => item.email.toLowerCase() !== normalizedEmail,
-  );
-  const updated = [nextEntry, ...existing].slice(0, 6);
-  localStorage.setItem(GOOGLE_ACCOUNTS_STORAGE_KEY, JSON.stringify(updated));
-  return updated;
-}
-
-/**
- * Removes a saved Google/Gmail account from the quick-account list.
- */
-function removeSavedGoogleAccount(email) {
-  const normalizedEmail = String(email || '').trim().toLowerCase();
-  const updated = getSavedGoogleAccounts().filter(
-    item => item.email.toLowerCase() !== normalizedEmail,
-  );
-  localStorage.setItem(GOOGLE_ACCOUNTS_STORAGE_KEY, JSON.stringify(updated));
-  return updated;
 }
 
 /**
@@ -166,7 +123,7 @@ function getStoredUser() {
 
   try {
     return JSON.parse(userJson);
-  } catch (error) {
+  } catch {
     // If JSON parsing fails, clear invalid data
     localStorage.removeItem('user');
     return null;
@@ -248,9 +205,8 @@ export const authService = {
   login,
   loginWithGoogle,
   getGoogleAuthConfig,
-  getSavedGoogleAccounts,
-  saveGoogleAccount,
-  removeSavedGoogleAccount,
+  getGoogleRedirectUrl,
+  setStoredToken,
   requestPasswordReset,
   resetPassword,
   logout,

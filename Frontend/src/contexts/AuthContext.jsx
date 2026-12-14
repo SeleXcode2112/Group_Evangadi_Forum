@@ -113,6 +113,27 @@ export function AuthProvider({ children }) {
         }
     };
 
+    const completeOAuthLogin = async (token) => {
+        setLoading(true);
+
+        try {
+            authService.setStoredToken(token);
+            const freshUser = await userService.getProfile();
+            if (!freshUser) {
+                throw new Error("Could not load user profile for Google session.");
+            }
+            setUser(freshUser);
+            localStorage.setItem("user", JSON.stringify(freshUser));
+            return { success: true, user: freshUser };
+        } catch (error) {
+            authService.logout();
+            setUser(null);
+            throw error;
+        } finally {
+            setLoading(false);
+        }
+    };
+
     const logout = () => {
         authService.logout();
         setUser(null);
@@ -150,6 +171,7 @@ export function AuthProvider({ children }) {
         register,
         login,
         loginWithGoogle,
+        completeOAuthLogin,
         logout,
         requestPasswordReset,
         updateUser,

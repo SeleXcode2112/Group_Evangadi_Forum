@@ -6,7 +6,21 @@ import {
   resetPasswordService,
   googleLoginService,
   getGoogleAuthConfigService,
+  createGoogleOAuthRedirectUrl,
+  verifyGoogleOAuthState,
 } from '../service/auth.service.js';
+
+const getFrontendBaseUrl = () =>
+  (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+
+const getGoogleCallbackUrl = req => {
+  if (process.env.GOOGLE_CALLBACK_URL?.trim()) {
+    return process.env.GOOGLE_CALLBACK_URL.trim();
+  }
+  const forwardedProto = req.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const protocol = forwardedProto || req.protocol || 'http';
+  return `${protocol}://${req.get('host')}/api/auth/google/callback`;
+};
 
 /**
  * Handles user registration requests.
@@ -117,30 +131,17 @@ export const googleConfigController = (req, res) => {
 };
 
 /**
- * Handles Google OAuth / Gmail sign-in requests.
+ * Handles Google OAuth sign-in requests (ID token credential, accessToken, or auth code).
  */
 export const googleLoginController = async (req, res, next) => {
   try {
-    const {
-      credential,
-      accessToken,
-      mode,
-      email,
-      password,
-      firstName,
-      lastName,
-      avatar,
-    } = req.body;
+    const { credential, accessToken, code, redirectUri } = req.body;
 
     const authResult = await googleLoginService({
       credential,
       accessToken,
-      mode,
-      email,
-      password,
-      firstName,
-      lastName,
-      avatar,
+      code,
+      redirectUri,
     });
 
     res.status(StatusCodes.OK).json({
@@ -151,5 +152,56 @@ export const googleLoginController = async (req, res, next) => {
     });
   } catch (error) {
     next(error);
+  }
+};
+
+/**
+ * Initiates a full-page Google OAuth 2.0 redirect flow.
+ */
+export const googleRedirectController = (req, res, next) => {
+  try {
+    const callbackUrl = getGoogleCallbackUrl(req);
+    const from = typeof req.query.from === 'string' ? req.query.from : '/dashboard';
+    const redirectUrl = createGoogleOAuthRedirectUrl({ callbackUrl, from });
+    res.redirect(redirectUrl);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Handles the Google OAuth 2.0 authorization callback and redirects back to the frontend.
+ */
+export const googleCallbackController = async (req, res) => {
+  const frontendAuthUrl = `${getFrontendBaseUrl()}/auth`;
+  const { code, state, error: oauthError, error_description: oauthErrorDesc } =
+    req.query;
+
+  if (oauthError) {
+    const message =
+      oauthErrorDesc || 'Google sign-in was cancelled or denied.';
+    return res.redirect(
+      `${frontendAuthUrl}?google_error=${encodeURIComponent(message)}`
+    );
+  }
+
+  try {
+    const { from } = verifyGoogleOAuthState(state);
+    const callbackUrl = getGoogleCallbackUrl(req);
+    const authResult = await googleLoginService({
+      code,
+      redirectUri: callbackUrl,
+    });
+
+    const hashParams = new URLSearchParams({
+      google_token: authResult.token,
+      from,
+    });
+    return res.redirect(`${frontendAuthUrl}#${hashParams.toString()}`);
+  } catch (error) {
+    const message = error?.message || 'Google sign-in failed.';
+    return res.redirect(
+      `${frontendAuthUrl}?google_error=${encodeURIComponent(message)}`
+    );
   }
 };

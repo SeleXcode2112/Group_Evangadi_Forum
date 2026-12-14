@@ -73,10 +73,18 @@ const deriveNamesFromEmail = email => {
   };
 };
 
-const isLocalGoogleAuthAllowed = () => {
-  if (process.env.ALLOW_LOCAL_GOOGLE_AUTH === 'true') return true;
-  return !process.env.GOOGLE_CLIENT_ID && process.env.NODE_ENV !== 'production';
-};
+const GOOGLE_VALID_ISSUERS = new Set([
+  'accounts.google.com',
+  'https://accounts.google.com',
+]);
+
+const getConfiguredGoogleClientIds = () =>
+  String(process.env.GOOGLE_CLIENT_ID || '')
+    .split(',')
+    .map(id => id.trim())
+    .filter(Boolean);
+
+const getPrimaryGoogleClientId = () => getConfiguredGoogleClientIds()[0] || null;
 
 const fetchGoogleProfileFromCredential = async credential => {
   const response = await fetch(
@@ -88,8 +96,20 @@ const fetchGoogleProfileFromCredential = async credential => {
   }
 
   const data = await response.json();
-  const configuredClientId = process.env.GOOGLE_CLIENT_ID;
-  if (configuredClientId && data.aud !== configuredClientId) {
+
+  if (data.iss && !GOOGLE_VALID_ISSUERS.has(data.iss)) {
+    throw new UnauthenticatedError('Invalid Google token issuer.');
+  }
+
+  if (data.exp && Number(data.exp) * 1000 <= Date.now()) {
+    throw new UnauthenticatedError('Google credential has expired.');
+  }
+
+  const configuredClientIds = getConfiguredGoogleClientIds();
+  if (
+    configuredClientIds.length > 0 &&
+    !configuredClientIds.includes(data.aud)
+  ) {
     throw new UnauthenticatedError('Google token audience mismatch.');
   }
 
@@ -119,7 +139,9 @@ const fetchGoogleProfileFromAccessToken = async accessToken => {
   }
 
   const data = await response.json();
-  if (!data.email || data.email_verified === false) {
+  const isVerified =
+    data.email_verified === true || data.email_verified === 'true';
+  if (!data.email || !isVerified) {
     throw new UnauthenticatedError('Google account email is not verified.');
   }
 
@@ -129,6 +151,49 @@ const fetchGoogleProfileFromAccessToken = async accessToken => {
     lastName: data.family_name,
     avatar: data.picture || null,
   };
+};
+
+const exchangeGoogleCodeForProfile = async ({ code, redirectUri }) => {
+  const clientId = getPrimaryGoogleClientId();
+  const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+
+  if (!clientId || !clientSecret) {
+    throw new BadRequestError(
+      'Google OAuth authorization code exchange requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.'
+    );
+  }
+
+  const params = new URLSearchParams({
+    code,
+    client_id: clientId,
+    client_secret: clientSecret,
+    redirect_uri: redirectUri || 'postmessage',
+    grant_type: 'authorization_code',
+  });
+
+  const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params.toString(),
+  });
+
+  if (!tokenResponse.ok) {
+    throw new UnauthenticatedError(
+      'Failed to exchange Google authorization code.'
+    );
+  }
+
+  const tokenData = await tokenResponse.json();
+  if (tokenData.id_token) {
+    return fetchGoogleProfileFromCredential(tokenData.id_token);
+  }
+  if (tokenData.access_token) {
+    return fetchGoogleProfileFromAccessToken(tokenData.access_token);
+  }
+
+  throw new UnauthenticatedError(
+    'Google OAuth token response did not include user credentials.'
+  );
 };
 
 /**
@@ -232,66 +297,104 @@ export const loginService = async ({ email, password }) => {
 /**
  * Returns public Google OAuth availability for the frontend login page.
  *
- * @returns {{ googleOAuthEnabled: boolean, clientId: string | null, localFallbackEnabled: boolean }}
+ * @returns {{ googleOAuthEnabled: boolean, clientId: string | null, oauthRedirectEnabled: boolean, localFallbackEnabled: boolean }}
  */
 export const getGoogleAuthConfigService = () => {
-  const clientId = process.env.GOOGLE_CLIENT_ID || null;
+  const clientId = getPrimaryGoogleClientId();
+  const hasSecret = Boolean((process.env.GOOGLE_CLIENT_SECRET || '').trim());
   return {
     googleOAuthEnabled: Boolean(clientId),
     clientId,
-    localFallbackEnabled: isLocalGoogleAuthAllowed(),
+    oauthRedirectEnabled: Boolean(clientId && hasSecret),
+    localFallbackEnabled: false,
   };
 };
 
 /**
- * Authenticates or provisions a user via Google OAuth (ID token / access token)
- * or local Gmail/Google account picker fallback in development when GOOGLE_CLIENT_ID is unset.
+ * Builds the Google OAuth 2.0 authorization URL for full-page redirect sign-in.
  *
- * @param {Object} params
- * @returns {Promise<{ user: Object, token: string }>}
+ * @param {Object} params - { callbackUrl, from }
+ * @returns {string}
  */
-export const googleLoginService = async ({
-  credential,
-  accessToken,
-  mode,
-  email,
-  password,
-  firstName,
-  lastName,
-  avatar,
+export const createGoogleOAuthRedirectUrl = ({
+  callbackUrl,
+  from = '/dashboard',
 }) => {
-  let profile;
-  let requirePasswordCheck = false;
+  const clientId = getPrimaryGoogleClientId();
+  const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
 
-  if (credential) {
-    profile = await fetchGoogleProfileFromCredential(credential);
-  } else if (accessToken) {
-    profile = await fetchGoogleProfileFromAccessToken(accessToken);
-  } else if (mode === 'local') {
-    if (!isLocalGoogleAuthAllowed()) {
-      throw new BadRequestError(
-        'Direct Google OAuth verification is required in this environment.'
-      );
-    }
-    if (!email) {
-      throw new BadRequestError('A valid Gmail address is required.');
-    }
-    if (!password || typeof password !== 'string' || !password.trim()) {
-      throw new BadRequestError('Password is required.');
-    }
-    requirePasswordCheck = true;
-    const normalized = normalizeEmail(email);
-    const derived = deriveNamesFromEmail(normalized);
-    profile = {
-      email: normalized,
-      firstName: (firstName || '').trim() || derived.firstName,
-      lastName: (lastName || '').trim() || derived.lastName,
-      avatar: avatar || null,
-    };
-  } else {
-    throw new BadRequestError('Google authentication details are required.');
+  if (!clientId || !clientSecret) {
+    throw new BadRequestError(
+      'Google OAuth redirect sign-in requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.'
+    );
   }
 
+  const safeFrom =
+    typeof from === 'string' && from.startsWith('/') && !from.startsWith('//')
+      ? from
+      : '/dashboard';
+
+  const state = jwt.sign(
+    {
+      type: 'google_oauth_state',
+      from: safeFrom,
+      nonce: crypto.randomBytes(16).toString('hex'),
+    },
+    JWT_SECRET,
+    { expiresIn: '10m' }
+  );
+
+  const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  authUrl.searchParams.set('client_id', clientId);
+  authUrl.searchParams.set('redirect_uri', callbackUrl);
+  authUrl.searchParams.set('response_type', 'code');
+  authUrl.searchParams.set('scope', 'openid email profile');
+  authUrl.searchParams.set('access_type', 'online');
+  authUrl.searchParams.set('prompt', 'select_account');
+  authUrl.searchParams.set('state', state);
+
+  return authUrl.toString();
+};
+
+/**
+ * Verifies the signed OAuth state token returned from Google's callback.
+ *
+ * @param {string} state
+ * @returns {{ from: string }}
+ */
+export const verifyGoogleOAuthState = state => {
+  if (!state) {
+    throw new UnauthenticatedError('Missing Google OAuth state parameter.');
+  }
+
+  let decoded;
+  try {
+    decoded = jwt.verify(state, JWT_SECRET);
+  } catch {
+    throw new UnauthenticatedError('Invalid or expired Google OAuth state.');
+  }
+
+  if (decoded?.type !== 'google_oauth_state') {
+    throw new UnauthenticatedError('Invalid Google OAuth state.');
+  }
+
+  const safeFrom =
+    typeof decoded.from === 'string' &&
+    decoded.from.startsWith('/') &&
+    !decoded.from.startsWith('//')
+      ? decoded.from
+      : '/dashboard';
+
+  return { from: safeFrom };
+};
+
+/**
+ * Authenticates or provisions a user from a verified Google OAuth profile.
+ *
+ * @param {Object} profile - Verified { email, firstName, lastName, avatar }
+ * @returns {Promise<{ user: Object, token: string }>}
+ */
+const provisionOrLoginGoogleUser = async profile => {
   const normalizedEmail = normalizeEmail(profile.email);
   const derivedNames = deriveNamesFromEmail(normalizedEmail);
   const resolvedFirstName = (profile.firstName || derivedNames.firstName)
@@ -311,16 +414,6 @@ export const googleLoginService = async ({
   if (rows.length > 0) {
     const existingUser = rows[0];
 
-    if (requirePasswordCheck) {
-      const isMatch = await bcrypt.compare(
-        password,
-        existingUser.password_hash
-      );
-      if (!isMatch) {
-        throw new UnauthenticatedError('Invalid email or password');
-      }
-    }
-
     if (Number(existingUser.is_suspended) === 1) {
       throw new ForbiddenError(
         'Your account has been suspended. Please contact the forum staff.'
@@ -338,14 +431,8 @@ export const googleLoginService = async ({
     return buildAuthSessionResponse(existingUser);
   }
 
-  if (requirePasswordCheck && password.length < 6) {
-    throw new BadRequestError('Password must be at least 6 characters long.');
-  }
-
-  // Use the user-provided password in local Gmail mode, or an unguessable secret for verified OAuth tokens.
-  const passwordPlain = requirePasswordCheck
-    ? password
-    : crypto.randomBytes(32).toString('hex');
+  // OAuth accounts receive an unguessable random secret as their placeholder password hash.
+  const passwordPlain = crypto.randomBytes(32).toString('hex');
   const salt = await bcrypt.genSalt(10);
   const hashedPassword = await bcrypt.hash(passwordPlain, salt);
 
@@ -383,6 +470,36 @@ export const googleLoginService = async ({
     }
     throw error;
   }
+};
+
+/**
+ * Authenticates or provisions a user via real Google OAuth
+ * (ID token credential, OAuth2 access token, or authorization code).
+ *
+ * @param {Object} params - { credential?, accessToken?, code?, redirectUri? }
+ * @returns {Promise<{ user: Object, token: string }>}
+ */
+export const googleLoginService = async ({
+  credential,
+  accessToken,
+  code,
+  redirectUri,
+}) => {
+  let profile;
+
+  if (credential) {
+    profile = await fetchGoogleProfileFromCredential(credential);
+  } else if (accessToken) {
+    profile = await fetchGoogleProfileFromAccessToken(accessToken);
+  } else if (code) {
+    profile = await exchangeGoogleCodeForProfile({ code, redirectUri });
+  } else {
+    throw new BadRequestError(
+      'A valid Google OAuth credential, accessToken, or authorization code is required.'
+    );
+  }
+
+  return provisionOrLoginGoogleUser(profile);
 };
 
 /**
