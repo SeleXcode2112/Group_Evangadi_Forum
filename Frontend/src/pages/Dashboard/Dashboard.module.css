@@ -657,7 +657,8 @@
   border: none;
   padding: 0;
   font: inherit;
-  color: inherit;
+  font-weight: 700;
+  color: var(--text-primary);
   cursor: pointer;
   transition: color var(--transition-fast);
 }

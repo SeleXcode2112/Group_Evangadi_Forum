@@ -814,24 +814,25 @@ export default function Dashboard() {
 
                       <span>{timeAgo(question.createdAt)}</span>
 
-                      {question.author?.id ? (
-                        <button
-                          type="button"
-                          className={styles.authorMetaBtn}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            navigate(`/members/${question.author.id}`);
-                          }}
-                          title={`View ${question.author?.fullName || "member"}'s profile`}
-                        >
-                          by {question.author?.fullName || "Anonymous"}
-                        </button>
-                      ) : (
-                        <span>
-                          by {question.author?.fullName || "Anonymous"}
-                        </span>
-                      )}
+                      <span>
+                        By{" "}
+                        {question.author?.id ? (
+                          <button
+                            type="button"
+                            className={styles.authorMetaBtn}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              navigate(`/members/${question.author.id}`);
+                            }}
+                            title={`View ${question.author?.fullName || "member"}'s profile`}
+                          >
+                            {question.author?.fullName || "Anonymous"}
+                          </button>
+                        ) : (
+                          <strong>{question.author?.fullName || "Anonymous"}</strong>
+                        )}
+                      </span>
                     </div>
                   </div>
                 </Link>
