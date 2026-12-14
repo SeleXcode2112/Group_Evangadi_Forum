@@ -4,8 +4,8 @@
  * `Layout.jsx` (`getTitle` / `getSubtitle`) so the shell stays in sync.
  */
 import React from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { AuthProvider } from "./contexts/AuthContext";
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Layout from "./components/Layout/Layout";
 import ProtectedRoute from "./components/ProtectedRoute/ProtectedRoute";
@@ -23,7 +23,13 @@ import MemberProfile from "./pages/MemberProfile/MemberProfile";
 import AdminRoute from "./components/AdminRoute/AdminRoute";
 import Admin from "./pages/Admin/Admin";
 import RagDocuments from "./pages/RagDocuments/RagDocuments";
+import InfoPage from "./pages/InfoPage/InfoPage";
 import AppStatusOverlay from "./components/AppStatusOverlay/AppStatusOverlay";
+
+function OptionalLayout() {
+  const { isAuthenticated } = useAuth();
+  return isAuthenticated ? <Layout /> : <Outlet />;
+}
 
 function App() {
   return (
@@ -36,6 +42,14 @@ function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/auth" element={<Auth />} />
           <Route path="/reset-password" element={<ResetPassword />} />
+
+          {/* Public informational pages (use Layout shell when signed in) */}
+          <Route element={<OptionalLayout />}>
+            <Route path="/about" element={<InfoPage page="about" />} />
+            <Route path="/privacy" element={<InfoPage page="privacy" />} />
+            <Route path="/terms" element={<InfoPage page="terms" />} />
+            <Route path="/contact" element={<InfoPage page="contact" />} />
+          </Route>
 
           {/* Protected routes with Layout */}
           <Route element={<Layout />}>

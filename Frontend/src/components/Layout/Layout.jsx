@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import Navbar from '../Navbar/Navbar.jsx';
 import Sidebar from '../Sidebar/Sidebar.jsx';
@@ -32,6 +32,10 @@ export default function Layout() {
     if (path.startsWith('/members/')) return 'Member profile';
     if (path === '/rag-documents') return 'Knowledge base';
     if (path === '/admin') return 'Admin';
+    if (path === '/about') return 'About';
+    if (path === '/privacy') return 'Privacy Policy';
+    if (path === '/terms') return 'Terms of Service';
+    if (path === '/contact') return 'Contact';
     return 'Forum';
   };
 
@@ -55,6 +59,14 @@ export default function Layout() {
       return 'Private PDF library: reader, semantic search, and AI answers with citations per document.';
     if (path === '/admin')
       return 'Community health, member management and content moderation.';
+    if (path === '/about')
+      return 'Our mission, collaborative Q&A workflows, and AI-assisted study tools.';
+    if (path === '/privacy')
+      return 'How account data, public portfolios, and private study documents are handled.';
+    if (path === '/terms')
+      return 'Community conduct and platform guidelines for Evangadi Forum.';
+    if (path === '/contact')
+      return 'Reach the support team for account help, feedback, or bug reports.';
     return '';
   };
 
@@ -102,18 +114,18 @@ export default function Layout() {
               </p>
             </div>
             <nav className={styles['layout__footer-nav']}>
-              <a href='#' className={styles['layout__footer-link']}>
+              <Link to='/about' className={styles['layout__footer-link']}>
                 About
-              </a>
-              <a href='#' className={styles['layout__footer-link']}>
+              </Link>
+              <Link to='/privacy' className={styles['layout__footer-link']}>
                 Privacy
-              </a>
-              <a href='#' className={styles['layout__footer-link']}>
+              </Link>
+              <Link to='/terms' className={styles['layout__footer-link']}>
                 Terms
-              </a>
-              <a href='#' className={styles['layout__footer-link']}>
+              </Link>
+              <Link to='/contact' className={styles['layout__footer-link']}>
                 Contact
-              </a>
+              </Link>
             </nav>
           </div>
         </footer>
