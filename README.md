@@ -842,6 +842,27 @@ This section documents the formatted writing/rendering pipeline, responsive navi
 
 ---
 
+## 🌟 Additional Functionality 18: Theme-Adaptive Loading Icon & Connection Overlay
+
+This section documents the theme-aware circular Evangadi Forum loader displayed on initial launch, route transitions, session restoration, and slow or unstable network conditions.
+
+### 1. Overview & Architecture
+
+* **Pure SVG + CSS Branded Loader (`ForumLoader.jsx` & `ForumLoader.module.css`)**: Renders concentric rings, a glowing `#f97316` rotating arc, and the Evangadi speech-bubble icon with support for both `fullscreen` and `inline` layouts, automatically adapting between Light and Dark (`:root[data-theme="dark"]`) modes.
+* **Timed Launch & Route Transitions (`AppStatusOverlay.jsx`)**: Mounted inside `<BrowserRouter>` in `App.jsx`:
+  * **Initial Website Open**: Displays `"Loading Evangadi Forum..."` for `0.8 seconds` (`800ms`, once per tab via `sessionStorage`).
+  * **Page Navigation**: Watches `useLocation()` and displays `"Loading questions & answers..."` for `0.1 seconds` (`100ms`) when opening another route.
+* **Slow & Unstable Network Detection (`api.client.js` & `AppStatusOverlay.jsx`)**:
+  * **Slow Internet (`> 2s` GET)**: Tracks active `GET` requests and emits `app:network` (`"slow"`) if a response takes longer than `2000ms`.
+  * **Offline / Unstable Connection**: Listens to `online` / `offline` events and Axios network/timeout errors (`!navigator.onLine`, `ECONNABORTED`, `Network Error`), displaying `"Connection is unstable or offline"` with a **Retry connection** button and auto-recovering once back online.
+
+### 2. UI / UX Specifications
+
+* **Session Guard (`ProtectedRoute.jsx`)**: Replaces the basic CSS spinner with `<ForumLoader variant="fullscreen" label="Checking your session..." />` while `AuthContext` restores the session.
+* **Accessibility**: Uses `role="status"`, `aria-live="polite"`, and `@media (prefers-reduced-motion: reduce)` animation pacing.
+
+---
+
 ## 📡 API Endpoint Reference Summary
 
 |   Milestone   |   Method   | Endpoint                                    | Protection | Description                                               |
