@@ -26,8 +26,29 @@ import pageStates from "../../styles/pageStates.module.css";
 import styles from "./Dashboard.module.css";
 
 import Pagination from "../../components/Pagination/Pagination";
-import RichTextContent from "../../components/RichTextContent/RichTextContent.jsx";
 import ForumLoader from "../../components/ForumLoader/ForumLoader.jsx";
+import { formatContentToHtml } from "../../utils/richText.js";
+
+/**
+ * Extracts a compact plain-text excerpt so code blocks and lists
+ * never expand question card height on the feed.
+ */
+function getQuestionPreview(content = "") {
+  if (typeof content !== "string" || !content.trim()) return "";
+  const safeHtml = formatContentToHtml(content, { detectSections: false });
+  if (typeof DOMParser === "undefined") {
+    return content.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  }
+  const doc = new DOMParser().parseFromString(safeHtml, "text/html");
+  return (doc.body.textContent || "")
+    .replace(/```[\s\S]*?```/g, (block) =>
+      block.replace(/```[^\n]*\n?/g, "").replace(/```/g, ""),
+    )
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 /**
  * Extracts author initials for the avatar fallback.
@@ -137,7 +158,7 @@ export default function Dashboard() {
   const [currentPage, setCurrentPage] = useState(1);
   // Track bookmarked question hashes for the current user
   const [savedHashes, setSavedHashes] = useState(() => new Set());
-  const questionsPerPage = 5;
+  const questionsPerPage = 10;
 
   // Filter questions by the selected stat card category
   const filteredQuestions = useMemo(() => {
@@ -768,9 +789,9 @@ export default function Dashboard() {
                       </div>
                     </div>
 
-                    <div className={styles.questionExcerpt}>
-                      <RichTextContent content={question.content} />
-                    </div>
+                    <p className={styles.questionExcerpt}>
+                      {getQuestionPreview(question.content)}
+                    </p>
 
                     <div className={styles.questionMeta}>
                       <span

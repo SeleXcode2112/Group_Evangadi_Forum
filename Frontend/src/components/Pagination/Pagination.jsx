@@ -5,7 +5,7 @@ export default function Pagination({
   currentPage,
   totalPages,
   totalItems,
-  itemsPerPage = 5,
+  itemsPerPage = 10,
   onPageChange,
 }) {
   if (!totalPages || totalPages <= 1) {

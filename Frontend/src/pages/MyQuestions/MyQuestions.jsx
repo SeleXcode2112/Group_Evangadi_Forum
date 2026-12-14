@@ -16,7 +16,7 @@ import ForumLoader from "../../components/ForumLoader/ForumLoader.jsx";
 // CONSTANTS
 // -----------------------------------------------------------------------------
 
-const QUESTIONS_PER_PAGE = 5;
+const QUESTIONS_PER_PAGE = 10;
 
 // -----------------------------------------------------------------------------
 // HELPER FUNCTIONS
