@@ -100,7 +100,7 @@ export default function AuditLogTab() {
             <thead>
               <tr>
                 <th>Action</th>
-                <th className={styles.hideSm}>By</th>
+                <th colSpan={2} className={styles.hideSm}>By</th>
                 <th>When</th>
               </tr>
             </thead>
@@ -122,15 +122,15 @@ export default function AuditLogTab() {
                         </div>
                       </div>
                     </td>
-                    <td className={styles.hideSm}>
+                    <td className={cx(styles.hideSm, styles.auditByName)}>
                       {entry.actor ? (
-                        <div className={styles.person}>
-                          <span className={styles.personName}>{fullName(entry.actor)}</span>
-                          <RoleBadge role={entry.actor.role} />
-                        </div>
+                        <span className={styles.personName}>{fullName(entry.actor)}</span>
                       ) : (
                         <span className={styles.cellMuted}>Deleted account</span>
                       )}
+                    </td>
+                    <td className={cx(styles.hideSm, styles.auditByRole)}>
+                      {entry.actor ? <RoleBadge role={entry.actor.role} /> : null}
                     </td>
                     <td className={styles.cellMuted}>{formatDateTime(entry.createdAt)}</td>
                   </tr>
