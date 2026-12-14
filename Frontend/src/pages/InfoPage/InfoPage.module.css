@@ -6,11 +6,19 @@
   color: var(--text-primary);
 }
 
-.standaloneNav {
+.stickyHeaderGroup {
   position: sticky;
   top: 0;
   z-index: 40;
+}
+
+.standaloneNav {
   background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.subNavBar {
+  background: var(--background);
   border-bottom: 1px solid var(--border);
 }
 
@@ -91,18 +99,21 @@
 
 .standaloneShell .document {
   flex: 1;
-  padding: 32px 24px 56px;
+  padding: 0 24px 56px;
 }
 
 /* Top bar: minimal back link + subtle underlined tab strip */
 .topBar {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 12px 24px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
 }
 
 .backLink {

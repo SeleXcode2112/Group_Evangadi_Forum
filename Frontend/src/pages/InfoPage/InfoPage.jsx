@@ -111,38 +111,67 @@ export default function InfoPage({ page = "about" }) {
 
   return (
     <div className={styles.standaloneShell}>
-      {isAuthenticated ? (
-        <Navbar
-          showLogo
-          hideSearch
-          user={user}
-          onLogout={logout}
-          onUserUpdate={updateUser}
-        />
-      ) : (
-        <header className={styles.standaloneNav}>
-          <div className={styles.standaloneNavInner}>
-            <Link
-              to="/"
-              className={styles.brandLink}
-              aria-label="Evangadi Forum Home"
-            >
-              <img
-                src={evangadiForumLogo}
-                alt="Evangadi Forum"
-                className={styles.brandLogo}
-              />
-            </Link>
-
-            <div className={styles.standaloneActions}>
-              <ThemeToggle variant="icon" />
-              <Link to="/auth" className={styles.primaryAction}>
-                Sign in
+      <div className={styles.stickyHeaderGroup}>
+        {isAuthenticated ? (
+          <Navbar
+            showLogo
+            hideSearch
+            user={user}
+            onLogout={logout}
+            onUserUpdate={updateUser}
+          />
+        ) : (
+          <header className={styles.standaloneNav}>
+            <div className={styles.standaloneNavInner}>
+              <Link
+                to="/"
+                className={styles.brandLink}
+                aria-label="Evangadi Forum Home"
+              >
+                <img
+                  src={evangadiForumLogo}
+                  alt="Evangadi Forum"
+                  className={styles.brandLogo}
+                />
               </Link>
+
+              <div className={styles.standaloneActions}>
+                <ThemeToggle variant="icon" />
+                <Link to="/auth" className={styles.primaryAction}>
+                  Sign in
+                </Link>
+              </div>
             </div>
+          </header>
+        )}
+
+        <div className={styles.subNavBar}>
+          <div className={styles.topBar}>
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className={styles.backLink}
+            >
+              <ArrowLeft size={15} />
+              <span>Back</span>
+            </button>
+
+            <nav className={styles.tabNav} aria-label="Information pages">
+              {INFO_TABS.map((tab) => (
+                <Link
+                  key={tab.key}
+                  to={tab.path}
+                  className={`${styles.tabLink} ${
+                    tab.key === page ? styles.tabLinkActive : ""
+                  }`}
+                >
+                  {tab.label}
+                </Link>
+              ))}
+            </nav>
           </div>
-        </header>
-      )}
+        </div>
+      </div>
 
       <main
         id="app-main-content"
@@ -150,31 +179,6 @@ export default function InfoPage({ page = "about" }) {
         className={styles.standaloneMain}
       >
         <article className={styles.document}>
-        <div className={styles.topBar}>
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className={styles.backLink}
-          >
-            <ArrowLeft size={15} />
-            <span>Back</span>
-          </button>
-
-          <nav className={styles.tabNav} aria-label="Information pages">
-            {INFO_TABS.map((tab) => (
-              <Link
-                key={tab.key}
-                to={tab.path}
-                className={`${styles.tabLink} ${
-                  tab.key === page ? styles.tabLinkActive : ""
-                }`}
-              >
-                {tab.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-
         <header className={styles.docHeader}>
           <p className={styles.eyebrow}>{data.eyebrow}</p>
           <h1 className={styles.title}>{data.title}</h1>

@@ -3,8 +3,8 @@
  * Add new `<Route>` entries here, then wire navigation in `Sidebar.jsx` and
  * `Layout.jsx` (`getTitle` / `getSubtitle`) so the shell stays in sync.
  */
-import React from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import React, { useEffect } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider } from "./contexts/AuthContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Layout from "./components/Layout/Layout";
@@ -26,10 +26,24 @@ import RagDocuments from "./pages/RagDocuments/RagDocuments";
 import InfoPage from "./pages/InfoPage/InfoPage";
 import AppStatusOverlay from "./components/AppStatusOverlay/AppStatusOverlay";
 
+/** Always start at the very top of the page when navigating to a new route. */
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (!hash) {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
+  }, [pathname, hash]);
+
+  return null;
+}
+
 function App() {
   return (
     <ThemeProvider>
       <BrowserRouter>
+        <ScrollToTop />
         <AppStatusOverlay />
         <AuthProvider>
           <Routes>
