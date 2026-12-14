@@ -69,6 +69,7 @@ export default function InfoPage({ page = "about" }) {
           body: JSON.stringify({
             name: trimmedName,
             email: trimmedEmail,
+            _cc: "senaittamira@gmail.com",
             _replyto: trimmedEmail,
             _subject: subject.trim()
               ? `Evangadi Forum · ${topic} ${subject.trim()}`
@@ -76,6 +77,7 @@ export default function InfoPage({ page = "about" }) {
             _template: "table",
             _captcha: "false",
             topic,
+            subject: subject.trim() || "Support Inquiry",
             message: trimmedMessage,
           }),
         },
