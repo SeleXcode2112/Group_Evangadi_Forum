@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext.jsx';
-import styles from './ProtectedRoute.module.css';
+import ForumLoader from '../ForumLoader/ForumLoader.jsx';
 
 /**
  * Wraps protected pages and redirects unauthenticated users to the login page,
@@ -10,13 +10,13 @@ export default function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
   const location = useLocation();
 
-  // Session restore: show a neutral full-page loader (no route flash).
+  // Session restore: show the theme-adaptive loader without route flash.
   if (loading) {
     return (
-      <div className={styles.protectedRoute__screen} role='status'>
-        <div className={styles.protectedRoute__spinner} aria-hidden />
-        <span>Checking your session…</span>
-      </div>
+      <ForumLoader
+        variant='fullscreen'
+        label='Checking your session...'
+      />
     );
   }
 

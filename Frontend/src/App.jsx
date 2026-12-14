@@ -23,11 +23,13 @@ import MemberProfile from "./pages/MemberProfile/MemberProfile";
 import AdminRoute from "./components/AdminRoute/AdminRoute";
 import Admin from "./pages/Admin/Admin";
 import RagDocuments from "./pages/RagDocuments/RagDocuments";
+import AppStatusOverlay from "./components/AppStatusOverlay/AppStatusOverlay";
 
 function App() {
   return (
     <ThemeProvider>
       <BrowserRouter>
+        <AppStatusOverlay />
         <AuthProvider>
           <Routes>
           {/* Public routes */}
