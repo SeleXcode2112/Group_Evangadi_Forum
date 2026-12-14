@@ -18,6 +18,7 @@ import {
 } from "../AdminUI.jsx";
 import { cx, formatDate, fullName } from "../adminUtils.js";
 import { useAdminData, useDebouncedValue } from "../useAdminData.js";
+import { getMemberProfileLinkProps } from "../../../lib/utils.js";
 import styles from "../Admin.module.css";
 
 const VIEWS = [
@@ -174,7 +175,7 @@ export default function ContentTab({ notify, confirm }) {
                     </Link>
                   </td>
                   <td className={styles.hideSm}>
-                    <Link to={`/members/${q.author.id}`} className={styles.cellTitle}>
+                    <Link {...getMemberProfileLinkProps(q.author.id)} className={styles.cellTitle}>
                       {fullName(q.author)}
                     </Link>
                   </td>
@@ -231,7 +232,7 @@ export default function ContentTab({ notify, confirm }) {
                     </Link>
                   </td>
                   <td className={styles.hideSm}>
-                    <Link to={`/members/${a.author.id}`} className={styles.cellTitle}>
+                    <Link {...getMemberProfileLinkProps(a.author.id)} className={styles.cellTitle}>
                       {fullName(a.author)}
                     </Link>
                   </td>

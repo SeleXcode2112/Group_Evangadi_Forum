@@ -8,6 +8,10 @@ import ThemeToggle from "../ThemeToggle/ThemeToggle.jsx";
 import NotificationBell from "../NotificationBell/NotificationBell.jsx";
 // ===== END by RG: notifications =====
 import evangadiForumLogo from "../../assets/Logo.png";
+import {
+    getMemberProfileLinkProps,
+    navigateToMemberProfile,
+} from "../../lib/utils.js";
 
 /**
  * Top bar: page title, debounced text search → `/dashboard?q=…`, optional AI semantic search.
@@ -187,7 +191,7 @@ export default function Navbar({
                 <div className={styles.navbar__user}>
                     {user?.id ? (
                         <Link
-                            to={`/members/${user.id}`}
+                            {...getMemberProfileLinkProps(user.id)}
                             className={`${styles["navbar__user-name"]} ${styles["navbar__user-link"]}`}
                             title="View your public profile"
                         >
@@ -203,7 +207,7 @@ export default function Navbar({
                         className={styles["navbar__user-avatar"]}
                         onClick={() => {
                             if (user?.id) {
-                                navigate(`/members/${user.id}`);
+                                navigateToMemberProfile(navigate, user.id);
                             } else {
                                 setProfileOpen(true);
                             }

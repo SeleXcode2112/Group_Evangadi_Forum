@@ -24,6 +24,7 @@ import {
 } from "../AdminUI.jsx";
 import { ROLE_LABELS, avatarUrl, cx, formatDate, fullName } from "../adminUtils.js";
 import { useAdminData, useDebouncedValue } from "../useAdminData.js";
+import { getMemberProfileLinkProps } from "../../../lib/utils.js";
 import styles from "../Admin.module.css";
 
 const RANK = { user: 0, moderator: 1, super_admin: 2 };
@@ -220,7 +221,7 @@ export default function UsersTab({ notify, confirm }) {
                           referrerPolicy="no-referrer"
                         />
                         <div>
-                          <Link to={`/members/${member.id}`} className={styles.cellTitle}>
+                          <Link {...getMemberProfileLinkProps(member.id)} className={styles.cellTitle}>
                             <span className={styles.personName}>
                               {fullName(member)}
                               {isMe && " (you)"}

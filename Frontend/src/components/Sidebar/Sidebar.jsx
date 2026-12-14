@@ -17,6 +17,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import evangadiForumLogo from "../../assets/Logo.png";
 import ProfileModal from "../ProfileModal/ProfileModal.jsx";
 import { isStaff } from "../../services/admin/admin.service.js";
+import { navigateToMemberProfile } from "../../lib/utils.js";
 import styles from "./Sidebar.module.css";
 
 /**
@@ -67,7 +68,7 @@ export default function Sidebar({
     const handleProfileClick = () => {
         setDeleteAccountError("");
         if (user?.id) {
-            navigate(`/members/${user.id}`);
+            navigateToMemberProfile(navigate, user.id);
         } else {
             setProfileOpen(true);
         }

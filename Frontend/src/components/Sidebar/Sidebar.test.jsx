@@ -10,7 +10,12 @@ vi.mock("../../contexts/AuthContext", () => ({
 
 function LocationDisplay() {
     const location = useLocation();
-    return <div data-testid="location-display">{location.pathname}</div>;
+    return (
+        <div data-testid="location-display">
+            {location.pathname}
+            {location.state?.memberId ? `:${location.state.memberId}` : ""}
+        </div>
+    );
 }
 
 describe("Sidebar profile click behavior", () => {
@@ -18,7 +23,7 @@ describe("Sidebar profile click behavior", () => {
         vi.clearAllMocks();
     });
 
-    it("navigates to /members/:userId when clicking the sidebar profile name or avatar", () => {
+    it("navigates to /members/profile with memberId state when clicking the sidebar profile name or avatar", () => {
         const onCloseMobile = vi.fn();
         useAuth.mockReturnValue({
             user: {
@@ -47,7 +52,7 @@ describe("Sidebar profile click behavior", () => {
         fireEvent.click(screen.getByText("ABCD EFGH"));
 
         expect(screen.getByTestId("location-display")).toHaveTextContent(
-            "/members/42",
+            "/members/profile:42",
         );
         expect(onCloseMobile).toHaveBeenCalledTimes(1);
         expect(

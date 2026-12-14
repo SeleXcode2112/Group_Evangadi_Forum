@@ -102,7 +102,15 @@ function App() {
                 </ProtectedRoute>
               }
             />
-            {/* Public Member Activity & Contribution Profile */}
+            {/* Public Member Activity & Contribution Profile (ID passed via router state) */}
+            <Route
+              path="/members/profile"
+              element={
+                <ProtectedRoute>
+                  <MemberProfile />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/members/:userId"
               element={

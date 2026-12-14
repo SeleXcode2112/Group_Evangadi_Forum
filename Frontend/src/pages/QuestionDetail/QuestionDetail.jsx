@@ -25,7 +25,11 @@ import {
 
 import { useAuth } from "../../contexts/AuthContext";
 import { questionService } from "../../services/questions/question.service";
-import { timeAgo, isAuthoredByUser } from "../../lib/utils";
+import {
+  timeAgo,
+  isAuthoredByUser,
+  getMemberProfileLinkProps,
+} from "../../lib/utils";
 import { ensureEditableHtml } from "../../utils/richText.js";
 import ForumLoader from "../../components/ForumLoader/ForumLoader.jsx";
 
@@ -1469,7 +1473,7 @@ export default function QuestionDetail() {
               <div className={styles["question-header-top"]}>
                 {question.author?.id ? (
                   <Link
-                    to={`/members/${question.author.id}`}
+                    {...getMemberProfileLinkProps(question.author.id)}
                     className={`${styles["avatar-badge"]} ${styles["avatar-link"]}`}
                     title={`View ${getAuthorName(question.author, "member")}'s profile`}
                     aria-label={`View ${getAuthorName(question.author, "member")}'s profile`}
@@ -1529,7 +1533,7 @@ export default function QuestionDetail() {
                 <div className={styles["author-meta"]}>
                   {question.author?.id ? (
                     <Link
-                      to={`/members/${question.author.id}`}
+                      {...getMemberProfileLinkProps(question.author.id)}
                       className={`${styles["author-name"]} ${styles["author-link"]}`}
                       title="View member profile"
                     >
@@ -1839,7 +1843,7 @@ export default function QuestionDetail() {
                   <div className={styles["answer-author-info"]}>
                     {item.author?.id ? (
                       <Link
-                        to={`/members/${item.author.id}`}
+                        {...getMemberProfileLinkProps(item.author.id)}
                         className={`${styles["avatar-badge-answer"]} ${styles["avatar-link"]}`}
                         title={`View ${getAuthorName(item.author)}'s profile`}
                         aria-label={`View ${getAuthorName(item.author)}'s profile`}
@@ -1878,7 +1882,7 @@ export default function QuestionDetail() {
                       <span className={styles["answer-author"]}>
                         {item.author?.id ? (
                           <Link
-                            to={`/members/${item.author.id}`}
+                            {...getMemberProfileLinkProps(item.author.id)}
                             className={styles["author-link"]}
                             title="View member profile"
                           >
@@ -2124,7 +2128,7 @@ export default function QuestionDetail() {
                                     {" — "}
                                     {comment.author?.id ? (
                                       <Link
-                                        to={`/members/${comment.author.id}`}
+                                        {...getMemberProfileLinkProps(comment.author.id)}
                                         className={styles["author-link"]}
                                         title="View member profile"
                                       >

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   AlertCircle,
   ArrowLeft,
@@ -20,7 +20,12 @@ import { userService } from "../../services/user/user.service";
 import ProfileModal from "../../components/ProfileModal/ProfileModal.jsx";
 import { RoleBadge } from "../Admin/AdminUI.jsx";
 import ForumLoader from "../../components/ForumLoader/ForumLoader.jsx";
-import { timeAgo } from "../../lib/utils";
+import {
+  MEMBER_PROFILE_PATH,
+  getStoredSelectedMemberId,
+  persistSelectedMemberId,
+  timeAgo,
+} from "../../lib/utils";
 import styles from "./MemberProfile.module.css";
 
 // Build two-letter fallback initials when a member has no profile photo
@@ -48,9 +53,30 @@ function formatJoinedDate(dateValue) {
 }
 
 export default function MemberProfile() {
-  const { userId } = useParams();
+  const { userId: paramUserId } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { user: currentUser, updateUser } = useAuth();
+
+  const routeMemberId = location.state?.memberId;
+  const targetMemberId =
+    paramUserId ||
+    routeMemberId ||
+    getStoredSelectedMemberId() ||
+    currentUser?.id;
+
+  // Hide legacy /members/:userId URLs by replacing with /members/profile + router state
+  useEffect(() => {
+    if (paramUserId) {
+      persistSelectedMemberId(paramUserId);
+      navigate(MEMBER_PROFILE_PATH, {
+        replace: true,
+        state: { memberId: paramUserId },
+      });
+    } else if (routeMemberId) {
+      persistSelectedMemberId(routeMemberId);
+    }
+  }, [paramUserId, routeMemberId, navigate]);
 
   // Member profile payload and page status state
   const [profileData, setProfileData] = useState(null);
@@ -66,6 +92,8 @@ export default function MemberProfile() {
 
   // Fetch the member's public profile, contribution counts, and recent posts
   useEffect(() => {
+    if (!targetMemberId) return undefined;
+
     let isCancelled = false;
 
     const timerId = setTimeout(async () => {
@@ -74,7 +102,8 @@ export default function MemberProfile() {
         setErrorMessage("");
         setHasAvatarLoadError(false);
 
-        const memberProfileData = await userService.getMemberProfile(userId);
+        const memberProfileData =
+          await userService.getMemberProfile(targetMemberId);
         if (!isCancelled) {
           setProfileData(memberProfileData);
         }
@@ -97,7 +126,26 @@ export default function MemberProfile() {
       isCancelled = true;
       clearTimeout(timerId);
     };
-  }, [userId]);
+  }, [targetMemberId]);
+
+  // Missing target member fallback
+  if (!targetMemberId) {
+    return (
+      <div className={styles.page}>
+        <div className={`${styles.stateCard} ${styles.stateError}`}>
+          <p>Member not found.</p>
+          <button
+            type="button"
+            onClick={() => navigate("/dashboard")}
+            className={styles.backBtn}
+          >
+            <ArrowLeft size={16} />
+            Back to Forum
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // Loading state while waiting for API response
   if (isLoading) {

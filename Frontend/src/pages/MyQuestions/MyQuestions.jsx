@@ -4,7 +4,7 @@ import { Plus, MessageSquare, Trash2, Heart } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
 import { questionService } from "../../services/questions/question.service";
-import { timeAgo } from "../../lib/utils";
+import { timeAgo, navigateToMemberProfile } from "../../lib/utils";
 
 import pageStates from "../../styles/pageStates.module.css";
 import "./MyQuestions.modul.css";
@@ -331,7 +331,7 @@ export default function MyQuestions() {
                       if (!targetId) return;
                       e.preventDefault();
                       e.stopPropagation();
-                      navigate(`/members/${targetId}`);
+                      navigateToMemberProfile(navigate, targetId);
                     }}
                     title="View your profile"
                     aria-label="View your profile"

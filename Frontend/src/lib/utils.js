@@ -50,3 +50,42 @@ export function isAuthoredByUser(question, user) {
   if (authorId == null || userId == null) return false;
   return String(authorId) === String(userId);
 }
+
+export const MEMBER_PROFILE_PATH = "/members/profile";
+const ACTIVE_MEMBER_STORAGE_KEY = "evangadi_active_member_id";
+
+/** Saves the selected member ID per tab so `/members/profile` survives reloads without exposing IDs in the URL. */
+export function persistSelectedMemberId(memberId) {
+  if (memberId == null || memberId === "") return null;
+  try {
+    sessionStorage.setItem(ACTIVE_MEMBER_STORAGE_KEY, String(memberId));
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+  return String(memberId);
+}
+
+/** Reads the last selected member ID for this browser tab. */
+export function getStoredSelectedMemberId() {
+  try {
+    return sessionStorage.getItem(ACTIVE_MEMBER_STORAGE_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Navigates to `/members/profile` with `memberId` stored in router state. */
+export function navigateToMemberProfile(navigate, memberId) {
+  const id = persistSelectedMemberId(memberId);
+  if (!id) return;
+  navigate(MEMBER_PROFILE_PATH, { state: { memberId: id } });
+}
+
+/** Props (`to`, `state`, `onClick`) for `<Link>` elements targeting `/members/profile`. */
+export function getMemberProfileLinkProps(memberId) {
+  return {
+    to: MEMBER_PROFILE_PATH,
+    state: { memberId },
+    onClick: () => persistSelectedMemberId(memberId),
+  };
+}

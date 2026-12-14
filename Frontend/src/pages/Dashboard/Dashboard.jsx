@@ -21,7 +21,7 @@ import {
 
 import { useAuth } from "../../contexts/AuthContext";
 import { questionService } from "../../services/questions/question.service";
-import { timeAgo, isAuthoredByUser } from "../../lib/utils";
+import { timeAgo, isAuthoredByUser, navigateToMemberProfile } from "../../lib/utils";
 import pageStates from "../../styles/pageStates.module.css";
 import styles from "./Dashboard.module.css";
 
@@ -742,7 +742,7 @@ export default function Dashboard() {
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        navigate(`/members/${question.author.id}`);
+                        navigateToMemberProfile(navigate, question.author.id);
                       }}
                       title={`View ${question.author?.fullName || "member"}'s profile`}
                       aria-label={`View ${question.author?.fullName || "member"}'s profile`}
@@ -844,7 +844,7 @@ export default function Dashboard() {
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
-                              navigate(`/members/${question.author.id}`);
+                              navigateToMemberProfile(navigate, question.author.id);
                             }}
                             title={`View ${question.author?.fullName || "member"}'s profile`}
                           >
