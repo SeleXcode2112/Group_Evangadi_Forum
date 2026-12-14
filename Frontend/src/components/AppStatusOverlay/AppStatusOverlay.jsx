@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 import {
   getAppMainTarget,
@@ -117,25 +116,24 @@ export default function AppStatusOverlay() {
     );
   }
 
-  const renderInsideShell = (node) =>
-    contentPortalTarget ? createPortal(node, contentPortalTarget) : node;
+  const loaderVariant = contentPortalTarget ? "content" : "fullscreen";
 
   if (showRouteLoader) {
-    return renderInsideShell(
+    return (
       <ForumLoader
-        variant={contentPortalTarget ? "content" : "fullscreen"}
+        variant={loaderVariant}
         label="Loading questions & answers..."
-      />,
+      />
     );
   }
 
   if (networkState === "slow") {
-    return renderInsideShell(
+    return (
       <ForumLoader
-        variant={contentPortalTarget ? "content" : "fullscreen"}
+        variant={loaderVariant}
         label="Loading questions & answers..."
         sublabel="Connection seems slow — still loading your content"
-      />,
+      />
     );
   }
 

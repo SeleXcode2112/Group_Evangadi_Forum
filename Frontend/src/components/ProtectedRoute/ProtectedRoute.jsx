@@ -14,7 +14,7 @@ export default function ProtectedRoute({ children }) {
   if (loading) {
     return (
       <ForumLoader
-        variant='inline'
+        variant='content'
         label='Checking your session...'
       />
     );

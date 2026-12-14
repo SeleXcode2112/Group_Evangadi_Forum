@@ -1,4 +1,10 @@
+import { useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { RefreshCw, WifiOff } from "lucide-react";
+import {
+  getAppMainTarget,
+  subscribeAppMainTarget,
+} from "../Layout/appMainSlot.js";
 import styles from "./ForumLoader.module.css";
 
 /**
@@ -13,6 +19,12 @@ export default function ForumLoader({
   isOffline = false,
   onRetry = null,
 }) {
+  const contentPortalTarget = useSyncExternalStore(
+    subscribeAppMainTarget,
+    getAppMainTarget,
+    () => null,
+  );
+
   const containerClass =
     variant === "inline"
       ? styles.inlineWrap
@@ -20,13 +32,8 @@ export default function ForumLoader({
         ? styles.contentWrap
         : styles.fullscreenWrap;
 
-  return (
-    <div
-      className={containerClass}
-      role="status"
-      aria-live="polite"
-      aria-busy={!isOffline}
-    >
+  const loaderBody = (
+    <>
       <div className={styles.loaderRingBox} aria-hidden="true">
         <div className={styles.outerRing} />
         <div className={styles.innerRing} />
@@ -119,6 +126,27 @@ export default function ForumLoader({
           <span>Retry connection</span>
         </button>
       )}
+    </>
+  );
+
+  const loaderElement = (
+    <div
+      className={containerClass}
+      role="status"
+      aria-live="polite"
+      aria-busy={!isOffline}
+    >
+      {variant === "content" ? (
+        <div className={styles.contentSticky}>{loaderBody}</div>
+      ) : (
+        loaderBody
+      )}
     </div>
   );
+
+  if (variant === "content" && contentPortalTarget) {
+    return createPortal(loaderElement, contentPortalTarget);
+  }
+
+  return loaderElement;
 }

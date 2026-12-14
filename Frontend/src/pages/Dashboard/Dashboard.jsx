@@ -679,7 +679,7 @@ export default function Dashboard() {
         {/* Loading, Error, Empty and Question List States */}
         {isLoading ? (
           <ForumLoader
-            variant="inline"
+            variant="content"
             label="Loading recent questions..."
           />
         ) : error ? (

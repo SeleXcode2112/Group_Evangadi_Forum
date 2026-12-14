@@ -267,7 +267,7 @@ export default function MyQuestions() {
         {/* LOADING STATE */}
 
         {isLoading && (
-          <ForumLoader variant="inline" label="Loading your questions..." />
+          <ForumLoader variant="content" label="Loading your questions..." />
         )}
 
         {/* ERROR STATE */}

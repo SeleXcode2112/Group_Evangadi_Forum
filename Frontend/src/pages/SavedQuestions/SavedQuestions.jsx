@@ -113,7 +113,7 @@ export default function SavedQuestions() {
       <section className={styles.listCard}>
         {isLoading ? (
           <ForumLoader
-            variant="inline"
+            variant="content"
             label="Loading your saved threads..."
           />
         ) : error ? (

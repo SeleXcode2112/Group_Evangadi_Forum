@@ -102,9 +102,7 @@ export default function MemberProfile() {
   // Loading state while waiting for API response
   if (isLoading) {
     return (
-      <div className={styles.page}>
-        <ForumLoader variant="inline" label="Loading member portfolio..." />
-      </div>
+      <ForumLoader variant="content" label="Loading member portfolio..." />
     );
   }
 

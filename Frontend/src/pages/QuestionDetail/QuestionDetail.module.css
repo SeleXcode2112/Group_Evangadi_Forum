@@ -1102,6 +1102,15 @@
     font-size: 14px;
 }
 
+.loading-shell {
+    flex: 1;
+    width: 100%;
+    min-height: calc(100vh - 16rem);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
 .loading-box {
     padding: 40px;
     text-align: center;

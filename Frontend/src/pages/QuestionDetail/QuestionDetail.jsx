@@ -1358,14 +1358,10 @@ export default function QuestionDetail() {
 
   if (isLoading) {
     return (
-      <div className={styles.container}>
-        <div className={styles["main-content"]}>
-          <ForumLoader
-            variant="inline"
-            label="Loading question details and community answers..."
-          />
-        </div>
-      </div>
+      <ForumLoader
+        variant="content"
+        label="Loading question details and community answers..."
+      />
     );
   }
 

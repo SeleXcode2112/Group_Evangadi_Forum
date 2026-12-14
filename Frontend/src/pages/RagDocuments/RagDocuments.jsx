@@ -297,7 +297,7 @@ export default function RagDocuments() {
 
                     {loading ? (
                         <ForumLoader
-                            variant="inline"
+                            variant="content"
                             label="Loading your library..."
                         />
                     ) : docs.length === 0 ? (

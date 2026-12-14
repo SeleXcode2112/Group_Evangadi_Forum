@@ -44,7 +44,7 @@ export function StatusBadge({ suspended }) {
 }
 
 export function LoadingState({ label = "Loading…" }) {
-  return <ForumLoader variant="inline" label={label} />;
+  return <ForumLoader variant="content" label={label} />;
 }
 
 export function EmptyState({ title, message }) {
