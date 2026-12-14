@@ -55,6 +55,25 @@
   outline-offset: 2px;
 }
 
+.navbar__brandLink {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.navbar__brandLogo {
+  height: 30px;
+  width: auto;
+  display: block;
+  box-sizing: content-box;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+}
+
+:global([data-theme="dark"]) .navbar__brandLogo {
+  background: rgba(255, 255, 255, 0.94);
+}
+
 .navbar__titleBlock {
   flex-shrink: 1;
   min-width: 0;
@@ -321,6 +340,10 @@
     flex: 1 1 0;
     min-width: 0;
     max-width: none;
+  }
+
+  .navbar__brandLogo {
+    height: 24px;
   }
 
   .navbar__titleBlock {

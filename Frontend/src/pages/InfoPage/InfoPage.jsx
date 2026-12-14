@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Mail, Phone, Globe, Send } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
+import Navbar from "../../components/Navbar/Navbar.jsx";
 import ThemeToggle from "../../components/ThemeToggle/ThemeToggle";
+import { setAppMainTarget } from "../../components/Layout/appMainSlot.js";
 import evangadiForumLogo from "../../assets/Logo.png";
 import { INFO_PAGES, INFO_TABS } from "./infoContent";
 import styles from "./InfoPage.module.css";
@@ -13,8 +15,7 @@ import styles from "./InfoPage.module.css";
  */
 export default function InfoPage({ page = "about" }) {
   const navigate = useNavigate();
-  const { user, isAuthenticated } = useAuth();
-  const standalone = !isAuthenticated;
+  const { user, isAuthenticated, logout, updateUser } = useAuth();
   const data = INFO_PAGES[page] || INFO_PAGES.about;
 
   const defaultName = [user?.firstName, user?.lastName]
@@ -72,8 +73,8 @@ export default function InfoPage({ page = "about" }) {
             _cc: "senaittamira@gmail.com",
             _replyto: trimmedEmail,
             _subject: subject.trim()
-              ? `Evangadi Forum · ${topic} ${subject.trim()}`
-              : `Evangadi Forum · ${topic}  Support Inquiry`,
+              ? `Evangadi Forum · ${topic} — ${subject.trim()}`
+              : `Evangadi Forum · ${topic} — Support Inquiry`,
             _template: "table",
             _captcha: "false",
             topic,
@@ -109,8 +110,16 @@ export default function InfoPage({ page = "about" }) {
   };
 
   return (
-    <div className={standalone ? styles.standaloneShell : styles.embeddedWrap}>
-      {standalone && (
+    <div className={styles.standaloneShell}>
+      {isAuthenticated ? (
+        <Navbar
+          showLogo
+          hideSearch
+          user={user}
+          onLogout={logout}
+          onUserUpdate={updateUser}
+        />
+      ) : (
         <header className={styles.standaloneNav}>
           <div className={styles.standaloneNavInner}>
             <Link
@@ -135,7 +144,12 @@ export default function InfoPage({ page = "about" }) {
         </header>
       )}
 
-      <article className={styles.document}>
+      <main
+        id="app-main-content"
+        ref={setAppMainTarget}
+        className={styles.standaloneMain}
+      >
+        <article className={styles.document}>
         <div className={styles.topBar}>
           <button
             type="button"
@@ -350,13 +364,41 @@ export default function InfoPage({ page = "about" }) {
             ))}
           </div>
         )}
-      </article>
+        </article>
+      </main>
 
-      {standalone && (
-        <footer className={styles.standaloneFooter}>
-          <span>© 2026 Evangadi Forum. For educational use.</span>
-        </footer>
-      )}
+      <footer className={styles.standaloneFooter}>
+        <div className={styles.standaloneFooterInner}>
+          <div className={styles.footerBranding}>
+            <Link
+              to={isAuthenticated ? "/dashboard" : "/"}
+              className={styles.brandLink}
+              aria-label="Evangadi Forum Home"
+            >
+              <img
+                src={evangadiForumLogo}
+                alt="Evangadi Forum"
+                className={styles.footerLogo}
+              />
+            </Link>
+            <p className={styles.footerTagline}>
+              A practice space for technical Q&amp;A, peer feedback, and
+              AI-assisted search, built for Evangadi learners and mentors.
+            </p>
+            <span className={styles.footerCopy}>
+              © 2026 Evangadi Forum. For educational use.
+            </span>
+          </div>
+
+          <nav className={styles.footerNav} aria-label="Footer links">
+            {INFO_TABS.map((tab) => (
+              <Link key={tab.key} to={tab.path} className={styles.footerLink}>
+                {tab.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -479,7 +479,11 @@ export default function Landing() {
       <footer className={styles.landing__footer}>
         <div className={styles.landing__footerInner}>
           <div>
-            <p className={styles.landing__footerBrand}>Evangadi Forum</p>
+            <img
+              src={evangadiForumLogo}
+              alt='Evangadi Forum'
+              className={styles.landing__footerLogo}
+            />
             <p className={styles.landing__footerMeta}>
               © {new Date().getFullYear()} · Learner-led Q&A
             </p>

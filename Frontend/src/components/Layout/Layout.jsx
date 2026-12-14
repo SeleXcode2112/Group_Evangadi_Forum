@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import Navbar from '../Navbar/Navbar.jsx';
 import Sidebar from '../Sidebar/Sidebar.jsx';
 import { setAppMainTarget } from './appMainSlot.js';
+import evangadiForumLogo from '../../assets/Logo.png';
 import styles from './Layout.module.css';
 
 /**
@@ -104,7 +105,17 @@ export default function Layout() {
         <footer className={styles.layout__footer}>
           <div className={styles['layout__footer-content']}>
             <div className={styles['layout__footer-branding']}>
-              <h4 className={styles['layout__footer-title']}>Evangadi Forum</h4>
+              <Link
+                to='/dashboard'
+                className={styles['layout__footer-brandLink']}
+                aria-label='Evangadi Forum Home'
+              >
+                <img
+                  src={evangadiForumLogo}
+                  alt='Evangadi Forum'
+                  className={styles['layout__footer-logo']}
+                />
+              </Link>
               <p className={styles['layout__footer-tagline']}>
                 A practice space for technical Q&A, peer feedback, and
                 AI-assisted search, built for Evangadi learners and mentors.

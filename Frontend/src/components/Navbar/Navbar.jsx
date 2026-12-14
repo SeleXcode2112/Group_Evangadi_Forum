@@ -7,6 +7,7 @@ import ThemeToggle from "../ThemeToggle/ThemeToggle.jsx";
 // ===== START by RG: notifications =====
 import NotificationBell from "../NotificationBell/NotificationBell.jsx";
 // ===== END by RG: notifications =====
+import evangadiForumLogo from "../../assets/Logo.png";
 
 /**
  * Top bar: page title, debounced text search → `/dashboard?q=…`, optional AI semantic search.
@@ -19,6 +20,8 @@ export default function Navbar({
     onLogout,
     onUserUpdate,
     onOpenMobileMenu,
+    hideSearch = false,
+    showLogo = false,
 }) {
     const navigate = useNavigate();
     const location = useLocation();
@@ -116,18 +119,34 @@ export default function Navbar({
                         <Menu size={20} />
                     </button>
                 )}
-                <div className={styles.navbar__titleBlock}>
-                    <h2 className={styles.navbar__pageTitle}>{title}</h2>
-                    {subtitle ? (
-                        <p className={styles.navbar__pageSubtitle}>{subtitle}</p>
-                    ) : null}
-                </div>
+                {showLogo ? (
+                    <Link
+                        to="/dashboard"
+                        className={styles.navbar__brandLink}
+                        aria-label="Back to Evangadi Forum"
+                        title="Back to Forum"
+                    >
+                        <img
+                            src={evangadiForumLogo}
+                            alt="Evangadi Forum"
+                            className={styles.navbar__brandLogo}
+                        />
+                    </Link>
+                ) : (
+                    <div className={styles.navbar__titleBlock}>
+                        <h2 className={styles.navbar__pageTitle}>{title}</h2>
+                        {subtitle ? (
+                            <p className={styles.navbar__pageSubtitle}>{subtitle}</p>
+                        ) : null}
+                    </div>
+                )}
             </div>
 
-            <form
-                className={styles.navbar__search}
-                onSubmit={handleSearchSubmit}
-            >
+            {!hideSearch && (
+                <form
+                    className={styles.navbar__search}
+                    onSubmit={handleSearchSubmit}
+                >
                 <div className={styles["navbar__search-icon"]}>
                     <Search size={16} />
                 </div>
@@ -158,6 +177,7 @@ export default function Navbar({
                     </button>
                 )}
             </form>
+            )}
 
             <div className={styles.navbar__actions}>
                 <ThemeToggle variant="icon" />

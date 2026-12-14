@@ -86,10 +86,23 @@
     }
 }
 
-.layout__footer-title {
-    font-weight: var(--font-semibold);
-    color: var(--text-primary);
-    margin-bottom: var(--spacing-xs);
+.layout__footer-brandLink {
+    display: inline-flex;
+    align-items: center;
+    margin-bottom: var(--spacing-sm);
+}
+
+.layout__footer-logo {
+    height: 30px;
+    width: auto;
+    display: block;
+    box-sizing: content-box;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+}
+
+:global([data-theme="dark"]) .layout__footer-logo {
+    background: rgba(255, 255, 255, 0.94);
 }
 
 .layout__footer-tagline {
