@@ -13,26 +13,97 @@ import styles from "./InfoPage.module.css";
  */
 export default function InfoPage({ page = "about" }) {
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const standalone = !isAuthenticated;
   const data = INFO_PAGES[page] || INFO_PAGES.about;
 
+  const defaultName = [user?.firstName, user?.lastName]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+
+  const [name, setName] = useState(defaultName);
+  const [email, setEmail] = useState(user?.email || "");
   const [topic, setTopic] = useState("General Question");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
-  const [sentNotice, setSentNotice] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [sentEmail, setSentEmail] = useState("");
 
-  const handleQuickSend = (event) => {
+  const resolvedName = name || defaultName;
+  const resolvedEmail = email || user?.email || "";
+
+  const handleQuickSend = async (event) => {
     event.preventDefault();
-    const finalSubject = subject.trim()
-      ? `[${topic}] ${subject.trim()}`
-      : `[${topic}] Evangadi Forum Inquiry`;
-    const mailtoUrl = `mailto:solomontareke41@gmail.com?subject=${encodeURIComponent(
-      finalSubject,
-    )}&body=${encodeURIComponent(message.trim())}`;
+    setErrorMsg("");
+    setSentEmail("");
 
-    window.location.href = mailtoUrl;
-    setSentNotice(true);
+    const trimmedName = resolvedName.trim();
+    const trimmedEmail = resolvedEmail.trim();
+    const trimmedMessage = message.trim();
+
+    if (trimmedName.length < 2) {
+      setErrorMsg("Please enter your name (at least 2 characters).");
+      return;
+    }
+    if (!trimmedEmail) {
+      setErrorMsg("Please enter a valid email address so we can reply.");
+      return;
+    }
+    if (trimmedMessage.length < 10) {
+      setErrorMsg("Please write a message of at least 10 characters.");
+      return;
+    }
+
+    try {
+      setSending(true);
+      const response = await fetch(
+        "https://formsubmit.co/ajax/solomontareke41@gmail.com",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            name: trimmedName,
+            email: trimmedEmail,
+            _replyto: trimmedEmail,
+            _subject: subject.trim()
+              ? `Evangadi Forum · ${topic} ${subject.trim()}`
+              : `Evangadi Forum · ${topic}  Support Inquiry`,
+            _template: "table",
+            _captcha: "false",
+            topic,
+            message: trimmedMessage,
+          }),
+        },
+      );
+
+      const result = await response.json().catch(() => ({}));
+      const isSuccess =
+        response.ok &&
+        (result?.success === true || result?.success === "true");
+
+      if (!isSuccess) {
+        setErrorMsg(
+          result?.message ||
+            "Could not send your message right now. Please email solomontareke41@gmail.com directly.",
+        );
+        return;
+      }
+
+      setSentEmail(trimmedEmail);
+      setSubject("");
+      setMessage("");
+    } catch {
+      setErrorMsg(
+        "Network error while sending. Please check your connection or email solomontareke41@gmail.com directly.",
+      );
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -142,9 +213,42 @@ export default function InfoPage({ page = "about" }) {
             <form onSubmit={handleQuickSend} className={styles.contactForm}>
               <h2 className={styles.formTitle}>Send a message</h2>
               <p className={styles.formSubtitle}>
-                Fill out a short note below to launch a pre-addressed email to
-                our cohort support desk.
+                Send your inquiry directly to our support inbox and we will
+                reply to your email address.
               </p>
+
+              <label className={styles.fieldLabel}>
+                <span>Your Name</span>
+                <input
+                  type="text"
+                  value={resolvedName}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setErrorMsg("");
+                    setSentEmail("");
+                  }}
+                  placeholder="Full name"
+                  className={styles.fieldInput}
+                  maxLength={100}
+                  required
+                />
+              </label>
+
+              <label className={styles.fieldLabel}>
+                <span>Your Email</span>
+                <input
+                  type="email"
+                  value={resolvedEmail}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setErrorMsg("");
+                    setSentEmail("");
+                  }}
+                  placeholder="you@example.com"
+                  className={styles.fieldInput}
+                  required
+                />
+              </label>
 
               <label className={styles.fieldLabel}>
                 <span>Topic</span>
@@ -167,7 +271,8 @@ export default function InfoPage({ page = "about" }) {
                   value={subject}
                   onChange={(e) => {
                     setSubject(e.target.value);
-                    setSentNotice(false);
+                    setErrorMsg("");
+                    setSentEmail("");
                   }}
                   placeholder="Brief summary of your inquiry"
                   className={styles.fieldInput}
@@ -181,7 +286,8 @@ export default function InfoPage({ page = "about" }) {
                   value={message}
                   onChange={(e) => {
                     setMessage(e.target.value);
-                    setSentNotice(false);
+                    setErrorMsg("");
+                    setSentEmail("");
                   }}
                   placeholder="Include your question, steps to reproduce, or helpful details..."
                   rows={6}
@@ -191,18 +297,25 @@ export default function InfoPage({ page = "about" }) {
                 />
               </label>
 
-              <button type="submit" className={styles.submitBtn}>
+              <button
+                type="submit"
+                className={styles.submitBtn}
+                disabled={sending}
+              >
                 <Send size={14} />
-                <span>Compose Email</span>
+                <span>{sending ? "Sending..." : "Send Message"}</span>
               </button>
 
-              {sentNotice && (
+              {errorMsg && (
+                <p className={styles.errorNotice} role="alert">
+                  {errorMsg}
+                </p>
+              )}
+
+              {sentEmail && (
                 <p className={styles.sentNotice} role="status">
-                  Your email client was opened. If nothing appeared, email{" "}
-                  <a href="mailto:solomontareke41@gmail.com">
-                    solomontareke41@gmail.com
-                  </a>{" "}
-                  directly.
+                  Your message has been sent automatically! Our support team
+                  will reply to <strong>{sentEmail}</strong>.
                 </p>
               )}
             </form>

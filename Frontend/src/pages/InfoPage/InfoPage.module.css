@@ -382,14 +382,32 @@
   transition: background-color var(--transition-fast);
 }
 
-.submitBtn:hover {
+.submitBtn:hover:not(:disabled) {
   background: var(--primary-hover);
+}
+
+.submitBtn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.errorNotice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--error-light);
+  color: var(--error);
+  font-size: var(--text-xs);
+  line-height: 1.5;
 }
 
 .sentNotice {
   margin: 0;
-  font-size: var(--text-xs);
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--success-light);
   color: var(--success);
+  font-size: var(--text-xs);
   line-height: 1.5;
 }
 
