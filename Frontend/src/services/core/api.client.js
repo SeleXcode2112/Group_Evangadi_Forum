@@ -1,5 +1,21 @@
 import axios from "axios";
 
+let activeGetRequests = 0;
+
+function emitNetworkEvent(type) {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("app:network", { detail: { type } }));
+  }
+}
+
+function clearSlowRequestTimer(config) {
+  if (config?._slowTimer) {
+    clearTimeout(config._slowTimer);
+    config._slowTimer = null;
+    activeGetRequests = Math.max(0, activeGetRequests - 1);
+  }
+}
+
 /**
  * Centralized Axios client for application API requests.
  * Defines the base URL, standard request timeout, and default headers
@@ -32,6 +48,17 @@ apiClient.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+
+    if (
+      typeof window !== "undefined" &&
+      (config.method || "get").toLowerCase() === "get"
+    ) {
+      activeGetRequests += 1;
+      config._slowTimer = setTimeout(() => {
+        emitNetworkEvent("slow");
+      }, 2000);
+    }
+
     return config;
   },
   (error) => {
@@ -50,9 +77,26 @@ apiClient.interceptors.request.use(
  */
 apiClient.interceptors.response.use(
   (response) => {
+    clearSlowRequestTimer(response.config);
+    if (activeGetRequests === 0) {
+      emitNetworkEvent("healthy");
+    }
     return response;
   },
   (error) => {
+    clearSlowRequestTimer(error.config);
+
+    const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+    const isNetworkFailure =
+      isOffline ||
+      error.code === "ECONNABORTED" ||
+      (!error.response && error.message === "Network Error");
+
+    if (isNetworkFailure) {
+      emitNetworkEvent("unstable");
+    } else if (activeGetRequests === 0) {
+      emitNetworkEvent("healthy");
+    }
     // Skip global 401 redirect for auth endpoints so components can handle login/register errors
     const isAuthEndpoint =
       error.config?.url?.includes("/api/auth/login") ||
