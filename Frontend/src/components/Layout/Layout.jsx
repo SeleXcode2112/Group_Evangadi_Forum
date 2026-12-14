@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import Navbar from '../Navbar/Navbar.jsx';
 import Sidebar from '../Sidebar/Sidebar.jsx';
+import { setAppMainTarget } from './appMainSlot.js';
 import styles from './Layout.module.css';
 
 /**
@@ -78,7 +79,11 @@ export default function Layout() {
           onUserUpdate={updateUser}
           onOpenMobileMenu={() => setMobileSidebarPath(location.pathname)}
         />
-        <main className={styles.layout__main}>
+        <main
+          id="app-main-content"
+          ref={setAppMainTarget}
+          className={styles.layout__main}
+        >
           <div className={styles.layout__mainInner}>
             <Outlet />
           </div>

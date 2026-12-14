@@ -10,11 +10,26 @@
   padding: 24px;
   background: var(--background, #f8fafc);
   color: var(--text-primary, #0f172a);
-  backdrop-filter: blur(6px);
-  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.contentWrap {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: var(--background, #f8fafc);
+  color: var(--text-primary, #0f172a);
 }
 
 .inlineWrap {
+  width: 100%;
+  box-sizing: border-box;
+  margin: auto 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -31,6 +46,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  contain: layout style;
+  isolation: isolate;
 }
 
 .outerRing {
@@ -53,6 +70,9 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  backface-visibility: hidden;
   filter: drop-shadow(0 0 8px rgba(249, 115, 22, 0.45));
   animation: forumLoaderSpin 1.45s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
 }
@@ -124,7 +144,11 @@
 }
 
 :global(:root[data-theme="dark"]) .fullscreenWrap {
-  background: rgba(11, 18, 32, 0.92);
+  background: rgba(11, 17, 32, 0.97);
+}
+
+:global(:root[data-theme="dark"]) .contentWrap {
+  background: var(--background, #0b1120);
 }
 
 :global(:root[data-theme="dark"]) .outerRing,

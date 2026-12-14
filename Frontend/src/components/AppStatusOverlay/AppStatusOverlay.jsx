@@ -1,5 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
+import {
+  getAppMainTarget,
+  subscribeAppMainTarget,
+} from "../Layout/appMainSlot.js";
 import ForumLoader from "../ForumLoader/ForumLoader.jsx";
 
 const SPLASH_KEY = "evangadi_initial_splash_shown";
@@ -25,6 +30,11 @@ export default function AppStatusOverlay() {
     }
   });
   const [showRouteLoader, setShowRouteLoader] = useState(false);
+  const contentPortalTarget = useSyncExternalStore(
+    subscribeAppMainTarget,
+    getAppMainTarget,
+    () => null,
+  );
   const [networkState, setNetworkState] = useState(() =>
     typeof navigator === "undefined" || navigator.onLine
       ? "healthy"
@@ -107,22 +117,25 @@ export default function AppStatusOverlay() {
     );
   }
 
+  const renderInsideShell = (node) =>
+    contentPortalTarget ? createPortal(node, contentPortalTarget) : node;
+
   if (showRouteLoader) {
-    return (
+    return renderInsideShell(
       <ForumLoader
-        variant="fullscreen"
+        variant={contentPortalTarget ? "content" : "fullscreen"}
         label="Loading questions & answers..."
-      />
+      />,
     );
   }
 
   if (networkState === "slow") {
-    return (
+    return renderInsideShell(
       <ForumLoader
-        variant="fullscreen"
+        variant={contentPortalTarget ? "content" : "fullscreen"}
         label="Loading questions & answers..."
         sublabel="Connection seems slow — still loading your content"
-      />
+      />,
     );
   }
 

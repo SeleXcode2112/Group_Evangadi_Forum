@@ -14,7 +14,11 @@ export default function ForumLoader({
   onRetry = null,
 }) {
   const containerClass =
-    variant === "inline" ? styles.inlineWrap : styles.fullscreenWrap;
+    variant === "inline"
+      ? styles.inlineWrap
+      : variant === "content"
+        ? styles.contentWrap
+        : styles.fullscreenWrap;
 
   return (
     <div

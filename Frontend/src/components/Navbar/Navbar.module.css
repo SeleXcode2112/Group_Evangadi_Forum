@@ -78,6 +78,9 @@
   font-weight: var(--font-normal);
   color: var(--text-tertiary);
   line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   display: none;
 }
 

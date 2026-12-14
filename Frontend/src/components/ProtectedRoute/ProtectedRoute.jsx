@@ -10,11 +10,11 @@ export default function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
   const location = useLocation();
 
-  // Session restore: show the theme-adaptive loader without route flash.
+  // Session restore: show the theme-adaptive loader without covering shared shell.
   if (loading) {
     return (
       <ForumLoader
-        variant='fullscreen'
+        variant='inline'
         label='Checking your session...'
       />
     );
