@@ -6,7 +6,7 @@
  *
  * Future improvement: Add OAuth providers (Google, GitHub) and password strength indicators.
  */
-import { useState } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -19,51 +19,112 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useTheme } from '../../contexts/ThemeContext';
 import { authService } from '../../services/auth/auth.service';
 import ThemeToggle from '../../components/ThemeToggle/ThemeToggle';
 import PasswordRequirements from '../../components/PasswordRequirements/PasswordRequirements';
 import { validatePasswordStrength } from '../../utils/passwordValidator';
 import evangadiForumLogo from '../../assets/Logo.png';
-import GoogleAuthModal, { GoogleLogo } from './GoogleAuthModal';
 import styles from './Auth.module.css';
+
+function GoogleLogo({ size = 18 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox='0 0 24 24'
+      aria-hidden='true'
+      focusable='false'
+    >
+      <path
+        fill='#4285F4'
+        d='M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3.01h3.88c2.27-2.09 3.54-5.17 3.54-8.88Z'
+      />
+      <path
+        fill='#34A853'
+        d='M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3.01c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24Z'
+      />
+      <path
+        fill='#FBBC05'
+        d='M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28v-3.1H1.28A12 12 0 0 0 0 12c0 1.93.46 3.76 1.28 5.38l4-3.1Z'
+      />
+      <path
+        fill='#EA4335'
+        d='M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.62l4 3.1c.95-2.84 3.6-4.95 6.72-4.95Z'
+      />
+    </svg>
+  );
+}
+
+const GIS_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
+let googleIdentityScriptPromise = null;
 
 function loadGoogleIdentityScript() {
   if (typeof window === 'undefined') {
     return Promise.reject(new Error('Browser window is unavailable.'));
   }
-  if (window.google?.accounts?.oauth2) {
+  if (window.google?.accounts?.id || window.google?.accounts?.oauth2) {
     return Promise.resolve();
   }
+  if (googleIdentityScriptPromise) {
+    return googleIdentityScriptPromise;
+  }
 
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector(
-      'script[src="https://accounts.google.com/gsi/client"]',
-    );
+  googleIdentityScriptPromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${GIS_SCRIPT_SRC}"]`);
     if (existing) {
-      existing.addEventListener('load', () => resolve(), { once: true });
+      if (existing.dataset.loaded === 'true') {
+        resolve();
+        return;
+      }
+      existing.addEventListener(
+        'load',
+        () => {
+          existing.dataset.loaded = 'true';
+          resolve();
+        },
+        { once: true },
+      );
       existing.addEventListener(
         'error',
-        () => reject(new Error('Failed to load Google Sign-In script.')),
+        () => {
+          googleIdentityScriptPromise = null;
+          reject(new Error('Failed to load Google Sign-In script.'));
+        },
         { once: true },
       );
       return;
     }
 
     const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
+    script.src = GIS_SCRIPT_SRC;
     script.async = true;
     script.defer = true;
-    script.onload = () => resolve();
-    script.onerror = () =>
+    script.onload = () => {
+      script.dataset.loaded = 'true';
+      resolve();
+    };
+    script.onerror = () => {
+      googleIdentityScriptPromise = null;
       reject(new Error('Failed to load Google Sign-In script.'));
+    };
     document.head.appendChild(script);
   });
+
+  return googleIdentityScriptPromise;
 }
 
 export default function Auth() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { register, login, loginWithGoogle, requestPasswordReset } = useAuth();
+  const {
+    register,
+    login,
+    loginWithGoogle,
+    completeOAuthLogin,
+    requestPasswordReset,
+  } = useAuth();
+  const { isDark } = useTheme();
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'register' | 'forgot'
   const isLogin = authMode === 'login';
 
@@ -80,113 +141,306 @@ export default function Auth() {
   const [resetSuccess, setResetSuccess] = useState(false);
 
   // Error and loading state
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(
+    () => new URLSearchParams(location.search).get('google_error') || null,
+  );
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState(null);
 
-  // Additional options & Google OAuth / Gmail picker state
+  // Additional options & real Google OAuth state
   const [showAdditionalOptions, setShowAdditionalOptions] = useState(false);
-  const [googleModalOpen, setGoogleModalOpen] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [googleModalError, setGoogleModalError] = useState(null);
+  const [googleConfig, setGoogleConfig] = useState(null);
+  const [gisReady, setGisReady] = useState(false);
   const [connectedGoogleAccount, setConnectedGoogleAccount] = useState(null);
+  const googleButtonContainerRef = useRef(null);
+  const tokenClientRef = useRef(null);
+  const googleConfigRef = useRef(null);
+
+  const destinationPath = location.state?.from?.pathname || '/dashboard';
+  const canRenderOfficialGoogleBtn = Boolean(
+    showAdditionalOptions &&
+      gisReady &&
+      googleConfig?.googleOAuthEnabled &&
+      typeof window !== 'undefined' &&
+      window.google?.accounts?.id?.renderButton,
+  );
 
   const switchMode = mode => {
     setError(null);
     setSuccessMessage(null);
     setResetSuccess(false);
     setShowAdditionalOptions(false);
-    setGoogleModalOpen(false);
-    setGoogleModalError(null);
     setConnectedGoogleAccount(null);
     setIsPasswordFocused(false);
     setAuthMode(mode);
   };
 
-  const completeGoogleSignIn = async payload => {
-    setError(null);
-    setGoogleModalError(null);
-    setGoogleLoading(true);
-    try {
-      const result = await loginWithGoogle(payload);
-      const signedInUser = result?.user || null;
-      if (signedInUser) {
-        setConnectedGoogleAccount(signedInUser);
-        setSuccessMessage(
-          `Signed in with Google (${signedInUser.email}). Redirecting...`,
-        );
-      } else {
-        setSuccessMessage('Google sign-in successful. Redirecting...');
+  const completeGoogleSignIn = useCallback(
+    async payload => {
+      setError(null);
+      setGoogleLoading(true);
+      try {
+        const result = await loginWithGoogle(payload);
+        const signedInUser = result?.user || null;
+        if (signedInUser) {
+          setConnectedGoogleAccount(signedInUser);
+          setSuccessMessage(
+            `Signed in with Google (${signedInUser.email}). Redirecting...`,
+          );
+        } else {
+          setSuccessMessage('Google sign-in successful. Redirecting...');
+        }
+        await new Promise(resolve => setTimeout(resolve, 700));
+        navigate(destinationPath, { replace: true });
+      } catch (err) {
+        const msg = err.message || 'Google sign-in failed. Please try again.';
+        setError(msg);
+      } finally {
+        setGoogleLoading(false);
       }
-      setGoogleModalOpen(false);
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      const from = location.state?.from?.pathname || '/dashboard';
-      navigate(from, { replace: true });
-    } catch (err) {
-      const msg = err.message || 'Google sign-in failed. Please try again.';
-      setGoogleModalError(msg);
-      setError(msg);
-    } finally {
-      setGoogleLoading(false);
+    },
+    [loginWithGoogle, navigate, destinationPath],
+  );
+
+  // Handle full-page Google OAuth redirect callbacks (#google_token=... or ?google_error=...)
+  useEffect(() => {
+    let cancelled = false;
+
+    const searchParams = new URLSearchParams(location.search);
+    if (searchParams.has('google_error')) {
+      window.history.replaceState(null, '', location.pathname);
+      return undefined;
     }
-  };
+
+    const hashRaw = location.hash?.startsWith('#')
+      ? location.hash.slice(1)
+      : '';
+    const hashParams = new URLSearchParams(hashRaw);
+    const oauthToken = hashParams.get('google_token');
+    const oauthFrom = hashParams.get('from') || destinationPath;
+
+    if (oauthToken && completeOAuthLogin) {
+      window.history.replaceState(null, '', location.pathname);
+
+      completeOAuthLogin(oauthToken)
+        .then(result => {
+          if (cancelled) return;
+          const signedInUser = result?.user || null;
+          if (signedInUser) {
+            setConnectedGoogleAccount(signedInUser);
+            setSuccessMessage(
+              `Signed in with Google (${signedInUser.email}). Redirecting...`,
+            );
+          } else {
+            setSuccessMessage('Google sign-in successful. Redirecting...');
+          }
+          setTimeout(() => {
+            if (!cancelled) {
+              navigate(oauthFrom, { replace: true });
+            }
+          }, 700);
+        })
+        .catch(err => {
+          if (!cancelled) {
+            setError(err.message || 'Google sign-in failed. Please try again.');
+          }
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    location.search,
+    location.hash,
+    location.pathname,
+    completeOAuthLogin,
+    navigate,
+    destinationPath,
+  ]);
+
+  // Preload Google OAuth configuration & Google Identity Services script so sign-in
+  // invokes Google synchronously without popup-blocker issues.
+  useEffect(() => {
+    let cancelled = false;
+
+    const initGoogleOAuth = async () => {
+      try {
+        const config = await authService.getGoogleAuthConfig();
+        if (cancelled) return;
+        googleConfigRef.current = config;
+        setGoogleConfig(config);
+
+        if (!config?.googleOAuthEnabled || !config?.clientId) {
+          return;
+        }
+
+        await loadGoogleIdentityScript();
+        if (cancelled) return;
+
+        if (window.google?.accounts?.id) {
+          window.google.accounts.id.initialize({
+            client_id: config.clientId,
+            callback: response => {
+              if (response?.credential) {
+                completeGoogleSignIn({ credential: response.credential });
+              } else {
+                setError('Google did not return a valid sign-in credential.');
+              }
+            },
+          });
+        }
+
+        if (window.google?.accounts?.oauth2) {
+          tokenClientRef.current = window.google.accounts.oauth2.initTokenClient({
+            client_id: config.clientId,
+            scope: 'openid email profile',
+            callback: tokenResponse => {
+              if (tokenResponse?.error) {
+                setGoogleLoading(false);
+                setError(
+                  tokenResponse.error_description ||
+                    'Google sign-in was cancelled.',
+                );
+                return;
+              }
+              if (tokenResponse?.access_token) {
+                completeGoogleSignIn({
+                  accessToken: tokenResponse.access_token,
+                });
+              } else {
+                setGoogleLoading(false);
+                setError('Google did not return an access token.');
+              }
+            },
+            error_callback: () => {
+              setGoogleLoading(false);
+              if (config.oauthRedirectEnabled) {
+                window.location.assign(
+                  authService.getGoogleRedirectUrl(destinationPath),
+                );
+              } else {
+                setError(
+                  'Google sign-in popup was closed or blocked by the browser.',
+                );
+              }
+            },
+          });
+        }
+
+        setGisReady(true);
+      } catch {
+        // Script blocked or config unavailable; fallback button handles user feedback on click.
+      }
+    };
+
+    initGoogleOAuth();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [completeGoogleSignIn, destinationPath]);
+
+  // Render the official Google Sign-In button when Additional Options is open & GIS is ready.
+  useEffect(() => {
+    const container = googleButtonContainerRef.current;
+    if (!canRenderOfficialGoogleBtn || !container) {
+      return;
+    }
+
+    container.innerHTML = '';
+    const parentWidth = container.parentElement?.clientWidth || 360;
+    const buttonWidth = Math.min(Math.max(parentWidth, 220), 400);
+
+    window.google.accounts.id.renderButton(container, {
+      type: 'standard',
+      theme: isDark ? 'filled_black' : 'outline',
+      size: 'large',
+      text: 'signin_with',
+      shape: 'rectangular',
+      logo_alignment: 'left',
+      width: buttonWidth,
+    });
+  }, [canRenderOfficialGoogleBtn, isDark]);
 
   const handleGoogleButtonClick = async () => {
     setError(null);
     setSuccessMessage(null);
-    setGoogleModalError(null);
+
+    // Trigger pre-initialized GIS token client synchronously inside the click gesture
+    if (tokenClientRef.current) {
+      setGoogleLoading(true);
+      tokenClientRef.current.requestAccessToken({ prompt: 'select_account' });
+      return;
+    }
+
     setGoogleLoading(true);
-
     try {
-      const config = await authService.getGoogleAuthConfig();
+      const config =
+        googleConfigRef.current || (await authService.getGoogleAuthConfig());
+      googleConfigRef.current = config;
+      setGoogleConfig(config);
 
-      if (config.googleOAuthEnabled && config.clientId) {
-        try {
-          await loadGoogleIdentityScript();
-          if (window.google?.accounts?.oauth2) {
-            const tokenClient = window.google.accounts.oauth2.initTokenClient({
-              client_id: config.clientId,
-              scope: 'openid email profile',
-              callback: tokenResponse => {
-                if (tokenResponse?.error) {
-                  setGoogleLoading(false);
-                  setError(
-                    tokenResponse.error_description ||
-                      'Google sign-in was cancelled.',
-                  );
-                  return;
-                }
-                if (tokenResponse?.access_token) {
-                  completeGoogleSignIn({
-                    accessToken: tokenResponse.access_token,
-                  });
-                } else {
-                  setGoogleLoading(false);
-                  setError('Google did not return an access token.');
-                }
-              },
-              error_callback: () => {
-                setGoogleLoading(false);
-                if (config.localFallbackEnabled) {
-                  setGoogleModalOpen(true);
-                } else {
-                  setError('Google sign-in popup was closed or blocked.');
-                }
-              },
-            });
+      if (!config?.googleOAuthEnabled || !config?.clientId) {
+        setGoogleLoading(false);
+        setError(
+          'Google Sign-In is not configured yet. Add your Google OAuth Client ID (GOOGLE_CLIENT_ID in Backend/.env or VITE_GOOGLE_CLIENT_ID in Frontend) to connect real Google login.',
+        );
+        return;
+      }
 
-            tokenClient.requestAccessToken({ prompt: 'select_account' });
-            return;
-          }
-        } catch (gisErr) {
-          if (!config.localFallbackEnabled) {
-            throw gisErr;
-          }
-        }
+      if (config.oauthRedirectEnabled) {
+        window.location.assign(
+          authService.getGoogleRedirectUrl(destinationPath),
+        );
+        return;
+      }
+
+      await loadGoogleIdentityScript();
+
+      if (window.google?.accounts?.oauth2) {
+        const tokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: config.clientId,
+          scope: 'openid email profile',
+          callback: tokenResponse => {
+            if (tokenResponse?.error) {
+              setGoogleLoading(false);
+              setError(
+                tokenResponse.error_description ||
+                  'Google sign-in was cancelled.',
+              );
+              return;
+            }
+            if (tokenResponse?.access_token) {
+              completeGoogleSignIn({
+                accessToken: tokenResponse.access_token,
+              });
+            } else {
+              setGoogleLoading(false);
+              setError('Google did not return an access token.');
+            }
+          },
+          error_callback: () => {
+            setGoogleLoading(false);
+            setError(
+              'Google sign-in popup was closed or blocked by the browser.',
+            );
+          },
+        });
+        tokenClientRef.current = tokenClient;
+        tokenClient.requestAccessToken({ prompt: 'select_account' });
+        return;
+      }
+
+      if (window.google?.accounts?.id) {
+        window.google.accounts.id.prompt();
+        setGoogleLoading(false);
+        return;
       }
 
       setGoogleLoading(false);
-      setGoogleModalOpen(true);
+      setError('Unable to initialize Google Sign-In in this browser.');
     } catch (err) {
       setGoogleLoading(false);
       setError(err.message || 'Unable to start Google sign-in.');
@@ -713,19 +967,29 @@ export default function Auth() {
                         className={styles.auth__additionalOptionsWrap}
                       >
                         <div className={styles.auth__socialButtons}>
-                          <button
-                            type='button'
-                            className={`${styles.auth__button} ${styles['auth__button--social']}`}
-                            onClick={handleGoogleButtonClick}
-                            disabled={loading || googleLoading}
-                          >
-                            <GoogleLogo size={18} />
-                            <span>
-                              {googleLoading
-                                ? 'Connecting Google...'
-                                : 'Login with Google account'}
-                            </span>
-                          </button>
+                          <div
+                            ref={googleButtonContainerRef}
+                            className={
+                              canRenderOfficialGoogleBtn
+                                ? styles.auth__googleOfficialBtn
+                                : styles.auth__googleOfficialBtnHidden
+                            }
+                          />
+                          {!canRenderOfficialGoogleBtn && (
+                            <button
+                              type='button'
+                              className={`${styles.auth__button} ${styles['auth__button--social']}`}
+                              onClick={handleGoogleButtonClick}
+                              disabled={loading || googleLoading}
+                            >
+                              <GoogleLogo size={18} />
+                              <span>
+                                {googleLoading
+                                  ? 'Connecting Google...'
+                                  : 'Login with Google account'}
+                              </span>
+                            </button>
+                          )}
                         </div>
                       </Motion.div>
                     )}
@@ -751,22 +1015,6 @@ export default function Auth() {
           </AnimatePresence>
         </div>
       </section>
-
-      {googleModalOpen && (
-        <GoogleAuthModal
-          isOpen={googleModalOpen}
-          onClose={() => {
-            if (!googleLoading) {
-              setGoogleModalOpen(false);
-              setGoogleModalError(null);
-            }
-          }}
-          onSelectAccount={completeGoogleSignIn}
-          loading={googleLoading}
-          initialEmail={email}
-          error={googleModalError}
-        />
-      )}
     </div>
   );
 }

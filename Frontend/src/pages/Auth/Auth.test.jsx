@@ -1,6 +1,6 @@
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import Auth from './Auth';
 import { useAuth } from '../../contexts/AuthContext';
 import { authService } from '../../services/auth/auth.service';
@@ -23,38 +23,50 @@ vi.mock('../../contexts/AuthContext', () => ({
 vi.mock('../../services/auth/auth.service', () => ({
   authService: {
     getGoogleAuthConfig: vi.fn(),
-    getSavedGoogleAccounts: vi.fn(),
-    removeSavedGoogleAccount: vi.fn(),
+    getGoogleRedirectUrl: vi.fn(
+      from => `http://localhost:3777/api/auth/google/redirect?from=${encodeURIComponent(from)}`,
+    ),
   },
 }));
 
-function renderAuth() {
+function renderAuth(initialEntries = ['/auth']) {
   return render(
     <ThemeProvider>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={initialEntries}>
         <Auth />
       </MemoryRouter>
     </ThemeProvider>,
   );
 }
 
-describe('Auth page - Additional options & Google login', () => {
+describe('Auth page - Additional options & real Google Sign-In', () => {
   const mockLoginWithGoogle = vi.fn();
+  const mockCompleteOAuthLogin = vi.fn();
+  const originalGoogle = window.google;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    delete window.google;
     useAuth.mockReturnValue({
       register: vi.fn(),
       login: vi.fn(),
       loginWithGoogle: mockLoginWithGoogle,
+      completeOAuthLogin: mockCompleteOAuthLogin,
       requestPasswordReset: vi.fn(),
     });
     authService.getGoogleAuthConfig.mockResolvedValue({
       googleOAuthEnabled: false,
       clientId: null,
-      localFallbackEnabled: true,
+      oauthRedirectEnabled: false,
     });
-    authService.getSavedGoogleAccounts.mockReturnValue([]);
+  });
+
+  afterEach(() => {
+    if (originalGoogle !== undefined) {
+      window.google = originalGoogle;
+    } else {
+      delete window.google;
+    }
   });
 
   it('reveals "Login with Google account" when clicking "Additional options"', () => {
@@ -73,27 +85,7 @@ describe('Auth page - Additional options & Google login', () => {
     ).toBeInTheDocument();
   });
 
-  it('displays saved Google accounts, requests password, and signs in with Gmail', async () => {
-    authService.getSavedGoogleAccounts.mockReturnValue([
-      {
-        email: 'abebe@gmail.com',
-        firstName: 'Abebe',
-        lastName: 'Kebede',
-        avatar: null,
-      },
-    ]);
-
-    mockLoginWithGoogle.mockResolvedValue({
-      success: true,
-      user: {
-        id: 1,
-        firstName: 'Abebe',
-        lastName: 'Kebede',
-        email: 'abebe@gmail.com',
-        avatar: null,
-      },
-    });
-
+  it('shows configuration error instead of fake modal when GOOGLE_CLIENT_ID is unset', async () => {
     renderAuth();
 
     fireEvent.click(
@@ -103,30 +95,74 @@ describe('Auth page - Additional options & Google login', () => {
       screen.getByRole('button', { name: /login with google account/i }),
     );
 
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toBeInTheDocument();
-    expect(await screen.findByText('Abebe Kebede')).toBeInTheDocument();
-    expect(screen.getByText('abebe@gmail.com')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/google sign-in is not configured yet/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mockLoginWithGoogle).not.toHaveBeenCalled();
+  });
 
-    fireEvent.click(screen.getByText('abebe@gmail.com'));
+  it('authenticates via real Google Identity Services ID token credential', async () => {
+    let capturedIdCallback = null;
+    const renderButtonMock = vi.fn();
 
-    const passwordInput = await within(dialog).findByLabelText(/^password$/i);
-    fireEvent.change(passwordInput, { target: { value: 'MyPass123' } });
+    window.google = {
+      accounts: {
+        id: {
+          initialize: vi.fn(opts => {
+            capturedIdCallback = opts.callback;
+          }),
+          renderButton: renderButtonMock,
+          prompt: vi.fn(),
+        },
+        oauth2: {
+          initTokenClient: vi.fn(() => ({
+            requestAccessToken: vi.fn(),
+          })),
+        },
+      },
+    };
+
+    authService.getGoogleAuthConfig.mockResolvedValue({
+      googleOAuthEnabled: true,
+      clientId: 'test-client-id.apps.googleusercontent.com',
+      oauthRedirectEnabled: false,
+    });
+
+    mockLoginWithGoogle.mockResolvedValue({
+      success: true,
+      user: {
+        id: 1,
+        firstName: 'Abebe',
+        lastName: 'Kebede',
+        email: 'abebe@gmail.com',
+        avatar: 'https://lh3.googleusercontent.com/photo.png',
+      },
+    });
+
+    renderAuth();
+
+    await waitFor(() => {
+      expect(window.google.accounts.id.initialize).toHaveBeenCalledWith(
+        expect.objectContaining({
+          client_id: 'test-client-id.apps.googleusercontent.com',
+        }),
+      );
+    });
 
     fireEvent.click(
-      within(dialog).getByRole('button', {
-        name: /login with google account/i,
-      }),
+      screen.getByRole('button', { name: /additional options/i }),
     );
 
     await waitFor(() => {
+      expect(renderButtonMock).toHaveBeenCalled();
+    });
+
+    capturedIdCallback({ credential: 'real-google-jwt-credential' });
+
+    await waitFor(() => {
       expect(mockLoginWithGoogle).toHaveBeenCalledWith({
-        mode: 'local',
-        email: 'abebe@gmail.com',
-        password: 'MyPass123',
-        firstName: 'Abebe',
-        lastName: 'Kebede',
-        avatar: null,
+        credential: 'real-google-jwt-credential',
       });
     });
 
@@ -137,19 +173,45 @@ describe('Auth page - Additional options & Google login', () => {
     });
   });
 
-  it('requires password when entering a Gmail account, previews the Google account, and logs in', async () => {
+  it('authenticates via pre-initialized Google OAuth2 token client when clicking the Google button', async () => {
+    let tokenCallback = null;
+    const requestAccessTokenMock = vi.fn(() => {
+      tokenCallback({ access_token: 'real-oauth-access-token' });
+    });
+
+    window.google = {
+      accounts: {
+        oauth2: {
+          initTokenClient: vi.fn(opts => {
+            tokenCallback = opts.callback;
+            return { requestAccessToken: requestAccessTokenMock };
+          }),
+        },
+      },
+    };
+
+    authService.getGoogleAuthConfig.mockResolvedValue({
+      googleOAuthEnabled: true,
+      clientId: 'test-client-id.apps.googleusercontent.com',
+      oauthRedirectEnabled: false,
+    });
+
     mockLoginWithGoogle.mockResolvedValue({
       success: true,
       user: {
         id: 2,
         firstName: 'Sara',
         lastName: 'Tadesse',
-        email: 'sara.tadesse@gmail.com',
+        email: 'sara@gmail.com',
         avatar: null,
       },
     });
 
     renderAuth();
+
+    await waitFor(() => {
+      expect(window.google.accounts.oauth2.initTokenClient).toHaveBeenCalled();
+    });
 
     fireEvent.click(
       screen.getByRole('button', { name: /additional options/i }),
@@ -158,42 +220,38 @@ describe('Auth page - Additional options & Google login', () => {
       screen.getByRole('button', { name: /login with google account/i }),
     );
 
-    const dialog = await screen.findByRole('dialog');
-    const gmailInput = await within(dialog).findByLabelText(/gmail address/i);
-    fireEvent.change(gmailInput, {
-      target: { value: 'sara.tadesse@gmail.com' },
+    expect(requestAccessTokenMock).toHaveBeenCalledWith({
+      prompt: 'select_account',
     });
-
-    expect(
-      within(dialog).getByLabelText('Google account preview'),
-    ).toBeInTheDocument();
-    expect(within(dialog).getByText('Sara Tadesse')).toBeInTheDocument();
-
-    // Attempting login without password shows validation error
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: /login with gmail account/i }),
-    );
-    expect(
-      await within(dialog).findByText(/please enter a password for login/i),
-    ).toBeInTheDocument();
-    expect(mockLoginWithGoogle).not.toHaveBeenCalled();
-
-    const passwordInput = within(dialog).getByLabelText(/^password$/i);
-    fireEvent.change(passwordInput, { target: { value: 'SaraPass123' } });
-
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: /login with gmail account/i }),
-    );
 
     await waitFor(() => {
       expect(mockLoginWithGoogle).toHaveBeenCalledWith({
-        mode: 'local',
-        email: 'sara.tadesse@gmail.com',
-        password: 'SaraPass123',
-        firstName: 'Sara',
-        lastName: 'Tadesse',
-        avatar: null,
+        accessToken: 'real-oauth-access-token',
       });
+    });
+  });
+
+  it('completes session when returning from Google OAuth redirect callback', async () => {
+    mockCompleteOAuthLogin.mockResolvedValue({
+      success: true,
+      user: {
+        id: 5,
+        firstName: 'Liya',
+        lastName: 'Tesfaye',
+        email: 'liya@gmail.com',
+      },
+    });
+
+    renderAuth(['/auth#google_token=jwt-from-callback&from=%2Fdashboard']);
+
+    await waitFor(() => {
+      expect(mockCompleteOAuthLogin).toHaveBeenCalledWith('jwt-from-callback');
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/signed in with google \(liya@gmail\.com\)/i),
+      ).toBeInTheDocument();
     });
   });
 });

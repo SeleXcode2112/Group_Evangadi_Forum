@@ -156,9 +156,14 @@ export default function Dashboard() {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
+  const [questionsPerPage, setQuestionsPerPage] = useState(5);
   // Track bookmarked question hashes for the current user
   const [savedHashes, setSavedHashes] = useState(() => new Set());
-  const questionsPerPage = 10;
+
+  const handleItemsPerPageChange = (nextSize) => {
+    setQuestionsPerPage(nextSize);
+    setCurrentPage(1);
+  };
 
   // Filter questions by the selected stat card category
   const filteredQuestions = useMemo(() => {
@@ -870,6 +875,7 @@ export default function Dashboard() {
             totalItems={filteredQuestions.length}
             itemsPerPage={questionsPerPage}
             onPageChange={setCurrentPage}
+            onItemsPerPageChange={handleItemsPerPageChange}
           />
         )}
       </section>

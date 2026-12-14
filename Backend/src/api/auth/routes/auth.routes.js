@@ -6,6 +6,8 @@ import {
   resetPasswordController,
   googleConfigController,
   googleLoginController,
+  googleRedirectController,
+  googleCallbackController,
 } from '../controller/auth.controller.js';
 import {
   registerValidation,
@@ -62,9 +64,23 @@ router.get('/google/config', googleConfigController);
 
 /**
  * @route POST /api/auth/google
- * @desc Authenticate or register a user via Google OAuth or local Gmail picker
+ * @desc Authenticate or register a user via Google OAuth (credential, accessToken, or code)
  * @access Public
  */
 router.post('/google', googleLoginValidation, googleLoginController);
+
+/**
+ * @route GET /api/auth/google/redirect
+ * @desc Redirect user to Google OAuth 2.0 consent screen
+ * @access Public
+ */
+router.get('/google/redirect', googleRedirectController);
+
+/**
+ * @route GET /api/auth/google/callback
+ * @desc Handle Google OAuth 2.0 callback and redirect to frontend
+ * @access Public
+ */
+router.get('/google/callback', googleCallbackController);
 
 export default router;

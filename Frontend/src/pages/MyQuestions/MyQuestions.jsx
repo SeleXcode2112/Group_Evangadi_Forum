@@ -16,7 +16,7 @@ import ForumLoader from "../../components/ForumLoader/ForumLoader.jsx";
 // CONSTANTS
 // -----------------------------------------------------------------------------
 
-const QUESTIONS_PER_PAGE = 10;
+const DEFAULT_QUESTIONS_PER_PAGE = 10;
 
 // -----------------------------------------------------------------------------
 // HELPER FUNCTIONS
@@ -91,6 +91,9 @@ export default function MyQuestions() {
   const [error, setError] = useState(null);
 
   const [currentPage, setCurrentPage] = useState(1);
+  const [questionsPerPage, setQuestionsPerPage] = useState(
+    DEFAULT_QUESTIONS_PER_PAGE,
+  );
 
   // -------------------------------------------------------------------------
   // DATA FETCHING
@@ -142,14 +145,22 @@ export default function MyQuestions() {
 
   const totalQuestions = myQuestions.length;
 
-  const totalPages = Math.ceil(totalQuestions / QUESTIONS_PER_PAGE);
+  const totalPages = Math.ceil(totalQuestions / questionsPerPage);
 
-  const startIndex = (currentPage - 1) * QUESTIONS_PER_PAGE;
+  const effectivePage =
+    totalPages > 0 ? Math.min(currentPage, totalPages) : 1;
+
+  const startIndex = (effectivePage - 1) * questionsPerPage;
 
   const paginatedQuestions = myQuestions.slice(
     startIndex,
-    startIndex + QUESTIONS_PER_PAGE,
+    startIndex + questionsPerPage,
   );
+
+  const handleItemsPerPageChange = (nextSize) => {
+    setQuestionsPerPage(nextSize);
+    setCurrentPage(1);
+  };
 
   // -------------------------------------------------------------------------
   // LIKE / UNLIKE QUESTION (Calls POST /api/questions/:questionHash/like)
@@ -480,11 +491,12 @@ export default function MyQuestions() {
 
         {!isLoading && !error && totalQuestions > 0 && (
           <Pagination
-            currentPage={currentPage}
+            currentPage={effectivePage}
             totalPages={totalPages}
             totalItems={totalQuestions}
-            itemsPerPage={QUESTIONS_PER_PAGE}
+            itemsPerPage={questionsPerPage}
             onPageChange={setCurrentPage}
+            onItemsPerPageChange={handleItemsPerPageChange}
           />
         )}
       </section>

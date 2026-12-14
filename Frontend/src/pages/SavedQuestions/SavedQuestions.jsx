@@ -4,6 +4,7 @@ import { Bookmark, CheckCircle2, MessageSquare, Search, Trash2 } from "lucide-re
 import { questionService } from "../../services/questions/question.service";
 import { timeAgo, navigateToMemberProfile } from "../../lib/utils";
 import ForumLoader from "../../components/ForumLoader/ForumLoader.jsx";
+import Pagination from "../../components/Pagination/Pagination";
 import styles from "./SavedQuestions.module.css";
 
 // Convert rich-text HTML into a plain text snippet for previewing
@@ -17,6 +18,8 @@ export default function SavedQuestions() {
   const navigate = useNavigate();
   const [savedQuestions, setSavedQuestions] = useState([]);
   const [filterText, setFilterText] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -75,6 +78,21 @@ export default function SavedQuestions() {
       })
     : savedQuestions;
 
+  const totalQuestions = visibleQuestions.length;
+  const totalPages = Math.ceil(totalQuestions / itemsPerPage);
+  const effectivePage =
+    totalPages > 0 ? Math.min(currentPage, totalPages) : 1;
+  const startIndex = (effectivePage - 1) * itemsPerPage;
+  const paginatedQuestions = visibleQuestions.slice(
+    startIndex,
+    startIndex + itemsPerPage,
+  );
+
+  const handleItemsPerPageChange = (nextSize) => {
+    setItemsPerPage(nextSize);
+    setCurrentPage(1);
+  };
+
   return (
     <div className={styles.page}>
       {/* Study Library Hero Header */}
@@ -101,7 +119,10 @@ export default function SavedQuestions() {
             <input
               type="text"
               value={filterText}
-              onChange={(e) => setFilterText(e.target.value)}
+              onChange={(e) => {
+                setFilterText(e.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="Filter saved threads by title or tag..."
               className={styles.searchInput}
             />
@@ -135,80 +156,92 @@ export default function SavedQuestions() {
             No saved threads match "{filterText}".
           </p>
         ) : (
-          <div className={styles.list}>
-            {visibleQuestions.map((question) => {
-              const hash = question.questionHash || question.id;
-              const snippet = getPlainSnippet(question.content);
+          <>
+            <div className={styles.list}>
+              {paginatedQuestions.map((question) => {
+                const hash = question.questionHash || question.id;
+                const snippet = getPlainSnippet(question.content);
 
-              return (
-                <Link
-                  key={hash}
-                  to={`/questions/${hash}`}
-                  className={styles.itemCard}
-                >
-                  <div className={styles.itemMain}>
-                    <div className={styles.itemHeader}>
-                      <h3 className={styles.itemTitle}>{question.title}</h3>
-                      {question.hasAcceptedAnswer && (
-                        <span className={styles.solvedBadge}>
-                          <CheckCircle2 size={12} />
-                          Solved
-                        </span>
-                      )}
-                    </div>
-
-                    {snippet && (
-                      <p className={styles.itemSnippet}>
-                        {snippet.length > 160
-                          ? `${snippet.slice(0, 160)}...`
-                          : snippet}
-                      </p>
-                    )}
-
-                    <div className={styles.itemMeta}>
-                      <span>
-                        By{" "}
-                        {question.author?.id ? (
-                          <button
-                            type="button"
-                            className={styles.authorBtn}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              navigateToMemberProfile(navigate, question.author.id);
-                            }}
-                            title={`View ${question.author?.fullName || "member"}'s profile`}
-                          >
-                            {question.author?.fullName || "Learner"}
-                          </button>
-                        ) : (
-                          <strong>{question.author?.fullName || "Learner"}</strong>
-                        )}
-                      </span>
-                      <span className={styles.metaStat}>
-                        <MessageSquare size={13} />
-                        {question.answerCount || 0} answers
-                      </span>
-                      {question.savedAt && (
-                        <span>Saved {timeAgo(question.savedAt)}</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Unsave button */}
-                  <button
-                    type="button"
-                    onClick={(e) => handleRemoveBookmark(hash, e)}
-                    className={styles.removeBtn}
-                    title="Remove from Saved Threads"
+                return (
+                  <Link
+                    key={hash}
+                    to={`/questions/${hash}`}
+                    className={styles.itemCard}
                   >
-                    <Trash2 size={14} />
-                    <span>Remove</span>
-                  </button>
-                </Link>
-              );
-            })}
-          </div>
+                    <div className={styles.itemMain}>
+                      <div className={styles.itemHeader}>
+                        <h3 className={styles.itemTitle}>{question.title}</h3>
+                        {question.hasAcceptedAnswer && (
+                          <span className={styles.solvedBadge}>
+                            <CheckCircle2 size={12} />
+                            Solved
+                          </span>
+                        )}
+                      </div>
+
+                      {snippet && (
+                        <p className={styles.itemSnippet}>
+                          {snippet.length > 160
+                            ? `${snippet.slice(0, 160)}...`
+                            : snippet}
+                        </p>
+                      )}
+
+                      <div className={styles.itemMeta}>
+                        <span>
+                          By{" "}
+                          {question.author?.id ? (
+                            <button
+                              type="button"
+                              className={styles.authorBtn}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                navigateToMemberProfile(navigate, question.author.id);
+                              }}
+                              title={`View ${question.author?.fullName || "member"}'s profile`}
+                            >
+                              {question.author?.fullName || "Learner"}
+                            </button>
+                          ) : (
+                            <strong>{question.author?.fullName || "Learner"}</strong>
+                          )}
+                        </span>
+                        <span className={styles.metaStat}>
+                          <MessageSquare size={13} />
+                          {question.answerCount || 0} answers
+                        </span>
+                        {question.savedAt && (
+                          <span>Saved {timeAgo(question.savedAt)}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Unsave button */}
+                    <button
+                      type="button"
+                      onClick={(e) => handleRemoveBookmark(hash, e)}
+                      className={styles.removeBtn}
+                      title="Remove from Saved Threads"
+                    >
+                      <Trash2 size={14} />
+                      <span>Remove</span>
+                    </button>
+                  </Link>
+                );
+              })}
+            </div>
+
+            <Pagination
+              currentPage={effectivePage}
+              totalPages={totalPages}
+              totalItems={totalQuestions}
+              itemsPerPage={itemsPerPage}
+              onPageChange={setCurrentPage}
+              onItemsPerPageChange={handleItemsPerPageChange}
+              ariaLabel="Saved threads pagination"
+            />
+          </>
         )}
       </section>
     </div>
