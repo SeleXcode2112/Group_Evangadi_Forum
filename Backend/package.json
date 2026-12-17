@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node --watch index.js",
     "start": "node index.js",
+    "build:cpanel": "rm -f cpanel-backend-deploy.zip && zip -r cpanel-backend-deploy.zip index.js package.json package-lock.json src db",
     "test": "node --test"
   },
   "keywords": [],
