@@ -78,8 +78,8 @@ export const runSchemaMigrations = async () => {
 await db.execute(
   `CREATE TABLE IF NOT EXISTS answer_comments (
     comment_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    answer_id BIGINT NOT NULL,
-    user_id BIGINT NOT NULL,
+    answer_id INT NOT NULL,
+    user_id INT NOT NULL,
     content TEXT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
