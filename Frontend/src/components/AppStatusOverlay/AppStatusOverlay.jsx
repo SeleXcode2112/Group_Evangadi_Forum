@@ -10,6 +10,32 @@ const SPLASH_KEY = "evangadi_initial_splash_shown";
 const INITIAL_SPLASH_MS = 800;
 const PAGE_TRANSITION_MS = 100;
 
+const ROUTE_LOADER_LABELS = [
+  ["/dashboard", "Loading questions & answers..."],
+  ["/my-questions", "Loading your topics..."],
+  ["/saved-questions", "Loading saved threads..."],
+  ["/questions/ask", "Preparing question editor..."],
+  ["/questions/published", "Loading published question..."],
+  ["/rag-documents", "Loading Knowledge Base..."],
+  ["/admin", "Loading admin console..."],
+  ["/about", "Loading About Evangadi Forum..."],
+  ["/privacy", "Loading Privacy Policy..."],
+  ["/terms", "Loading Terms of Service..."],
+  ["/contact", "Loading Contact & Support..."],
+  ["/auth", "Loading sign in..."],
+  ["/reset-password", "Loading password reset..."],
+];
+
+function getRouteLoaderLabel(pathname = "") {
+  if (pathname === "/") return "Loading Evangadi Forum...";
+  for (const [routePath, label] of ROUTE_LOADER_LABELS) {
+    if (pathname === routePath) return label;
+  }
+  if (pathname.startsWith("/question")) return "Loading discussion...";
+  if (pathname.startsWith("/members/")) return "Loading member profile...";
+  return "Loading page...";
+}
+
 /**
  * Global status overlay for initial launch, route transitions, and connection health:
  * 1. Shows the loader for 0.8 seconds when the website first opens in a tab.
@@ -117,21 +143,17 @@ export default function AppStatusOverlay() {
   }
 
   const loaderVariant = contentPortalTarget ? "content" : "fullscreen";
+  const routeLoaderLabel = getRouteLoaderLabel(location.pathname);
 
   if (showRouteLoader) {
-    return (
-      <ForumLoader
-        variant={loaderVariant}
-        label="Loading questions & answers..."
-      />
-    );
+    return <ForumLoader variant={loaderVariant} label={routeLoaderLabel} />;
   }
 
   if (networkState === "slow") {
     return (
       <ForumLoader
         variant={loaderVariant}
-        label="Loading questions & answers..."
+        label={routeLoaderLabel}
         sublabel="Connection seems slow — still loading your content"
       />
     );

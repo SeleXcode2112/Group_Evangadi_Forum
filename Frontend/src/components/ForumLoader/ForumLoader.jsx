@@ -13,7 +13,7 @@ import styles from "./ForumLoader.module.css";
  * and inline loading states.
  */
 export default function ForumLoader({
-  label = "Loading questions & answers...",
+  label = "Loading...",
   sublabel = "",
   variant = "fullscreen",
   isOffline = false,
