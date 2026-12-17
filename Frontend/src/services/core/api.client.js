@@ -31,7 +31,7 @@ const apiClient = axios.create({
     runtimeApiBaseUrl ||
     import.meta.env.VITE_API_BASE_URL ||
     "https://api.abdusebur.com",
-  timeout: 10000,
+  timeout: 45000,
   headers: {
     "Content-Type": "application/json",
   },
