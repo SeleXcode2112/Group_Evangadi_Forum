@@ -179,11 +179,15 @@ export const sendResetPasswordEmail = async ({ to, resetToken }) => {
       if (!response.ok) {
         throw new Error(`Webhook HTTP ${response.status}: ${responseText}`);
       }
-      if (responseText.trim().startsWith("{")) {
-        const parsed = JSON.parse(responseText);
-        if (parsed && parsed.ok === false) {
-          throw new Error(parsed.error || "Webhook returned ok: false");
-        }
+      const trimmedResponse = responseText.trim();
+      if (!trimmedResponse.startsWith("{")) {
+        throw new Error(
+          "Webhook did not return JSON (ensure Apps Script Web App access is set to 'Anyone').",
+        );
+      }
+      const parsed = JSON.parse(trimmedResponse);
+      if (!parsed || parsed.ok !== true) {
+        throw new Error(parsed?.error || "Webhook returned ok !== true");
       }
 
       console.log(`✅ Reset email delivered via HTTPS webhook to ${to}\n`);
