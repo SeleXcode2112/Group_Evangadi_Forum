@@ -149,7 +149,49 @@ export const sendResetPasswordEmail = async ({ to, resetToken }) => {
   const { logoSrc, attachments } = resolveEmailLogo();
   const html = buildResetEmailTemplate(resetLink, logoSrc);
 
-  // SMTP delivery
+  // 1. HTTPS Email API (works on Render Free Tier where outbound SMTP ports 465/587 are blocked)
+  const brevoApiKey = String(process.env.BREVO_API_KEY || "").trim();
+  if (brevoApiKey) {
+    try {
+      const senderEmail = process.env.EMAIL_USER || "noreply@evangadiforum.com";
+      const httpsLogoUrl = /^https?:\/\//i.test(
+        String(process.env.EMAIL_LOGO_URL || "").trim(),
+      )
+        ? String(process.env.EMAIL_LOGO_URL).trim()
+        : `${frontendUrl}/favicon.png`;
+      const httpsHtml = buildResetEmailTemplate(resetLink, httpsLogoUrl);
+
+      const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          "api-key": brevoApiKey,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          sender: { name: "Evangadi Forum", email: senderEmail },
+          to: [{ email: to }],
+          subject: "Reset your password - EvangadiForum",
+          htmlContent: httpsHtml,
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+
+      if (!response.ok) {
+        const errBody = await response.text().catch(() => "");
+        throw new Error(`Brevo HTTP ${response.status}: ${errBody}`);
+      }
+
+      console.log(`✅ Reset email delivered via Brevo HTTPS API to ${to}\n`);
+      return { resetLink };
+    } catch (error) {
+      console.warn(
+        `[Email Service Notice]: Brevo HTTPS delivery failed (${error.message}). Falling back to SMTP/log.`,
+      );
+    }
+  }
+
+  // 2. SMTP delivery (with short timeouts so blocked SMTP ports never hang HTTP requests)
   try {
     const nodemailerModule = await import("nodemailer").catch(() => null);
     const nodemailer = nodemailerModule?.default;
@@ -168,6 +210,9 @@ export const sendResetPasswordEmail = async ({ to, resetToken }) => {
     if (nodemailer) {
       const transporter = nodemailer.createTransport({
         service: process.env.EMAIL_SERVICE || "gmail",
+        connectionTimeout: 8000,
+        greetingTimeout: 8000,
+        socketTimeout: 10000,
         auth: {
           user: process.env.EMAIL_USER,
           pass: process.env.EMAIL_PASS,
@@ -189,8 +234,9 @@ export const sendResetPasswordEmail = async ({ to, resetToken }) => {
     }
   } catch (error) {
     console.warn(
-      `[Email Service Notice]: SMTP delivery skipped (${error.message}). Link logged above.`,
+      `[Email Service Notice]: SMTP delivery skipped (${error.message}).`,
     );
+    console.log(`🔗 Password Reset Link: ${resetLink}\n`);
   }
 
   return { resetLink };
