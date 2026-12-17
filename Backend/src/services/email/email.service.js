@@ -149,7 +149,53 @@ export const sendResetPasswordEmail = async ({ to, resetToken }) => {
   const { logoSrc, attachments } = resolveEmailLogo();
   const html = buildResetEmailTemplate(resetLink, logoSrc);
 
-  // 1. HTTPS Email API (works on Render Free Tier where outbound SMTP ports 465/587 are blocked)
+  // 1. Custom HTTPS Email Webhook (e.g., Google Apps Script Gmail relay — works on Render Free Tier)
+  const emailWebhookUrl = String(process.env.EMAIL_WEBHOOK_URL || "").trim();
+  if (emailWebhookUrl) {
+    try {
+      const httpsLogoUrl = /^https?:\/\//i.test(
+        String(process.env.EMAIL_LOGO_URL || "").trim(),
+      )
+        ? String(process.env.EMAIL_LOGO_URL).trim()
+        : `${frontendUrl}/favicon.png`;
+      const httpsHtml = buildResetEmailTemplate(resetLink, httpsLogoUrl);
+      const webhookSecret = String(process.env.EMAIL_WEBHOOK_SECRET || "").trim();
+
+      const response = await fetch(emailWebhookUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          ...(webhookSecret ? { secret: webhookSecret } : {}),
+          to,
+          subject: "Reset your password - EvangadiForum",
+          html: httpsHtml,
+        }),
+        signal: AbortSignal.timeout(12000),
+      });
+
+      const responseText = await response.text().catch(() => "");
+      if (!response.ok) {
+        throw new Error(`Webhook HTTP ${response.status}: ${responseText}`);
+      }
+      if (responseText.trim().startsWith("{")) {
+        const parsed = JSON.parse(responseText);
+        if (parsed && parsed.ok === false) {
+          throw new Error(parsed.error || "Webhook returned ok: false");
+        }
+      }
+
+      console.log(`✅ Reset email delivered via HTTPS webhook to ${to}\n`);
+      return { resetLink };
+    } catch (error) {
+      console.warn(
+        `[Email Service Notice]: Webhook email delivery failed (${error.message}). Falling back.`,
+      );
+    }
+  }
+
+  // 2. HTTPS Email API (Brevo — works on Render Free Tier where outbound SMTP ports 465/587 are blocked)
   const brevoApiKey = String(process.env.BREVO_API_KEY || "").trim();
   if (brevoApiKey) {
     try {
