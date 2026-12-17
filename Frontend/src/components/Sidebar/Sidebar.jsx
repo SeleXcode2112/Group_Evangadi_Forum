@@ -18,6 +18,7 @@ import evangadiForumLogo from "../../assets/Logo.png";
 import ProfileModal from "../ProfileModal/ProfileModal.jsx";
 import { isStaff } from "../../services/admin/admin.service.js";
 import { navigateToMemberProfile } from "../../lib/utils.js";
+import { getUserInitials, resolveAvatarUrl } from "../../utils/avatarHelper.js";
 import styles from "./Sidebar.module.css";
 
 /**
@@ -42,7 +43,10 @@ export default function Sidebar({
     const navigate = useNavigate();
     const { user, logout, updateUser } = useAuth();
     const [profileOpen, setProfileOpen] = useState(false);
+    const [failedAvatarUrl, setFailedAvatarUrl] = useState("");
     const [deleteAccountError, setDeleteAccountError] = useState("");
+    const avatarSrc = resolveAvatarUrl(user?.avatar);
+    const showAvatarImage = Boolean(avatarSrc) && failedAvatarUrl !== avatarSrc;
 
     // Close mobile drawer on Escape key
     useEffect(() => {
@@ -257,17 +261,19 @@ export default function Sidebar({
                             aria-label="View your profile"
                         >
                             <span className={styles.sidebar__avatar}>
-                                <img
-                                    src={
-                                        user?.avatar ||
-                                        `https://ui-avatars.com/api/?name=${
-                                            user?.firstName || "User"
-                                        }+${user?.lastName || ""}&background=random`
-                                    }
-                                    alt={`${user?.firstName || "User"} ${user?.lastName || ""}`}
-                                    className={styles["sidebar__avatar-image"]}
-                                    referrerPolicy="no-referrer"
-                                />
+                                {showAvatarImage ? (
+                                    <img
+                                        src={avatarSrc}
+                                        alt={`${user?.firstName || "User"} ${user?.lastName || ""}`.trim()}
+                                        className={styles["sidebar__avatar-image"]}
+                                        onError={() => setFailedAvatarUrl(avatarSrc)}
+                                        referrerPolicy="no-referrer"
+                                    />
+                                ) : (
+                                    <span className={styles["sidebar__avatar-initials"]}>
+                                        {getUserInitials(user)}
+                                    </span>
+                                )}
                             </span>
 
                             <span

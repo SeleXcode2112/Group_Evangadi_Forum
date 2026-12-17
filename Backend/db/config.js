@@ -151,7 +151,22 @@ await db.execute(
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
     );
 
-    // 8. Reconcile users.reputation with accepted answers (+15 each)
+    // 8. Ensure `users.avatar` supports persistent base64 data URLs (MEDIUMTEXT)
+    const [avatarCols] = await db.execute(
+      `SHOW COLUMNS FROM users LIKE 'avatar'`
+    );
+    if (
+      avatarCols &&
+      avatarCols.length > 0 &&
+      !/mediumtext|longtext/i.test(String(avatarCols[0].Type || ""))
+    ) {
+      await db.execute(
+        `ALTER TABLE users MODIFY COLUMN avatar MEDIUMTEXT NULL`
+      );
+      console.log('Upgraded users.avatar column to MEDIUMTEXT.');
+    }
+
+    // 9. Reconcile users.reputation with accepted answers (+15 each)
     await db.execute(
       `UPDATE users u
        SET u.reputation = COALESCE((

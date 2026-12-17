@@ -12,6 +12,7 @@ import {
     getMemberProfileLinkProps,
     navigateToMemberProfile,
 } from "../../lib/utils.js";
+import { getUserInitials, resolveAvatarUrl } from "../../utils/avatarHelper.js";
 
 /**
  * Top bar: page title, debounced text search → `/dashboard?q=…`, optional AI semantic search.
@@ -30,6 +31,9 @@ export default function Navbar({
     const navigate = useNavigate();
     const location = useLocation();
     const [profileOpen, setProfileOpen] = useState(false);
+    const [failedAvatarUrl, setFailedAvatarUrl] = useState("");
+    const avatarSrc = resolveAvatarUrl(user?.avatar);
+    const showAvatarImage = Boolean(avatarSrc) && failedAvatarUrl !== avatarSrc;
 
     // Initialize searchTerm from URL if we are already on the dashboard
     const [searchTerm, setSearchTerm] = useState(() => {
@@ -215,16 +219,18 @@ export default function Navbar({
                         aria-label="View your profile"
                         title="View your profile"
                     >
-                        <img
-                            src={
-                                user?.avatar ||
-                                `https://ui-avatars.com/api/?name=${
-                                    user?.firstName || "User"
-                                }+${user?.lastName || ""}&background=random`
-                            }
-                            alt="avatar"
-                            referrerPolicy="no-referrer"
-                        />
+                        {showAvatarImage ? (
+                            <img
+                                src={avatarSrc}
+                                alt={`${user?.firstName || "User"} ${user?.lastName || ""}`.trim()}
+                                onError={() => setFailedAvatarUrl(avatarSrc)}
+                                referrerPolicy="no-referrer"
+                            />
+                        ) : (
+                            <span className={styles["navbar__user-initials"]}>
+                                {getUserInitials(user)}
+                            </span>
+                        )}
                     </button>
                 </div>
                 {user && (

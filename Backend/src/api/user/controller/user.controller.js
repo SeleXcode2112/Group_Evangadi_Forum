@@ -54,14 +54,14 @@ export const updateProfileController = async (req, res, next) => {
  */
 export const updateAvatarController = async (req, res, next) => {
     try {
-        if (!req.file) {
+        if (!req.file || !req.file.buffer) {
             return res
                 .status(StatusCodes.BAD_REQUEST)
                 .json({ success: false, message: "No file uploaded." });
         }
-        // Build a publicly accessible URL from the uploaded file path
-        const baseUrl = `${req.protocol}://${req.get("host")}`;
-        const avatarUrl = `${baseUrl}/uploads/avatars/${req.file.filename}`;
+        // Store uploaded avatar as a base64 data URL so it survives ephemeral hosts (e.g., Render Free Tier)
+        const base64Data = req.file.buffer.toString("base64");
+        const avatarUrl = `data:${req.file.mimetype};base64,${base64Data}`;
         const updatedUser = await updateAvatarService(req.user.id, avatarUrl);
         res.status(StatusCodes.OK).json({ success: true, user: updatedUser });
     } catch (error) {

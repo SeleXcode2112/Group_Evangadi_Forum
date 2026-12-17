@@ -14,7 +14,7 @@ CREATE TABLE `users` (
     `last_name` VARCHAR(50) NOT NULL,
     `email` VARCHAR(320) NOT NULL UNIQUE,
     `username` VARCHAR(30) NULL UNIQUE,
-    `avatar` VARCHAR(1024) NULL,
+    `avatar` MEDIUMTEXT NULL,
     `bio` VARCHAR(300) NULL,
     `password_hash` VARCHAR(255) NOT NULL,
     `reputation` INT DEFAULT 0,
